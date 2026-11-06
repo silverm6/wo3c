@@ -13,10 +13,11 @@ export function createWorld(max = MAX_UNITS) {
   const hp = new Float32Array(max);
   const fields = [type, team, x, z, prevX, prevZ, vx, vz, hp];
 
-  function spawn(unitType: number, unitTeam: number, px: number, pz: number, health: number): number {
+  function spawn(unitType: number, unitTeam: number, px: number, pz: number, health: number) {
     if (count >= max) {
       return -1;
     }
+
     const i = count++;
     type[i] = unitType;
     team[i] = unitTeam;
@@ -24,10 +25,11 @@ export function createWorld(max = MAX_UNITS) {
     z[i] = prevZ[i] = pz;
     vx[i] = vz[i] = 0;
     hp[i] = health;
+
     return i;
   }
 
-  function remove(i: number): void {
+  function remove(i: number) {
     const last = --count;
     if (i === last) {
       return;
@@ -35,7 +37,11 @@ export function createWorld(max = MAX_UNITS) {
     for (const arr of fields) arr[i] = arr[last]!;
   }
 
-  function tick(dt: number): void {
+  function clear() {
+    count = 0;
+  }
+
+  function tick(dt: number) {
     for (let i = 0; i < count; i++) {
       prevX[i] = x[i]!;
       prevZ[i] = z[i]!;
@@ -59,6 +65,7 @@ export function createWorld(max = MAX_UNITS) {
     hp,
     spawn,
     remove,
+    clear,
     tick,
   };
 }

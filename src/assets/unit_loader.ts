@@ -9,11 +9,11 @@ registerBuiltInLoaders();
 export function createUnitLoader(scene: Scene) {
   const cache = new Map<UnitId, Promise<AssetContainer>>();
 
-  function load(id: UnitId): Promise<AssetContainer> {
+  function load(id: UnitId) {
     let pending = cache.get(id);
     if (!pending) {
       pending = LoadAssetContainerAsync(unitModelUrl(id), scene);
-      
+
       cache.set(id, pending);
     }
 

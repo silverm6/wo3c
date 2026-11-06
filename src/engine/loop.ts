@@ -9,7 +9,7 @@ export const SIM_HZ = 30;
 export const SIM_DT = 1 / SIM_HZ;
 const MAX_TICKS_PER_FRAME = 5;
 
-export function startLoop(engine: Engine, handlers: LoopHandlers): void {
+export function startLoop(engine: Engine, handlers: LoopHandlers) {
   let acc = 0;
 
   engine.runRenderLoop(() => {

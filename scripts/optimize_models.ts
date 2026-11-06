@@ -34,6 +34,6 @@ for (const file of files) {
 
 console.log(`\n${files.length} models: ${kb(before)} -> ${kb(after)}`);
 
-function kb(n: number): string {
+function kb(n: number) {
   return `${(n / 1024).toFixed(0)} KB`;
 }

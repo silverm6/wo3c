@@ -109,6 +109,6 @@ export const UNITS: ReadonlyMap<UnitId, UnitDef> = new Map(
 
 export const ALL_UNIT_IDS: readonly UnitId[] = UNIT_IDS;
 
-export function unitModelUrl(id: UnitId): string {
+export function unitModelUrl(id: UnitId) {
   return `${import.meta.env.BASE_URL}units/${id}.glb`;
 }

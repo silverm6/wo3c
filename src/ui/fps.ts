@@ -5,7 +5,7 @@ const INTERVAL = 0.5;
 export function createFpsCounter(engine: Engine, el: HTMLElement) {
   let timer = 0;
 
-  function update(dt: number): void {
+  function update(dt: number) {
     timer += dt;
     if (timer < INTERVAL) {
       return;
