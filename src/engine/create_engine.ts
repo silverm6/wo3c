@@ -9,11 +9,17 @@ export function createEngine(canvas: HTMLCanvasElement): Engine {
     preserveDrawingBuffer: false,
     adaptToDeviceRatio: false,
   });
-  const applyRatio = () => engine.setHardwareScalingLevel(1 / Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
+
+  function applyRatio(): void {
+    engine.setHardwareScalingLevel(1 / Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
+  }
+
   applyRatio();
+
   addEventListener('resize', () => {
     applyRatio();
     engine.resize();
   });
+
   return engine;
 }

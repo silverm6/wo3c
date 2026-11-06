@@ -6,20 +6,21 @@ import { unitModelUrl, type UnitId } from '@/data/units';
 
 registerBuiltInLoaders();
 
-/** Loads each unit model once; later calls for the same id share the same promise. */
 export function createUnitLoader(scene: Scene) {
   const cache = new Map<UnitId, Promise<AssetContainer>>();
 
-  const load = (id: UnitId): Promise<AssetContainer> => {
+  function load(id: UnitId): Promise<AssetContainer> {
     let pending = cache.get(id);
     if (!pending) {
       pending = LoadAssetContainerAsync(unitModelUrl(id), scene);
+      
       cache.set(id, pending);
     }
-    return pending;
-  };
 
-  return { load };
+    return pending;
+  }
+
+  return load;
 }
 
 export type UnitLoader = ReturnType<typeof createUnitLoader>;
