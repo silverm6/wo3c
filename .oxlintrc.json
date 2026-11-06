@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  "rules": {
+    "import/no-unassigned-import": "off",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          { "name": "@babylonjs/core", "message": "Import from a deep path, e.g. '@babylonjs/core/scene'." },
+          { "name": "@babylonjs/loaders", "message": "Use '@babylonjs/loaders/dynamic'." }
+        ]
+      }
+    ]
+  },
+  "env": {
+    "builtin": true,
+    "browser": true
+  },
+  "overrides": [{ "files": ["scripts/**"], "rules": { "no-await-in-loop": "off" } }],
+  "ignorePatterns": ["dist", "public"]
+}
