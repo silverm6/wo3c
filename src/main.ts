@@ -9,8 +9,8 @@ import { Scene } from '@babylonjs/core/scene';
 import '@babylonjs/core/Animations/animatable';
 import { createEngine } from '@/engine/create_engine';
 import { startLoop } from '@/engine/loop';
-import { UnitLoader } from '@/assets/unit_loader';
-import { World } from '@/sim/world';
+import { createUnitLoader } from '@/assets/unit_loader';
+import { createWorld } from '@/sim/world';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const fpsEl = document.getElementById('fps')!;
@@ -33,8 +33,8 @@ groundMat.specularColor = Color3.Black();
 ground.material = groundMat;
 ground.freezeWorldMatrix();
 
-const world = new World();
-const units = new UnitLoader(scene);
+const world = createWorld();
+const units = createUnitLoader(scene);
 
 const container = await units.load('Swordsman');
 const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });

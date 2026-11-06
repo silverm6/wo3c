@@ -1,43 +1,68 @@
 export const MAX_UNITS = 4096;
 
-export class World {
-  count = 0;
-  readonly type = new Uint16Array(MAX_UNITS);
-  readonly team = new Uint8Array(MAX_UNITS);
-  readonly x = new Float32Array(MAX_UNITS);
-  readonly z = new Float32Array(MAX_UNITS);
-  readonly prevX = new Float32Array(MAX_UNITS);
-  readonly prevZ = new Float32Array(MAX_UNITS);
-  readonly vx = new Float32Array(MAX_UNITS);
-  readonly vz = new Float32Array(MAX_UNITS);
-  readonly hp = new Float32Array(MAX_UNITS);
+/**
+ * Game state for every unit, stored as one typed array per field ("structure of arrays").
+ * Unit `i` is the i-th entry of each array; live units occupy indices 0..count-1.
+ * No Babylon imports: this only updates numbers, and rendering reads them.
+ */
+export function createWorld(max = MAX_UNITS) {
+  let count = 0;
+  const type = new Uint16Array(max);
+  const team = new Uint8Array(max);
+  const x = new Float32Array(max);
+  const z = new Float32Array(max);
+  const prevX = new Float32Array(max);
+  const prevZ = new Float32Array(max);
+  const vx = new Float32Array(max);
+  const vz = new Float32Array(max);
+  const hp = new Float32Array(max);
+  const fields = [type, team, x, z, prevX, prevZ, vx, vz, hp];
 
-  spawn(type: number, team: number, x: number, z: number, hp: number): number {
-    if (this.count >= MAX_UNITS) return -1;
-    const i = this.count++;
-    this.type[i] = type;
-    this.team[i] = team;
-    this.x[i] = this.prevX[i] = x;
-    this.z[i] = this.prevZ[i] = z;
-    this.vx[i] = this.vz[i] = 0;
-    this.hp[i] = hp;
+  const spawn = (unitType: number, unitTeam: number, px: number, pz: number, health: number): number => {
+    if (count >= max) return -1;
+    const i = count++;
+    type[i] = unitType;
+    team[i] = unitTeam;
+    x[i] = prevX[i] = px;
+    z[i] = prevZ[i] = pz;
+    vx[i] = vz[i] = 0;
+    hp[i] = health;
     return i;
-  }
+  };
 
-  remove(i: number): void {
-    const last = --this.count;
+  /** Removes unit `i` by moving the last unit into its slot, so indices are not stable. */
+  const remove = (i: number): void => {
+    const last = --count;
     if (i === last) return;
-    for (const arr of [this.type, this.team, this.x, this.z, this.prevX, this.prevZ, this.vx, this.vz, this.hp]) {
-      arr[i] = arr[last]!;
-    }
-  }
+    for (const arr of fields) arr[i] = arr[last]!;
+  };
 
-  tick(dt: number): void {
-    for (let i = 0; i < this.count; i++) {
-      this.prevX[i] = this.x[i]!;
-      this.prevZ[i] = this.z[i]!;
-      this.x[i] = this.x[i]! + this.vx[i]! * dt;
-      this.z[i] = this.z[i]! + this.vz[i]! * dt;
+  const tick = (dt: number): void => {
+    for (let i = 0; i < count; i++) {
+      prevX[i] = x[i]!;
+      prevZ[i] = z[i]!;
+      x[i] = x[i]! + vx[i]! * dt;
+      z[i] = z[i]! + vz[i]! * dt;
     }
-  }
+  };
+
+  return {
+    get count() {
+      return count;
+    },
+    type,
+    team,
+    x,
+    z,
+    prevX,
+    prevZ,
+    vx,
+    vz,
+    hp,
+    spawn,
+    remove,
+    tick,
+  };
 }
+
+export type World = ReturnType<typeof createWorld>;
