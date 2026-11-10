@@ -9,10 +9,10 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import '@babylonjs/core/Particles/particleSystemComponent';
 import { Scene } from '@babylonjs/core/scene';
-import type { UnitLoader } from '@/assets/unit_loader';
 import type { UnitId } from '@/data/units';
+import type { ScreenContext } from '@/engine/screen';
 import { createUnitViews } from '@/render/unit_views';
-import type { World } from '@/sim/world';
+import { createWorld } from '@/sim/world';
 
 interface Troop {
   readonly id: UnitId;
@@ -68,7 +68,9 @@ const PER_ARMY = 30;
 const HALF_SPAN = 24;
 const SKY = new Color3(0.13, 0.1, 0.09);
 
-export async function createMenuBackdrop(scene: Scene, world: World, loadUnit: UnitLoader) {
+export async function createMenuBackdrop({ scene, loadUnit }: ScreenContext) {
+  const world = createWorld(PER_ARMY * ARMIES.length);
+
   scene.clearColor = Color4.FromColor3(SKY);
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.045;
@@ -79,6 +81,7 @@ export async function createMenuBackdrop(scene: Scene, world: World, loadUnit: U
   camera.lockedTarget = target;
   camera.fov = 0.7;
   camera.minZ = 0.1;
+  scene.activeCamera = camera;
 
   const ambient = new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
   ambient.intensity = 0.55;
@@ -145,7 +148,6 @@ export async function createMenuBackdrop(scene: Scene, world: World, loadUnit: U
 
   function dispose() {
     views.dispose();
-    world.clear();
     embers.dispose();
     ground.dispose();
     groundMat.dispose();

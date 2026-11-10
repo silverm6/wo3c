@@ -1,3 +1,9 @@
+@font-face {
+  font-family: 'Friz Quadrata';
+  src: url('../../assets/fonts/FRIZQT__.TTF') format('truetype');
+  font-display: swap;
+}
+
 #menu {
   --gold-hi: #fff4d2;
   --gold: #e9c46a;
@@ -14,13 +20,9 @@
   padding: max(9vh, 48px) 16px;
   text-align: center;
   color: var(--parchment);
-  font-family: 'Cinzel', Georgia, serif;
+  font-family: 'Friz Quadrata', 'Marcellus', Georgia, serif;
   overflow: hidden;
   transition: opacity 0.7s ease;
-}
-
-#menu[hidden] {
-  display: none;
 }
 
 #menu.leaving {
@@ -53,11 +55,14 @@
   inset: 0;
   pointer-events: none;
   background: var(--ink);
-  transition: opacity 1.6s ease;
+  opacity: 0;
+  animation: curtain-up 1.6s ease;
 }
 
-#menu.ready .menu-curtain {
-  opacity: 0;
+@keyframes curtain-up {
+  from {
+    opacity: 1;
+  }
 }
 
 .menu-title,
@@ -68,28 +73,7 @@
 
 .menu-title {
   align-self: start;
-}
-
-.menu-kicker,
-.menu-tagline {
-  margin: 0;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.42em;
-  font-size: clamp(10px, 1.3vw, 13px);
-  color: #cdb98a;
-  text-shadow: 0 1px 8px #000;
-}
-
-.menu-kicker {
-  margin-bottom: 10px;
-  animation: rise 1.2s ease-out 0.4s both;
-}
-
-.menu-tagline {
-  letter-spacing: 0.3em;
-  color: #a9987a;
-  animation: rise 1.2s ease-out 1.6s both;
+  background: radial-gradient(ellipse 50% 45% at 50% 55%, #ffb14a14, #0000004d 60%, transparent 80%);
 }
 
 .menu-logo {
@@ -103,8 +87,8 @@
 
 .menu-logo-pre {
   margin-bottom: 0.2em;
-  font-family: 'Cinzel', Georgia, serif;
-  font-weight: 700;
+  font-family: 'Friz Quadrata', 'Marcellus', Georgia, serif;
+  font-weight: 400;
   font-size: clamp(15px, 2.4vw, 32px);
   letter-spacing: 0.5em;
   text-indent: 0.5em;
@@ -112,12 +96,12 @@
   color: var(--gold);
   text-shadow:
     0 2px 0 #2b1704,
-    0 4px 16px #000;
+    0 3px 0 #000;
 }
 
 .menu-logo-main {
   position: relative;
-  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-family: 'Cinzel Decorative', Georgia, serif;
   font-weight: 700;
   font-size: clamp(44px, 9vw, 128px);
   letter-spacing: 0.02em;
@@ -131,8 +115,7 @@
   color: #2b1704;
   text-shadow:
     0 2px 0 #2b1704,
-    0 10px 28px #000,
-    0 0 36px #ffb14a40;
+    0 6px 0 #0b0806;
 }
 
 .menu-logo-main span {
@@ -186,87 +169,76 @@
 }
 
 .menu-actions {
-  filter: drop-shadow(0 8px 20px #000c);
-  transition: filter 0.3s ease;
   animation: rise 1s ease-out 2s both;
 }
 
-.menu-actions:has(#play:hover, #play:focus-visible) {
-  filter: drop-shadow(0 8px 20px #000c) drop-shadow(0 0 22px #ffb54a88);
+.menu-actions::before {
+  content: '';
+  position: absolute;
+  inset: -24px -40px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 50% 50% at 50% 60%, #000a, transparent 70%);
 }
 
 #play {
-  --cut: 16px;
   position: relative;
-  padding: 20px 84px;
-  border: 0;
-  background: linear-gradient(180deg, var(--gold-hi), var(--gold) 40%, var(--gold-mid) 60%, var(--gold-lo));
-  clip-path: polygon(
-    var(--cut) 0,
-    calc(100% - var(--cut)) 0,
-    100% 50%,
-    calc(100% - var(--cut)) 100%,
-    var(--cut) 100%,
-    0 50%
-  );
-  color: #fbefd0;
+  min-width: 260px;
+  padding: 15px 56px 13px;
+  border: 2px solid #050302;
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, #ffffff14, transparent 45%),
+    linear-gradient(180deg, #3b2c1a 0%, #24180d 50%, #170f07 51%, #261a0e 100%);
+  box-shadow:
+    inset 0 0 0 1px #2a1c0c,
+    inset 0 0 0 3px #7a5a2a,
+    inset 0 2px 0 3px #c49a52,
+    inset 0 -2px 0 3px #3d2a12,
+    inset 0 0 0 5px #120b05,
+    inset 0 8px 14px -6px #00000080,
+    0 3px 0 #000,
+    0 5px 10px #000000b3;
+  color: #f4c430;
   font:
-    700 19px/1 'Cinzel',
+    400 24px/1 'Marcellus',
+    'Friz Quadrata',
     Georgia,
     serif;
-  letter-spacing: 0.38em;
-  text-indent: 0.38em;
-  text-transform: uppercase;
-  cursor: pointer;
-  overflow: hidden;
-  transition: transform 0.15s ease;
-}
-
-#play::before {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  clip-path: inherit;
-  background:
-    radial-gradient(ellipse 70% 120% at 50% 0%, #8a5d22aa, transparent 70%),
-    linear-gradient(180deg, #3d2a11, #1d1308 60%, #120b04);
-}
-
-#play::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -60%;
-  width: 40%;
-  background: linear-gradient(105deg, transparent, #fff3c855, transparent);
-  transform: skewX(-12deg);
-  transition: left 0.6s ease;
-}
-
-#play:hover::after,
-#play:focus-visible::after {
-  left: 120%;
-}
-
-#play span {
-  position: relative;
+  letter-spacing: 0.06em;
   text-shadow:
-    0 1px 0 #000,
-    0 0 12px #ffcf7a66;
+    1px 1px 0 #000,
+    -1px -1px 0 #000,
+    1px -1px 0 #000,
+    -1px 1px 0 #000,
+    0 2px 0 #000;
+  cursor: pointer;
 }
 
-#play:hover span,
-#play:focus-visible span {
-  color: #fff8e4;
+#play:hover,
+#play:focus-visible {
+  color: #ffe27a;
+  background:
+    linear-gradient(180deg, #ffffff1f, transparent 45%),
+    linear-gradient(180deg, #4a3820 0%, #2e1f11 50%, #1e1409 51%, #302112 100%);
 }
 
 #play:active {
-  transform: translateY(1px) scale(0.99);
+  padding: 16px 56px 12px;
+  box-shadow:
+    inset 0 0 0 1px #2a1c0c,
+    inset 0 0 0 3px #6a4c22,
+    inset 0 -2px 0 3px #c49a52,
+    inset 0 2px 0 3px #3d2a12,
+    inset 0 0 0 5px #120b05,
+    inset 0 10px 16px -4px #000000b3,
+    0 1px 0 #000,
+    0 3px 6px #000000b3;
 }
 
 #play:focus-visible {
-  outline: none;
+  outline: 1px solid #f4c430;
+  outline-offset: 3px;
 }
 
 @keyframes logo-in {

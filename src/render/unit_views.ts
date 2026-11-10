@@ -9,6 +9,10 @@ interface UnitView {
   readonly entry: InstantiatedEntries;
 }
 
+// Every unit is a full model copy with its own skeleton and animation groups. That costs several
+// draw calls and a skeleton update per unit, so it stops scaling somewhere around 100-200 units.
+// If crowds get slower than that, bake each unit type's clips into a vertex animation texture
+// and draw each type as thin instances (BakedVertexAnimationManager). Only this file changes.
 export function createUnitViews(scene: Scene, world: World) {
   const views: UnitView[] = [];
 

@@ -37,10 +37,6 @@ export function createWorld(max = MAX_UNITS) {
     for (const arr of fields) arr[i] = arr[last]!;
   }
 
-  function clear() {
-    count = 0;
-  }
-
   function tick(dt: number) {
     for (let i = 0; i < count; i++) {
       prevX[i] = x[i]!;
@@ -65,7 +61,6 @@ export function createWorld(max = MAX_UNITS) {
     hp,
     spawn,
     remove,
-    clear,
     tick,
   };
 }

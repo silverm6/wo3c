@@ -1,4 +1,4 @@
-# Unit Models game
+# War of the Three Crowns
 
 Top-down browser shooter built with Babylon.js, TypeScript and Vite.
 
@@ -6,24 +6,13 @@ Top-down browser shooter built with Babylon.js, TypeScript and Vite.
 
 ```bash
 pnpm install
-pnpm models   # optimize assets/units/*.glb -> public/units/ (run again after changing models)
-pnpm dev      # http://localhost:5173
+pnpm models     # optimize assets/units/*.glb -> public/units/ (run again after changing models)
+pnpm dev        # http://localhost:5173
 ```
 
-`pnpm build` typechecks and writes a static site to `dist/`. `pnpm typecheck` checks types only.
+## How it fits together
 
-## Layout
-
-```
-assets/units/       source GLB models (originals, never edited by tools) + models.md
-public/units/       optimized models the game loads (generated, git-ignored)
-scripts/            build tools (optimize_models.ts)
-src/
-  main.ts           entry point
-  engine/           Babylon engine setup, fixed-timestep game loop
-  assets/           model loading and caching
-  data/             unit catalog (ids, factions, roles)
-  sim/              game state as flat typed arrays (no Babylon imports here)
-```
-
-Rule of thumb: `sim/` never imports Babylon. It updates numbers; rendering reads them.
+- A **screen** is `{ tick, render, dispose }`. `main.ts` keeps one active screen; `setScreen` disposes the old one.
+- The loop runs `tick` at a fixed 30 Hz and `render` every frame with `alpha` (0-1) for smoothing between ticks.
+- `sim/` never imports Babylon. It updates numbers; `render/` reads them.
+- Units live in the sim as array indices. `render/unit_views.ts` keeps one model per sim index.

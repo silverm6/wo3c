@@ -15,11 +15,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
   }
 
   applyRatio();
-
-  addEventListener('resize', () => {
-    applyRatio();
-    engine.resize();
-  });
+  new ResizeObserver(applyRatio).observe(canvas);
 
   return engine;
 }

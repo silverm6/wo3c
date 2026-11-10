@@ -23,7 +23,7 @@ export function startLoop(engine: Engine, handlers: LoopHandlers) {
       ticks++;
     }
 
-    if (ticks === MAX_TICKS_PER_FRAME) {
+    if (acc >= SIM_DT) {
       acc = 0;
     }
 
