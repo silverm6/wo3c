@@ -165,9 +165,8 @@
 }
 
 /*
-  WC3 glue-screen button, laid out like the game's StandardMenuButtonBaseBackdrop + StandardButtonTemplate:
-  a metal housing with a spike, and inside it a bevelled blue plate.
-  Sizes are WC3 frame units (screen height = 0.6); --u is one unit in pixels.
+  Framed menu button: a metal housing with a spike, and inside it a bevelled blue plate.
+  Sizes are in screen units where the screen is 0.6 tall; --u is one unit in pixels.
 */
 .menu-button {
   /* Height-based, but capped on narrow screens so the spike stays inside a 16px gutter. */
@@ -181,7 +180,7 @@
   background: url('../../assets/ui/button/housing.png') 0 0 / 100% 100%;
 }
 
-/* The plate: positioned inside the housing where WC3 puts it. */
+/* The plate, sitting in the housing's recess. */
 #play {
   position: absolute;
   /* Keeps the z-index: -1 fill above the housing. */
@@ -191,7 +190,7 @@
   width: calc(var(--u) * 0.179);
   height: calc(var(--u) * 0.031);
   border: 0;
-  /* Nine-slice bevel, repacked from WC3's 8-piece edge strip. */
+  /* Nine-slice bevel: 32px corners and edges in edge.png, stretched along the sides. */
   border-image: url('../../assets/ui/button/edge.png') 32 / calc(var(--u) * 0.016) stretch;
   background: none;
   color: #fcd312;
@@ -204,7 +203,7 @@
   cursor: pointer;
 }
 
-/* Tiled fill under the bevel, inset . */
+/* Tiled fill under the bevel, inset so it doesn't poke out past the rounded corners. */
 #play::before {
   content: '';
   position: absolute;
@@ -213,7 +212,7 @@
   background: url('../../assets/ui/button/fill.png') 0 0 / calc(var(--u) * 0.032);
 }
 
-/* Hover glow, blended additively . */
+/* Hover glow, added on top so it brightens the plate instead of covering it. */
 #play::after {
   content: '';
   position: absolute;
