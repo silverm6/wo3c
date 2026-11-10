@@ -1,5 +1,5 @@
 import type { Scene } from '@babylonjs/core/scene';
-import type { UnitLoader } from '@/assets/unit_loader';
+import type { UnitLoader } from '@/render/unit_loader';
 
 export interface Screen {
   tick(dt: number): void;

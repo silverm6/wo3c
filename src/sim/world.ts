@@ -34,7 +34,10 @@ export function createWorld(max = MAX_UNITS) {
     if (i === last) {
       return;
     }
-    for (const arr of fields) arr[i] = arr[last]!;
+
+    for (const arr of fields) {
+      arr[i] = arr[last]!;
+    }
   }
 
   function tick(dt: number) {

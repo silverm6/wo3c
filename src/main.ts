@@ -1,5 +1,5 @@
 import { Scene } from '@babylonjs/core/scene';
-import { createUnitLoader } from '@/assets/unit_loader';
+import { createUnitLoader } from '@/render/unit_loader';
 import { createEngine } from '@/engine/create_engine';
 import { startLoop } from '@/engine/loop';
 import type { Screen, ScreenContext } from '@/engine/screen';
