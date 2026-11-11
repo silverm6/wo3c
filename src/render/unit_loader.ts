@@ -7,20 +7,20 @@ import { modelUrl, type ModelId } from '@/rulebook/models';
 registerBuiltInLoaders();
 
 export function createUnitLoader(scene: Scene) {
-  const cache = new Map<ModelId, Promise<AssetContainer>>();
+    const cache = new Map<ModelId, Promise<AssetContainer>>();
 
-  function load(id: ModelId) {
-    let pending = cache.get(id);
-    if (!pending) {
-      pending = LoadAssetContainerAsync(modelUrl(id), scene);
+    function load(id: ModelId) {
+        let pending = cache.get(id);
+        if (!pending) {
+            pending = LoadAssetContainerAsync(modelUrl(id), scene);
 
-      cache.set(id, pending);
+            cache.set(id, pending);
+        }
+
+        return pending;
     }
 
-    return pending;
-  }
-
-  return load;
+    return load;
 }
 
 export type UnitLoader = ReturnType<typeof createUnitLoader>;

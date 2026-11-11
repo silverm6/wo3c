@@ -1,43 +1,43 @@
 {
-  "name": "unit-models-game",
-  "version": "0.0.1",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
-    "lint": "oxlint --deny-warnings",
-    "lint:fix": "oxlint --fix",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
-    "check": "pnpm typecheck && pnpm lint && pnpm format:check",
-    "models": "tsx scripts/optimize_models.ts",
-    "perf": "tsx scripts/perf.ts",
-    "browsers": "tsx scripts/install_browsers.ts",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@babylonjs/core": "^9.34.0",
-    "@babylonjs/loaders": "^9.34.0",
-    "@fontsource/cinzel-decorative": "^5.3.0",
-    "@fontsource/marcellus": "^5.3.0",
-    "solid-js": "^1.9.18"
-  },
-  "devDependencies": {
-    "@gltf-transform/core": "^4.5.1",
-    "@gltf-transform/extensions": "^4.5.1",
-    "@gltf-transform/functions": "^4.5.1",
-    "@types/node": "^26.6.6",
-    "oxfmt": "^0.76.0",
-    "oxlint": "^1.91.0",
-    "playwright": "^1.65.0",
-    "sharp": "^0.35.5",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.6",
-    "vite-plugin-solid": "^2.11.15",
-    "vitest": "^5.1.0"
-  }
+    "name": "unit-models-game",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc --noEmit && vite build",
+        "preview": "vite preview",
+        "typecheck": "tsc --noEmit",
+        "lint": "oxlint --deny-warnings",
+        "lint:fix": "oxlint --fix",
+        "format": "oxfmt",
+        "format:check": "oxfmt --check",
+        "check": "pnpm typecheck && pnpm lint && pnpm format:check",
+        "models": "tsx scripts/optimize_models.ts",
+        "perf": "tsx scripts/perf.ts",
+        "browsers": "tsx scripts/install_browsers.ts",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@babylonjs/core": "^9.34.0",
+        "@babylonjs/loaders": "^9.34.0",
+        "@fontsource/cinzel-decorative": "^5.3.0",
+        "@fontsource/marcellus": "^5.3.0",
+        "solid-js": "^1.9.18"
+    },
+    "devDependencies": {
+        "@gltf-transform/core": "^4.5.1",
+        "@gltf-transform/extensions": "^4.5.1",
+        "@gltf-transform/functions": "^4.5.1",
+        "@types/node": "^26.6.6",
+        "oxfmt": "^0.76.0",
+        "oxlint": "^1.91.0",
+        "playwright": "^1.65.0",
+        "sharp": "^0.35.5",
+        "tsx": "^4.23.15",
+        "typescript": "^7.0.2",
+        "vite": "^8.3.6",
+        "vite-plugin-solid": "^2.11.15",
+        "vitest": "^5.1.0"
+    }
 }

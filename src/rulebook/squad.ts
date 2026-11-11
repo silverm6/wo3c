@@ -11,14 +11,14 @@ import type { SquadLine, SquadUnitDefinition, UnitPerk } from '@/rulebook/squad_
 export type { SquadLine, SquadUnitDefinition, UnitPerk };
 
 const squadUnits = {
-  footmen,
-  knights,
-  taurens,
-  treants,
-  archers,
-  huntresses,
-  griffins,
-  giants,
+    footmen,
+    knights,
+    taurens,
+    treants,
+    archers,
+    huntresses,
+    griffins,
+    giants,
 };
 
 export type SquadUnitId = keyof typeof squadUnits;

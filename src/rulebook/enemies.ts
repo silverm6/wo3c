@@ -14,17 +14,17 @@ import type { EnemyDefinition } from '@/rulebook/enemy';
 export type { EnemyDefinition };
 
 const enemies = {
-  ghoul,
-  grunt,
-  raider,
-  tauren,
-  abomination,
-  frost_wyrm: frostWyrm,
-  gryphon,
-  ranger,
-  pit_lord: pitLord,
-  lich_king: lichKing,
-  demon_lord: demonLord,
+    ghoul,
+    grunt,
+    raider,
+    tauren,
+    abomination,
+    frost_wyrm: frostWyrm,
+    gryphon,
+    ranger,
+    pit_lord: pitLord,
+    lich_king: lichKing,
+    demon_lord: demonLord,
 };
 
 export type EnemyId = keyof typeof enemies;

@@ -45,13 +45,11 @@ along the bottom. Survive as many waves as you can on 3 lives and chase a high s
 - **Slots:** up to 5 unit types and 5 global upgrades. Once they fill, cards only upgrade what you own, so a build has
   to commit.
 - **Card kinds:**
-  - **Recruit** a new unit type.
-  - **Train** a unit type: one more batch of bodies, or more damage, attack speed, health, armor, range, splash or
-    bounces.
-  - **Global:** damage, attack speed, health, armor, range, splash, crit, armor penetration, pickup radius, XP gain,
-    squad speed or respawn time, for the whole squad.
-  - **Evolve:** a max-level unit type plus its matching global becomes a stronger version, e.g. archers plus armor
-    penetration shoot arrows that pass through everything in a line.
+    - **Recruit** a new unit type.
+    - **Train** a unit type: one more batch of bodies, or more damage, attack speed, health, armor, range, splash or
+      bounces.
+    - **Global:** damage, attack speed, health, armor, range, splash, crit, armor penetration, pickup radius, XP gain,
+      squad speed or respawn time, for the whole squad.
 - **Rarity:** each card rolls common to legendary, which scales its numbers.
 - **Reroll, skip, banish:** a few charges of each per run. Banish removes a card from the pool for the rest of the run.
 

@@ -17,27 +17,27 @@ mountHud(document.getElementById('hud')!, { fps: fpsCounter.fps });
 let screen: Screen | undefined;
 
 function setScreen(next: Screen) {
-  screen?.dispose();
-  screen = next;
+    screen?.dispose();
+    screen = next;
 }
 
 async function showMenu() {
-  const menu = await createMenuScreen(context, startGame);
+    const menu = await createMenuScreen(context, startGame);
 
-  setScreen(menu);
+    setScreen(menu);
 }
 
 function startGame() {
-  // TODO: there is no game screen yet, so Play only hides the menu and the backdrop keeps running
+    // TODO: there is no game screen yet, so Play only hides the menu and the backdrop keeps running
 }
 
 await showMenu();
 
 startLoop(engine, {
-  tick: (deltaTime) => screen?.tick(deltaTime),
-  render: (alpha, deltaTime) => {
-    screen?.render(alpha, deltaTime);
-    scene.render();
-    fpsCounter.update(deltaTime);
-  },
+    tick: (deltaTime) => screen?.tick(deltaTime),
+    render: (alpha, deltaTime) => {
+        screen?.render(alpha, deltaTime);
+        scene.render();
+        fpsCounter.update(deltaTime);
+    },
 });

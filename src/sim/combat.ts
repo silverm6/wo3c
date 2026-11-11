@@ -6,232 +6,233 @@ import { createGrid } from '@/sim/grid';
 import type { Rng } from '@/sim/rng';
 
 export interface Projectile {
-  source: Unit;
-  crit: boolean;
-  straight: boolean;
-  speed: number;
-  hits: Set<Unit>;
-  target: Unit | undefined;
-  x: number;
-  z: number;
-  previousX: number;
-  previousZ: number;
-  velocityX: number;
-  velocityZ: number;
-  targetX: number;
-  targetZ: number;
-  damage: number;
-  timeToLive: number;
-  passLeft: number;
-  bouncesLeft: number;
+    source: Unit;
+    crit: boolean;
+    straight: boolean;
+    speed: number;
+    hits: Set<Unit>;
+    target: Unit | undefined;
+    x: number;
+    z: number;
+    previousX: number;
+    previousZ: number;
+    velocityX: number;
+    velocityZ: number;
+    targetX: number;
+    targetZ: number;
+    damage: number;
+    timeToLive: number;
+    passLeft: number;
+    bouncesLeft: number;
 }
 
 const HIT_RADIUS = 0.25;
 const HOMING_TTL = 10;
 
 export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], emit: Emit) {
-  const grids = { squad: createGrid<Unit>(), enemy: createGrid<Unit>() };
-  const projectiles: Projectile[] = [];
-  const nearby: Unit[] = [];
-  const splashed: Unit[] = [];
+    const grids = { squad: createGrid<Unit>(), enemy: createGrid<Unit>() };
+    const projectiles: Projectile[] = [];
+    const nearby: Unit[] = [];
+    const splashed: Unit[] = [];
 
-  function rebuild() {
-    grids.squad.build(squad);
-    grids.enemy.build(enemies);
-  }
-
-  function foes(unit: Unit) {
-    return unit.kind === 'squad' ? grids.enemy : grids.squad;
-  }
-
-  function closest(source: Unit, x: number, z: number, reach: number, skip?: Set<Unit>) {
-    let best: Unit | undefined;
-    let bestDistance = Infinity;
-    for (const candidate of foes(source).query(x, z, reach + MAX_RADIUS, nearby)) {
-      if (!isAlive(candidate) || skip?.has(candidate)) {
-        continue;
-      }
-      const distance = Math.hypot(candidate.x - x, candidate.z - z);
-      if (distance - candidate.stats.radius <= reach && distance < bestDistance) {
-        best = candidate;
-        bestDistance = distance;
-      }
-    }
-    return best;
-  }
-
-  function findTarget(unit: Unit, reach: number) {
-    return closest(unit, unit.x, unit.z, reach + unit.stats.radius);
-  }
-
-  function attack(source: Unit, target: Unit) {
-    const { stats } = source;
-    const crit = rng.next() < stats.critChance;
-    const damage = stats.damage * (crit ? CRIT_MULTIPLIER : 1);
-    source.cooldown = stats.cooldown;
-    if (stats.projectileSpeed <= 0) {
-      hit(source, damage, crit, target, target.x, target.z);
-      return;
+    function rebuild() {
+        grids.squad.build(squad);
+        grids.enemy.build(enemies);
     }
 
-    const straight = stats.passThrough > 0;
-    const speed = stats.projectileSpeed;
-    const deltaX = target.x - source.x;
-    const deltaZ = target.z - source.z;
-    const distance = Math.hypot(deltaX, deltaZ) || 1;
-    projectiles.push({
-      source,
-      crit,
-      straight,
-      speed,
-      hits: new Set(),
-      target: straight ? undefined : target,
-      x: source.x,
-      z: source.z,
-      previousX: source.x,
-      previousZ: source.z,
-      velocityX: (deltaX / distance) * speed,
-      velocityZ: (deltaZ / distance) * speed,
-      targetX: target.x,
-      targetZ: target.z,
-      damage,
-      timeToLive: straight ? (stats.range + stats.radius + MAX_RADIUS) / speed : HOMING_TTL,
-      passLeft: stats.passThrough,
-      bouncesLeft: stats.bounces,
-    });
-  }
-
-  function hit(source: Unit, damage: number, crit: boolean, primary: Unit | undefined, x: number, z: number) {
-    const { stats } = source;
-    if (primary) {
-      damageUnit(source, primary, damage, crit);
-    }
-    if (stats.splash <= 0 || stats.splashRatio <= 0) {
-      return;
+    function foes(unit: Unit) {
+        return unit.kind === 'squad' ? grids.enemy : grids.squad;
     }
 
-    for (const candidate of foes(source).query(x, z, stats.splash + MAX_RADIUS, splashed)) {
-      if (
-        candidate !== primary &&
-        isAlive(candidate) &&
-        Math.hypot(candidate.x - x, candidate.z - z) - candidate.stats.radius <= stats.splash
-      ) {
-        damageUnit(source, candidate, damage * stats.splashRatio, crit);
-      }
-    }
-  }
-
-  function damageUnit(source: Unit, target: Unit, raw: number, crit: boolean) {
-    const amount = damageAgainst(raw, source.stats, target.stats);
-    if (source.kind === 'squad') {
-      source.owned.damageDealt += Math.min(amount, target.hp);
-    }
-    target.hp -= amount;
-    emit({ kind: 'hit', unit: target, amount, crit });
-  }
-
-  function tickProjectiles(deltaTime: number) {
-    for (let index = projectiles.length - 1; index >= 0; index--) {
-      const projectile = projectiles[index]!;
-      projectile.previousX = projectile.x;
-      projectile.previousZ = projectile.z;
-      projectile.timeToLive -= deltaTime;
-      if (
-        projectile.timeToLive <= 0 ||
-        !(projectile.straight ? flyStraight(projectile, deltaTime) : flyHoming(projectile, deltaTime))
-      ) {
-        removeAt(projectiles, index);
-      }
-    }
-  }
-
-  function flyStraight(projectile: Projectile, deltaTime: number) {
-    projectile.x += projectile.velocityX * deltaTime;
-    projectile.z += projectile.velocityZ * deltaTime;
-
-    for (const candidate of foes(projectile.source).query(
-      projectile.x,
-      projectile.z,
-      HIT_RADIUS + MAX_RADIUS,
-      nearby,
-    )) {
-      const touching =
-        Math.hypot(candidate.x - projectile.x, candidate.z - projectile.z) <= candidate.stats.radius + HIT_RADIUS;
-      if (!touching || !isAlive(candidate) || projectile.hits.has(candidate)) {
-        continue;
-      }
-
-      hit(projectile.source, projectile.damage, projectile.crit, candidate, candidate.x, candidate.z);
-      projectile.hits.add(candidate);
-      projectile.passLeft--;
-      if (projectile.passLeft < 0) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  function flyHoming(projectile: Projectile, deltaTime: number) {
-    const target = projectile.target && projectile.target.hp > 0 ? projectile.target : undefined;
-    projectile.target = target;
-    if (target) {
-      projectile.targetX = target.x;
-      projectile.targetZ = target.z;
+    function closest(source: Unit, x: number, z: number, reach: number, skip?: Set<Unit>) {
+        let best: Unit | undefined;
+        let bestDistance = Infinity;
+        for (const candidate of foes(source).query(x, z, reach + MAX_RADIUS, nearby)) {
+            if (!isAlive(candidate) || skip?.has(candidate)) {
+                continue;
+            }
+            const distance = Math.hypot(candidate.x - x, candidate.z - z);
+            if (distance - candidate.stats.radius <= reach && distance < bestDistance) {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+        return best;
     }
 
-    const deltaX = projectile.targetX - projectile.x;
-    const deltaZ = projectile.targetZ - projectile.z;
-    const distance = Math.hypot(deltaX, deltaZ);
-    if (distance - (target?.stats.radius ?? 0) > projectile.speed * deltaTime) {
-      projectile.velocityX = (deltaX / distance) * projectile.speed;
-      projectile.velocityZ = (deltaZ / distance) * projectile.speed;
-      projectile.x += projectile.velocityX * deltaTime;
-      projectile.z += projectile.velocityZ * deltaTime;
-      return true;
+    function findTarget(unit: Unit, reach: number) {
+        return closest(unit, unit.x, unit.z, reach + unit.stats.radius);
     }
 
-    hit(projectile.source, projectile.damage, projectile.crit, target, projectile.targetX, projectile.targetZ);
-    if (!target || projectile.bouncesLeft <= 0) {
-      return false;
+    function attack(source: Unit, target: Unit) {
+        const { stats } = source;
+        const crit = rng.next() < stats.critChance;
+        const damage = stats.damage * (crit ? CRIT_MULTIPLIER : 1);
+        source.cooldown = stats.cooldown;
+        if (stats.projectileSpeed <= 0) {
+            hit(source, damage, crit, target, target.x, target.z);
+            return;
+        }
+
+        const straight = stats.passThrough > 0;
+        const speed = stats.projectileSpeed;
+        const deltaX = target.x - source.x;
+        const deltaZ = target.z - source.z;
+        const distance = Math.hypot(deltaX, deltaZ) || 1;
+        projectiles.push({
+            source,
+            crit,
+            straight,
+            speed,
+            hits: new Set(),
+            target: straight ? undefined : target,
+            x: source.x,
+            z: source.z,
+            previousX: source.x,
+            previousZ: source.z,
+            velocityX: (deltaX / distance) * speed,
+            velocityZ: (deltaZ / distance) * speed,
+            targetX: target.x,
+            targetZ: target.z,
+            damage,
+            timeToLive: straight ? (stats.range + stats.radius + MAX_RADIUS) / speed : HOMING_TTL,
+            passLeft: stats.passThrough,
+            bouncesLeft: stats.bounces,
+        });
     }
 
-    projectile.hits.add(target);
-    projectile.target = closest(
-      projectile.source,
-      projectile.targetX,
-      projectile.targetZ,
-      BOUNCE_RANGE,
-      projectile.hits,
-    );
-    projectile.x = projectile.targetX;
-    projectile.z = projectile.targetZ;
-    projectile.damage *= BOUNCE_FALLOFF;
-    projectile.bouncesLeft--;
+    function hit(source: Unit, damage: number, crit: boolean, primary: Unit | undefined, x: number, z: number) {
+        const { stats } = source;
+        if (primary) {
+            damageUnit(source, primary, damage, crit);
+        }
+        if (stats.splash <= 0 || stats.splashRatio <= 0) {
+            return;
+        }
 
-    return projectile.target !== undefined;
-  }
-
-  function dropEnemyProjectiles() {
-    for (let index = projectiles.length - 1; index >= 0; index--) {
-      if (projectiles[index]!.source.kind === 'enemy') {
-        removeAt(projectiles, index);
-      }
+        for (const candidate of foes(source).query(x, z, stats.splash + MAX_RADIUS, splashed)) {
+            if (
+                candidate !== primary &&
+                isAlive(candidate) &&
+                Math.hypot(candidate.x - x, candidate.z - z) - candidate.stats.radius <= stats.splash
+            ) {
+                damageUnit(source, candidate, damage * stats.splashRatio, crit);
+            }
+        }
     }
-  }
 
-  return {
-    projectiles: projectiles as Projectile[],
-    enemyGrid: grids.enemy,
-    rebuild,
-    findTarget,
-    attack,
-    tickProjectiles,
-    dropEnemyProjectiles,
-  };
+    function damageUnit(source: Unit, target: Unit, raw: number, crit: boolean) {
+        const amount = damageAgainst(raw, source.stats, target.stats);
+        if (source.kind === 'squad') {
+            source.owned.damageDealt += Math.min(amount, target.hp);
+        }
+        target.hp -= amount;
+        emit({ kind: 'hit', unit: target, amount, crit });
+    }
+
+    function tickProjectiles(deltaTime: number) {
+        for (let index = projectiles.length - 1; index >= 0; index--) {
+            const projectile = projectiles[index]!;
+            projectile.previousX = projectile.x;
+            projectile.previousZ = projectile.z;
+            projectile.timeToLive -= deltaTime;
+            if (
+                projectile.timeToLive <= 0 ||
+                !(projectile.straight ? flyStraight(projectile, deltaTime) : flyHoming(projectile, deltaTime))
+            ) {
+                removeAt(projectiles, index);
+            }
+        }
+    }
+
+    function flyStraight(projectile: Projectile, deltaTime: number) {
+        projectile.x += projectile.velocityX * deltaTime;
+        projectile.z += projectile.velocityZ * deltaTime;
+
+        for (const candidate of foes(projectile.source).query(
+            projectile.x,
+            projectile.z,
+            HIT_RADIUS + MAX_RADIUS,
+            nearby,
+        )) {
+            const touching =
+                Math.hypot(candidate.x - projectile.x, candidate.z - projectile.z) <=
+                candidate.stats.radius + HIT_RADIUS;
+            if (!touching || !isAlive(candidate) || projectile.hits.has(candidate)) {
+                continue;
+            }
+
+            hit(projectile.source, projectile.damage, projectile.crit, candidate, candidate.x, candidate.z);
+            projectile.hits.add(candidate);
+            projectile.passLeft--;
+            if (projectile.passLeft < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function flyHoming(projectile: Projectile, deltaTime: number) {
+        const target = projectile.target && projectile.target.hp > 0 ? projectile.target : undefined;
+        projectile.target = target;
+        if (target) {
+            projectile.targetX = target.x;
+            projectile.targetZ = target.z;
+        }
+
+        const deltaX = projectile.targetX - projectile.x;
+        const deltaZ = projectile.targetZ - projectile.z;
+        const distance = Math.hypot(deltaX, deltaZ);
+        if (distance - (target?.stats.radius ?? 0) > projectile.speed * deltaTime) {
+            projectile.velocityX = (deltaX / distance) * projectile.speed;
+            projectile.velocityZ = (deltaZ / distance) * projectile.speed;
+            projectile.x += projectile.velocityX * deltaTime;
+            projectile.z += projectile.velocityZ * deltaTime;
+            return true;
+        }
+
+        hit(projectile.source, projectile.damage, projectile.crit, target, projectile.targetX, projectile.targetZ);
+        if (!target || projectile.bouncesLeft <= 0) {
+            return false;
+        }
+
+        projectile.hits.add(target);
+        projectile.target = closest(
+            projectile.source,
+            projectile.targetX,
+            projectile.targetZ,
+            BOUNCE_RANGE,
+            projectile.hits,
+        );
+        projectile.x = projectile.targetX;
+        projectile.z = projectile.targetZ;
+        projectile.damage *= BOUNCE_FALLOFF;
+        projectile.bouncesLeft--;
+
+        return projectile.target !== undefined;
+    }
+
+    function dropEnemyProjectiles() {
+        for (let index = projectiles.length - 1; index >= 0; index--) {
+            if (projectiles[index]!.source.kind === 'enemy') {
+                removeAt(projectiles, index);
+            }
+        }
+    }
+
+    return {
+        projectiles: projectiles as Projectile[],
+        enemyGrid: grids.enemy,
+        rebuild,
+        findTarget,
+        attack,
+        tickProjectiles,
+        dropEnemyProjectiles,
+    };
 }
 
 export type Combat = ReturnType<typeof createCombat>;
 
 function isAlive(target: Unit) {
-  return target.hp > 0;
+    return target.hp > 0;
 }

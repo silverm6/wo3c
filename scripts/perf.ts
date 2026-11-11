@@ -12,7 +12,7 @@ const server = await createServer({ logLevel: 'error', server: { port: 5199 } })
 await server.listen();
 const url = server.resolvedUrls?.local[0];
 if (!url) {
-  throw new Error('Vite did not report a local URL');
+    throw new Error('Vite did not report a local URL');
 }
 
 const browser = await firefox.launch({ headless: false });
@@ -30,20 +30,20 @@ await browser.close();
 await server.close();
 
 console.table([
-  { scene: 'main menu', ...idle },
-  { scene: 'play fade', ...fade },
+    { scene: 'main menu', ...idle },
+    { scene: 'play fade', ...fade },
 ]);
 
 const failed = [idle, fade].filter((result) => result.fps < MIN_FPS);
 if (failed.length > 0) {
-  console.error(`FAIL: below ${MIN_FPS} fps`);
-  process.exit(1);
+    console.error(`FAIL: below ${MIN_FPS} fps`);
+    process.exit(1);
 }
 
 console.log(`PASS: all scenes at or above ${MIN_FPS} fps`);
 
 function measureFrames(target: Page, ms: number) {
-  return target.evaluate(`new Promise((resolve) => {
+    return target.evaluate(`new Promise((resolve) => {
     const times = [];
     const end = performance.now() + ${ms};
     const frame = (now) => {
@@ -59,11 +59,11 @@ function measureFrames(target: Page, ms: number) {
 }
 
 function summarize(frames: number[]) {
-  const gaps = frames.slice(1).map((t, n) => t - frames[n]!);
-  gaps.sort((a, b) => a - b);
-  return {
-    fps: Math.round((gaps.length / (frames.at(-1)! - frames[0]!)) * 1000),
-    'p95 frame ms': Number(gaps[Math.floor(gaps.length * 0.95)]!.toFixed(1)),
-    'worst frame ms': Number(gaps.at(-1)!.toFixed(1)),
-  };
+    const gaps = frames.slice(1).map((t, n) => t - frames[n]!);
+    gaps.sort((a, b) => a - b);
+    return {
+        fps: Math.round((gaps.length / (frames.at(-1)! - frames[0]!)) * 1000),
+        'p95 frame ms': Number(gaps[Math.floor(gaps.length * 0.95)]!.toFixed(1)),
+        'worst frame ms': Number(gaps.at(-1)!.toFixed(1)),
+    };
 }

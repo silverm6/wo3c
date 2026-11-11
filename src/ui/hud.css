@@ -1,15 +1,15 @@
 #hud {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
 }
 
 .hud-fps {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 4px 8px;
-  background: #000a;
-  border-radius: 6px;
-  font-variant-numeric: tabular-nums;
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    padding: 4px 8px;
+    background: #000a;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
 }

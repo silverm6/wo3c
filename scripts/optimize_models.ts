@@ -17,23 +17,23 @@ let before = 0;
 let after = 0;
 
 for (const file of files) {
-  const doc = await io.read(join(SRC, file));
-  await doc.transform(
-    dedup(),
-    prune({ keepLeaves: true, keepAttributes: true }),
-    resample(),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [MAX_TEXTURE, MAX_TEXTURE] }),
-  );
-  await io.write(join(OUT, file), doc);
-  const a = (await stat(join(SRC, file))).size;
-  const b = (await stat(join(OUT, file))).size;
-  before += a;
-  after += b;
-  console.log(`${file.padEnd(24)} ${kb(a).padStart(8)} -> ${kb(b).padStart(8)}`);
+    const doc = await io.read(join(SRC, file));
+    await doc.transform(
+        dedup(),
+        prune({ keepLeaves: true, keepAttributes: true }),
+        resample(),
+        textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [MAX_TEXTURE, MAX_TEXTURE] }),
+    );
+    await io.write(join(OUT, file), doc);
+    const a = (await stat(join(SRC, file))).size;
+    const b = (await stat(join(OUT, file))).size;
+    before += a;
+    after += b;
+    console.log(`${file.padEnd(24)} ${kb(a).padStart(8)} -> ${kb(b).padStart(8)}`);
 }
 
 console.log(`\n${files.length} models: ${kb(before)} -> ${kb(after)}`);
 
 function kb(n: number) {
-  return `${(n / 1024).toFixed(0)} KB`;
+    return `${(n / 1024).toFixed(0)} KB`;
 }
