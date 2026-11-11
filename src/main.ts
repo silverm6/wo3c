@@ -5,12 +5,14 @@ import { startLoop } from '@/engine/loop';
 import type { Screen, ScreenContext } from '@/engine/screen';
 import { createMenuScreen } from '@/menu/menu_screen';
 import { createFpsCounter } from '@/ui/fps';
+import { mountHud } from '@/ui/hud';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const engine = createEngine(canvas);
 const scene = new Scene(engine);
-const context: ScreenContext = { scene, loadUnit: createUnitLoader(scene) };
-const updateFps = createFpsCounter(engine, document.getElementById('fps')!);
+const context: ScreenContext = { scene, ui: document.getElementById('ui')!, loadUnit: createUnitLoader(scene) };
+const fpsCounter = createFpsCounter(engine);
+mountHud(document.getElementById('hud')!, { fps: fpsCounter.fps });
 
 let screen: Screen | undefined;
 
@@ -32,10 +34,10 @@ function startGame() {
 await showMenu();
 
 startLoop(engine, {
-  tick: (dt) => screen?.tick(dt),
-  render: (alpha, dt) => {
-    screen?.render(alpha, dt);
+  tick: (deltaTime) => screen?.tick(deltaTime),
+  render: (alpha, deltaTime) => {
+    screen?.render(alpha, deltaTime);
     scene.render();
-    updateFps(dt);
+    fpsCounter.update(deltaTime);
   },
 });

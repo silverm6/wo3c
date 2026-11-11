@@ -2,12 +2,13 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { UnitLoader } from '@/render/unit_loader';
 
 export interface Screen {
-  tick(dt: number): void;
-  render(alpha: number, dt: number): void;
+  tick(deltaTime: number): void;
+  render(alpha: number, deltaTime: number): void;
   dispose(): void;
 }
 
 export interface ScreenContext {
-  readonly scene: Scene;
-  readonly loadUnit: UnitLoader;
+  scene: Scene;
+  ui: HTMLElement;
+  loadUnit: UnitLoader;
 }

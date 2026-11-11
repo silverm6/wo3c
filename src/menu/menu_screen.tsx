@@ -7,8 +7,7 @@ export async function createMenuScreen(context: ScreenContext, onPlay: () => voi
   const backdrop = await createMenuBackdrop(context);
   await context.scene.whenReadyAsync();
 
-  const root = document.getElementById('ui')!;
-  const unmount = render(() => <MainMenu onPlay={onPlay} />, root);
+  const unmount = render(() => <MainMenu onPlay={onPlay} />, context.ui);
 
   return {
     tick: backdrop.tick,

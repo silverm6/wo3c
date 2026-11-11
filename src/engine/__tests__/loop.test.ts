@@ -11,8 +11,8 @@ function createFakeLoop() {
   const alphas: number[] = [];
 
   const engine = {
-    runRenderLoop(fn: () => void) {
-      frame = fn;
+    runRenderLoop(callback: () => void) {
+      frame = callback;
     },
     getDeltaTime() {
       return deltaMs;
@@ -20,7 +20,7 @@ function createFakeLoop() {
   } as unknown as Engine;
 
   startLoop(engine, {
-    tick: (dt) => ticks.push(dt),
+    tick: (deltaTime) => ticks.push(deltaTime),
     render: (alpha) => alphas.push(alpha),
   });
 

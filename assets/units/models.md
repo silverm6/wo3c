@@ -1,7 +1,7 @@
 # Unit models
 
 47 animated GLB models (13 units, 34 heroes). File names are snake_case and match the ids in
-`src/data/units.ts` (`banshee_queen.glb` is `'banshee_queen'`).
+`src/rulebook/models.ts` (`banshee_queen.glb` is `'banshee_queen'`).
 
 These are the source files. `pnpm models` writes optimized copies to `public/units/`, which the game loads.
 

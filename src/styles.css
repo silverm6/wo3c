@@ -18,14 +18,3 @@ body {
   touch-action: none;
   outline: none;
 }
-
-#hud {
-  position: fixed;
-  top: 8px;
-  left: 8px;
-  padding: 4px 8px;
-  background: #000a;
-  border-radius: 6px;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}

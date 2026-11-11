@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { layoutFormation } from '@/sim/formation';
+import { createGrid } from '@/sim/grid';
+
+describe('layoutFormation', () => {
+  const members = [
+    ...Array.from({ length: 7 }, () => ({ radius: 0.5, front: true })),
+    ...Array.from({ length: 5 }, () => ({ radius: 0.3, front: false })),
+  ];
+  const { slots, halfWidth, depth } = layoutFormation(members, 4);
+
+  it('keeps every row inside the width and centred', () => {
+    expect(halfWidth).toBeLessThanOrEqual(2);
+    for (const [index, slot] of slots.entries()) {
+      expect(Math.abs(slot.x) + members[index]!.radius).toBeLessThanOrEqual(halfWidth + 1e-9);
+    }
+  });
+
+  it('puts the front line ahead of the back line', () => {
+    const front = slots.slice(0, 7).map((slot) => slot.z);
+    const back = slots.slice(7).map((slot) => slot.z);
+    expect(Math.min(...front)).toBeGreaterThan(Math.max(...back));
+    expect(depth).toBeGreaterThan(0);
+  });
+
+  it('does not overlap members', () => {
+    for (const [index, slot] of slots.entries()) {
+      for (let other = index + 1; other < slots.length; other++) {
+        const gap = Math.hypot(slot.x - slots[other]!.x, slot.z - slots[other]!.z);
+        expect(gap).toBeGreaterThanOrEqual(members[index]!.radius + members[other]!.radius);
+      }
+    }
+  });
+});
+
+describe('createGrid', () => {
+  it('returns everything within the radius and skips far items', () => {
+    const near = { x: 1, z: 1 };
+    const edge = { x: 2.9, z: 1 };
+    const far = { x: -5, z: 12 };
+    const grid = createGrid<{ x: number; z: number }>();
+    grid.build([near, edge, far]);
+
+    const found = grid.query(1, 1, 2, []);
+    expect(found).toContain(near);
+    expect(found).toContain(edge);
+    expect(found).not.toContain(far);
+  });
+
+  it('forgets items from the previous build', () => {
+    const grid = createGrid<{ x: number; z: number }>();
+    grid.build([{ x: 0, z: 0 }]);
+    grid.build([]);
+    expect(grid.query(0, 0, 3, [])).toHaveLength(0);
+  });
+});

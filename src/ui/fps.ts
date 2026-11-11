@@ -1,18 +1,20 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
+import { createSignal } from 'solid-js';
 
 const INTERVAL = 0.5;
 
-export function createFpsCounter(engine: Engine, el: HTMLElement) {
+export function createFpsCounter(engine: Engine) {
+  const [fps, setFps] = createSignal<number>();
   let timer = 0;
 
-  function update(dt: number) {
-    timer += dt;
+  function update(deltaTime: number) {
+    timer += deltaTime;
     if (timer < INTERVAL) {
       return;
     }
     timer = 0;
-    el.textContent = `${engine.getFps().toFixed(0)} fps`;
+    setFps(Math.round(engine.getFps()));
   }
 
-  return update;
+  return { fps, update };
 }
