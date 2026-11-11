@@ -22,7 +22,6 @@ export interface CombatStats {
   radius: number;
   speed: number;
   flying: boolean;
-  hitsAir: boolean;
   projectileSpeed: number;
   splash: number;
   splashRatio: number;
@@ -42,7 +41,6 @@ const DEFAULTS = {
   radius: 0.4,
   speed: 1,
   flying: false,
-  hitsAir: false,
   projectileSpeed: 0,
   splash: 0,
   splashRatio: 0,
@@ -58,6 +56,6 @@ export type UnitCombat =
   | { attack: 'melee'; stats: StatsInput }
   | { attack: 'ranged'; stats: StatsInput & Pick<CombatStats, 'range' | 'projectileSpeed'> };
 
-export function resolveStats({ attack, stats }: UnitCombat): CombatStats {
-  return { ...DEFAULTS, hitsAir: attack === 'ranged', ...stats };
+export function resolveStats({ stats }: UnitCombat): CombatStats {
+  return { ...DEFAULTS, ...stats };
 }

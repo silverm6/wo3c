@@ -119,8 +119,8 @@ export const GLOBAL_SLOTS = 5;
 export const UNIT_MAX_LEVEL = 8;
 export const GLOBAL_MAX_LEVEL = 5;
 export const CHOICE_SIZE = 3;
-export const CHARGES = { reroll: 2, skip: 2, banish: 2 } as const;
-export const CHEST_PICKS = { min: 1, max: 3 } as const;
+export const CHARGES = { reroll: 2, skip: 2, banish: 2 };
+export const CHEST_PICKS = { min: 1, max: 3 };
 
 export const OFFER_WEIGHTS = {
   recruit: 1,
@@ -128,7 +128,7 @@ export const OFFER_WEIGHTS = {
   evolve: 4,
   newGlobal: 0.7,
   globalLevel: 1,
-} as const;
+};
 
 export function xpToNext(level: number) {
   const levelsGained = level - 1;

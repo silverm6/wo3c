@@ -1,4 +1,4 @@
-import { CRIT_MULTIPLIER, type CombatStats } from '@/rulebook/combat';
+import { CRIT_MULTIPLIER } from '@/rulebook/combat';
 import { BOUNCE_FALLOFF, BOUNCE_RANGE } from '@/rulebook/rules';
 import { damageAgainst } from '@/sim/damage';
 import { MAX_RADIUS, removeAt, type Emit, type Enemy, type SquadMember, type Unit } from '@/sim/entities';
@@ -48,7 +48,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     let best: Unit | undefined;
     let bestDistance = Infinity;
     for (const candidate of foes(source).query(x, z, reach + MAX_RADIUS, nearby)) {
-      if (!canHit(source.stats, candidate) || skip?.has(candidate)) {
+      if (!isAlive(candidate) || skip?.has(candidate)) {
         continue;
       }
       const distance = Math.hypot(candidate.x - x, candidate.z - z);
@@ -113,7 +113,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     for (const candidate of foes(source).query(x, z, stats.splash + MAX_RADIUS, splashed)) {
       if (
         candidate !== primary &&
-        canHit(stats, candidate) &&
+        isAlive(candidate) &&
         Math.hypot(candidate.x - x, candidate.z - z) - candidate.stats.radius <= stats.splash
       ) {
         damageUnit(source, candidate, damage * stats.splashRatio, crit);
@@ -157,7 +157,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     )) {
       const touching =
         Math.hypot(candidate.x - projectile.x, candidate.z - projectile.z) <= candidate.stats.radius + HIT_RADIUS;
-      if (!touching || !canHit(projectile.source.stats, candidate) || projectile.hits.has(candidate)) {
+      if (!touching || !isAlive(candidate) || projectile.hits.has(candidate)) {
         continue;
       }
 
@@ -232,6 +232,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
 export type Combat = ReturnType<typeof createCombat>;
 
-function canHit(stats: CombatStats, target: Unit) {
-  return target.hp > 0 && (stats.hitsAir || !target.stats.flying);
+function isAlive(target: Unit) {
+  return target.hp > 0;
 }

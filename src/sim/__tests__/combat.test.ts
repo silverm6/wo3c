@@ -104,15 +104,10 @@ describe('createCombat', () => {
     expect(new Set(hits.map((event) => event.unit))).toEqual(new Set(horde.enemies.slice(0, 2)));
   });
 
-  it('only lets units that hit air target flyers', () => {
-    const melee = setup('footmen');
-    melee.horde.spawn('gryphon', 0, 0.5, 1);
-    melee.combat.rebuild();
-    expect(melee.combat.findTarget(melee.member, 5)).toBeUndefined();
-
-    const ranged = setup('archers');
-    ranged.horde.spawn('gryphon', 0, 0.5, 1);
-    ranged.combat.rebuild();
-    expect(ranged.combat.findTarget(ranged.member, 5)).toBe(ranged.horde.enemies[0]);
+  it('lets melee units target flyers', () => {
+    const { horde, combat, member } = setup('footmen');
+    horde.spawn('gryphon', 0, 0.5, 1);
+    combat.rebuild();
+    expect(combat.findTarget(member, 5)).toBe(horde.enemies[0]);
   });
 });
