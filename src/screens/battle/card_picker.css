@@ -29,6 +29,37 @@
     width: 100%;
 }
 
+.card-slot {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 0 1 270px;
+    min-width: 0;
+}
+
+.card-banish {
+    align-self: center;
+    padding: 6px 16px;
+    font-size: 13px;
+    animation: card-picker-in 0.4s ease-out backwards;
+    animation-delay: calc(var(--card-order) * 90ms + 300ms);
+}
+
+.card-picker-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: #e8e2cf;
+}
+
+.card-picker-banishes {
+    font-size: 14px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    opacity: 0.8;
+}
+
 .card {
     --rarity: #b9b2a3;
     --rarity-glow: #b9b2a340;
@@ -38,8 +69,6 @@
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    flex: 0 1 270px;
-    min-width: 0;
     min-height: 380px;
     padding: 22px 18px 24px;
     overflow: hidden;
@@ -204,5 +233,18 @@
 
     .card-effect {
         font-size: 13px;
+    }
+
+    .card-banish {
+        padding: 5px 8px;
+        font-size: 11px;
+    }
+
+    .card-picker-actions {
+        gap: 8px;
+    }
+
+    .card-picker-banishes {
+        font-size: 11px;
     }
 }

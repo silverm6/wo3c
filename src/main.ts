@@ -27,7 +27,12 @@ async function showMenu() {
 }
 
 async function startBattle() {
-    setScreen(await createBattleScreen(context, () => void showMenu()));
+    setScreen(
+        await createBattleScreen(context, {
+            onRestart: () => void startBattle(),
+            onExit: () => void showMenu(),
+        }),
+    );
 }
 
 await showMenu();

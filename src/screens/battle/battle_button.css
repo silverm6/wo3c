@@ -1,0 +1,42 @@
+.battle-button {
+    padding: 10px 22px;
+    border: 1px solid #b8812c;
+    border-radius: 8px;
+    background: linear-gradient(180deg, #2a2118, #120d09);
+    box-shadow:
+        0 4px 12px #000a,
+        inset 0 0 10px #000a;
+    color: #fff4d2;
+    font: inherit;
+    font-size: 16px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+        border-color 0.15s ease-out,
+        filter 0.15s ease-out;
+}
+
+.battle-button:hover:not(:disabled),
+.battle-button:focus-visible {
+    border-color: #e9c46a;
+    filter: brightness(1.3);
+    outline: none;
+}
+
+.battle-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.battle-button-count {
+    margin-left: 6px;
+    color: #e9c46a;
+}
+
+@media (max-width: 520px) {
+    .battle-button {
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+}

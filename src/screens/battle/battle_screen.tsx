@@ -1,5 +1,5 @@
 import { createSignal, Show } from 'solid-js';
-import { render as renderUi } from 'solid-js/web';
+import { mountUi } from '@/ui/mount_ui';
 import { createBattlefield } from '@/screens/battle/battlefield';
 import { createKeyboardControls } from '@/screens/battle/keyboard_controls';
 import { createMarkers } from '@/screens/battle/markers';
@@ -11,12 +11,24 @@ import { SQUAD_UNITS, STARTING_UNIT } from '@/rulebook/squad';
 import { modelOf, type SimEvent, type Unit } from '@/sim/entities';
 import { createGame } from '@/sim/game';
 import type { Card } from '@/sim/progression';
+import { BattleHud } from '@/screens/battle/battle_hud';
+import { createBattleStatus } from '@/screens/battle/battle_status';
 import { CardPicker } from '@/screens/battle/card_picker';
+import { GameOver, type BattleResult } from '@/screens/battle/game_over';
+import { loadHighScore, saveHighScore } from '@/screens/battle/high_score';
 
 const SQUAD_HEADING = headingOf(0, 1);
 const ENEMY_HEADING = headingOf(0, -1);
 
-export async function createBattleScreen({ scene, ui, loadUnit }: ScreenContext, onGameOver: () => void) {
+export interface BattleScreenOptions {
+    onRestart: () => void;
+    onExit: () => void;
+}
+
+export async function createBattleScreen(
+    { scene, ui, loadUnit }: ScreenContext,
+    { onRestart, onExit }: BattleScreenOptions,
+) {
     const models = new Set([...Object.values(SQUAD_UNITS), ...Object.values(ENEMIES)].map(({ model }) => model));
     const containers = new Map(await Promise.all([...models].map(async (id) => [id, await loadUnit(id)] as const)));
 
@@ -24,8 +36,9 @@ export async function createBattleScreen({ scene, ui, loadUnit }: ScreenContext,
     const views = createUnitViews<Unit>(scene);
     const markers = createMarkers(scene);
     const game = createGame({ seed: Date.now(), startingUnit: STARTING_UNIT, onEvent });
+    const { status, sync: syncStatus } = createBattleStatus(game);
     const [choice, setChoice] = createSignal<Card[]>();
-    let ended = false;
+    const [result, setResult] = createSignal<BattleResult>();
     let steering = false;
 
     const keyboard = createKeyboardControls();
@@ -41,10 +54,39 @@ export async function createBattleScreen({ scene, ui, loadUnit }: ScreenContext,
         steering = direction !== 0;
     }
 
-    const unmount = renderUi(
-        () => <Show when={choice()}>{(cards) => <CardPicker cards={cards()} onChoose={game.choose} />}</Show>,
-        ui,
-    );
+    const unmount = mountUi(ui, () => (
+        <>
+            <BattleHud status={status} />
+            <Show when={choice()}>
+                {(cards) => (
+                    <CardPicker
+                        cards={cards()}
+                        charges={status.charges}
+                        onChoose={game.choose}
+                        onReroll={game.reroll}
+                        onSkip={game.skip}
+                        onBanish={game.banish}
+                    />
+                )}
+            </Show>
+            <Show when={result()}>
+                {(finalResult) => (
+                    <GameOver result={finalResult()} status={status} onRestart={onRestart} onExit={onExit} />
+                )}
+            </Show>
+        </>
+    ));
+
+    function finish() {
+        const { score } = game;
+        const previousHighScore = loadHighScore();
+        const isNewHighScore = score > previousHighScore;
+        if (isNewHighScore) {
+            saveHighScore(score);
+        }
+
+        setResult({ score, highScore: Math.max(score, previousHighScore), isNewHighScore });
+    }
 
     function onEvent(event: SimEvent) {
         const { unit } = event;
@@ -76,9 +118,8 @@ export async function createBattleScreen({ scene, ui, loadUnit }: ScreenContext,
     function tick(deltaTime: number) {
         steer();
         game.tick(deltaTime);
-        if (game.over && !ended) {
-            ended = true;
-            onGameOver();
+        if (game.over && !result()) {
+            finish();
         }
     }
 
@@ -86,6 +127,7 @@ export async function createBattleScreen({ scene, ui, loadUnit }: ScreenContext,
         const paused = game.over || game.progression.choice !== undefined;
         scene.animationsEnabled = !paused;
         setChoice(game.progression.choice);
+        syncStatus();
         battlefield.fit();
         views.sync(paused ? 1 : alpha, paused ? 0 : deltaTime);
         markers.sync(game, paused ? 1 : alpha);

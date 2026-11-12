@@ -2,7 +2,7 @@ import '@fontsource/marcellus/400.css';
 import '@fontsource/cinzel-decorative/700.css';
 import './main_menu.css';
 import { createSignal } from 'solid-js';
-import chainRattleUrl from '../../assets/sfx/chain_rattle.wav';
+import chainRattleUrl from '../../../assets/sfx/chain_rattle.wav';
 
 interface MainMenuProps {
     onPlay: () => void;

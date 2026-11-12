@@ -64,9 +64,9 @@ Every one-sided squad has a wave that beats it:
 3. **Game screen** (built, needs play-testing): `src/screens/battle/`. Camera, keyboard controls, enemies, projectiles, orbs, attack
    and death animations, health bars, and Play wired up. Attacks deal damage when the swing starts, not on the hit
    frame, and units have no per-model scale yet.
-4. **Game UI** (started): the card picker in `src/screens/battle/card_picker.tsx` exists with placeholder icons. Still missing: XP
-   bar, reroll/skip/banish, owned slots, lives, score, and game over with a saved high score. Game over currently just
-   returns to the menu.
+4. **Game UI** (built, needs play-testing): `src/screens/battle/` has the HUD (XP bar, lives, score, time, owned unit
+   and global slots), the card picker with reroll/skip/banish, and a game over screen with a high score saved in
+   `localStorage`. Cards still use placeholder icons and owned slots are text rows.
 5. **Juice** (not started): orb pickups, level-up burst, hit flashes, damage numbers, death bursts, screen shake and
    sounds.
 6. **Crowd rendering** (optional, only if swarms run slow): bake each unit type's animations into a vertex

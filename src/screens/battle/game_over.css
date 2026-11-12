@@ -1,0 +1,100 @@
+.game-over {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 16px;
+    background: radial-gradient(ellipse at center, #0b0806cc, #0b0806f7);
+    font-family: 'Friz Quadrata', 'Marcellus', Georgia, serif;
+    color: #e8e2cf;
+    text-align: center;
+    animation: game-over-in 0.6s ease-out;
+}
+
+.game-over-heading {
+    font-size: 44px;
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+    text-transform: uppercase;
+    color: #d8513f;
+    text-shadow:
+        0 0 22px #b3261e99,
+        0 2px 0 #0b0806;
+}
+
+.game-over-score {
+    font-size: 72px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: #fff4d2;
+    text-shadow:
+        0 0 18px #e9c46a99,
+        0 2px 0 #0b0806;
+}
+
+.game-over-best {
+    font-size: 18px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    opacity: 0.75;
+}
+
+.game-over-best-new {
+    color: #ffb02e;
+    opacity: 1;
+    text-shadow: 0 0 14px #ffb02e99;
+}
+
+.game-over-stats {
+    display: flex;
+    gap: 40px;
+    margin: 18px 0;
+}
+
+.game-over-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.game-over-stat-value {
+    font-size: 26px;
+    font-variant-numeric: tabular-nums;
+    color: #e9c46a;
+}
+
+.game-over-stat-label {
+    font-size: 13px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+
+.game-over-actions {
+    display: flex;
+    gap: 16px;
+}
+
+@keyframes game-over-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (max-width: 520px) {
+    .game-over-heading {
+        font-size: 30px;
+    }
+
+    .game-over-score {
+        font-size: 48px;
+    }
+
+    .game-over-stats {
+        gap: 22px;
+    }
+}

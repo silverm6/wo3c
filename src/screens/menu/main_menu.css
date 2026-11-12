@@ -1,6 +1,6 @@
 @font-face {
     font-family: 'Friz Quadrata';
-    src: url('../../assets/fonts/FRIZQT__.TTF') format('truetype');
+    src: url('../../../assets/fonts/FRIZQT__.TTF') format('truetype');
     font-display: swap;
 }
 
@@ -184,7 +184,7 @@
     left: calc(var(--u) * -0.0265);
     width: calc(var(--u) * 0.256);
     height: calc(var(--u) * 0.064);
-    background: url('../../assets/ui/button/housing.png') 0 0 / 100% 100%;
+    background: url('../../../assets/ui/button/housing.png') 0 0 / 100% 100%;
 }
 
 /* The plate, sitting in the housing's recess. */
@@ -198,7 +198,7 @@
     height: calc(var(--u) * 0.031);
     border: 0;
     /* Nine-slice bevel: 32px corners and edges in edge.png, stretched along the sides. */
-    border-image: url('../../assets/ui/button/edge.png') 32 / calc(var(--u) * 0.016) stretch;
+    border-image: url('../../../assets/ui/button/edge.png') 32 / calc(var(--u) * 0.016) stretch;
     background: none;
     color: #fcd312;
     font:
@@ -216,7 +216,7 @@
     position: absolute;
     inset: calc(var(--u) * 0.004);
     z-index: -1;
-    background: url('../../assets/ui/button/fill.png') 0 0 / calc(var(--u) * 0.032);
+    background: url('../../../assets/ui/button/fill.png') 0 0 / calc(var(--u) * 0.032);
 }
 
 /* Hover glow, added on top so it brightens the plate instead of covering it. */
@@ -224,7 +224,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: url('../../assets/ui/button/highlight.png') 0 0 / 100% 100%;
+    background: url('../../../assets/ui/button/highlight.png') 0 0 / 100% 100%;
     mix-blend-mode: plus-lighter;
     opacity: 0;
 }
@@ -248,7 +248,7 @@
 /* Pressed look. Also used while disabled, which is only during the fade-out after a click. */
 #play:active,
 #play:disabled {
-    border-image-source: url('../../assets/ui/button/edge_down.png');
+    border-image-source: url('../../../assets/ui/button/edge_down.png');
 }
 
 #play:active .label,

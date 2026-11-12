@@ -1,0 +1,73 @@
+import './battle_hud.css';
+import { For, Index } from 'solid-js';
+import { START_LIVES } from '@/rulebook/rules';
+import { SQUAD_UNITS } from '@/rulebook/squad';
+import { GLOBAL_SLOTS, GLOBALS, UNIT_SLOTS } from '@/rulebook/upgrades';
+import type { BattleStatus } from '@/screens/battle/battle_status';
+import { formatScore, formatTime } from '@/screens/battle/format';
+
+interface BattleHudProps {
+    status: BattleStatus;
+}
+
+interface EmptySlotsProps {
+    count: number;
+}
+
+const LIVES = Array.from({ length: START_LIVES });
+
+function EmptySlots(props: EmptySlotsProps) {
+    return (
+        <Index each={Array.from({ length: Math.max(0, props.count) })}>
+            {() => <div class="battle-slot battle-slot-empty" />}
+        </Index>
+    );
+}
+
+export function BattleHud(props: BattleHudProps) {
+    return (
+        <div class="battle-hud">
+            <div class="battle-xp">
+                <div
+                    class="battle-xp-fill"
+                    style={{ '--progress': Math.min(1, props.status.xp / props.status.xpNeeded) }}
+                />
+                <div class="battle-xp-label">Level {props.status.level}</div>
+            </div>
+            <div class="battle-panel battle-panel-left">
+                <div class="battle-lives">
+                    <Index each={LIVES}>
+                        {(_, index) => <span class="battle-life" classList={{ lost: index >= props.status.lives }} />}
+                    </Index>
+                </div>
+                <div class="battle-slots">
+                    <For each={props.status.units}>
+                        {(owned) => (
+                            <div class="battle-slot">
+                                <span class="battle-slot-name">{SQUAD_UNITS[owned.id].name}</span>
+                                <span class="battle-slot-count">×{owned.bodies}</span>
+                                <span class="battle-slot-level">Lv {owned.level}</span>
+                            </div>
+                        )}
+                    </For>
+                    <EmptySlots count={UNIT_SLOTS - props.status.units.length} />
+                </div>
+            </div>
+            <div class="battle-panel battle-panel-right">
+                <div class="battle-score">{formatScore(props.status.score)}</div>
+                <div class="battle-time">{formatTime(props.status.seconds)}</div>
+                <div class="battle-slots">
+                    <For each={props.status.globals}>
+                        {(owned) => (
+                            <div class="battle-slot">
+                                <span class="battle-slot-name">{GLOBALS[owned.id].name}</span>
+                                <span class="battle-slot-level">Lv {owned.level}</span>
+                            </div>
+                        )}
+                    </For>
+                    <EmptySlots count={GLOBAL_SLOTS - props.status.globals.length} />
+                </div>
+            </div>
+        </div>
+    );
+}

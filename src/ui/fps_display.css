@@ -6,7 +6,7 @@
 
 .hud-fps {
     position: absolute;
-    top: 8px;
+    bottom: 8px;
     left: 8px;
     padding: 4px 8px;
     background: #000a;

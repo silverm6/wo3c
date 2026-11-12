@@ -2,8 +2,12 @@
 
 ## Ownership
 
-You own this code. Modify, restructure, rename, delete and refactor anything in it as the task needs, without asking
-first. Don't work around existing code to keep it intact: if a file, type or rule is in the way, change it.
+This project is completely yours. Modify, restructure, rename, delete and refactor anything in it as the task needs,
+without asking first, up to and including the whole architecture. Don't work around existing code to keep it intact:
+if a file, type or rule is in the way, change it.
+
+No band-aid changes. When a better solution exists than patching around the current design, build the better solution,
+even if that means reworking code the task didn't directly touch.
 
 ## Code
 

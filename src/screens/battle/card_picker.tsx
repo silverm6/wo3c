@@ -1,12 +1,18 @@
+import './battle_button.css';
 import './card_picker.css';
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { SQUAD_UNITS, type UnitPerk } from '@/rulebook/squad';
 import { GLOBALS, type GlobalStat, type Rarity } from '@/rulebook/upgrades';
+import type { BattleStatus } from '@/screens/battle/battle_status';
 import type { Card } from '@/sim/progression';
 
 interface CardPickerProps {
     cards: Card[];
+    charges: BattleStatus['charges'];
     onChoose: (index: number) => void;
+    onReroll: () => void;
+    onSkip: () => void;
+    onBanish: (index: number) => void;
 }
 
 interface CardFace {
@@ -78,24 +84,56 @@ export function CardPicker(props: CardPickerProps) {
                         const face = describe(card);
 
                         return (
-                            <button
-                                class="card"
-                                type="button"
-                                data-rarity={face.rarity}
-                                style={{ '--card-order': index() }}
-                                onClick={() => props.onChoose(index())}
-                            >
-                                <span class="card-kind">{face.kind}</span>
-                                <span class="card-icon">
-                                    <span>{face.title[0]}</span>
-                                </span>
-                                <span class="card-title">{face.title}</span>
-                                <span class="card-effect">{face.effect}</span>
-                                <span class="card-rarity">{face.rarity}</span>
-                            </button>
+                            <div class="card-slot" style={{ '--card-order': index() }}>
+                                <button
+                                    class="card"
+                                    type="button"
+                                    data-rarity={face.rarity}
+                                    onClick={() => props.onChoose(index())}
+                                >
+                                    <span class="card-kind">{face.kind}</span>
+                                    <span class="card-icon">
+                                        <span>{face.title[0]}</span>
+                                    </span>
+                                    <span class="card-title">{face.title}</span>
+                                    <span class="card-effect">{face.effect}</span>
+                                    <span class="card-rarity">{face.rarity}</span>
+                                </button>
+                                <Show when={card.kind !== 'heal'}>
+                                    <button
+                                        class="battle-button card-banish"
+                                        type="button"
+                                        disabled={props.charges.banish <= 0}
+                                        onClick={() => props.onBanish(index())}
+                                    >
+                                        Banish
+                                    </button>
+                                </Show>
+                            </div>
                         );
                     }}
                 </For>
+            </div>
+            <div class="card-picker-actions">
+                <button
+                    class="battle-button"
+                    type="button"
+                    disabled={props.charges.reroll <= 0}
+                    onClick={() => props.onReroll()}
+                >
+                    Reroll<span class="battle-button-count">{props.charges.reroll}</span>
+                </button>
+                <button
+                    class="battle-button"
+                    type="button"
+                    disabled={props.charges.skip <= 0}
+                    onClick={() => props.onSkip()}
+                >
+                    Skip<span class="battle-button-count">{props.charges.skip}</span>
+                </button>
+                <div class="card-picker-banishes">
+                    Banishes left<span class="battle-button-count">{props.charges.banish}</span>
+                </div>
             </div>
         </div>
     );
