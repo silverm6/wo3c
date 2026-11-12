@@ -69,6 +69,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const crit = rng.next() < stats.critChance;
         const damage = stats.damage * (crit ? CRIT_MULTIPLIER : 1);
         source.cooldown = stats.cooldown;
+        emit({ kind: 'attacked', unit: source, target });
         if (stats.projectileSpeed <= 0) {
             hit(source, damage, crit, target, target.x, target.z);
             return;

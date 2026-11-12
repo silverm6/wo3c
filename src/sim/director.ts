@@ -1,106 +1,75 @@
 import { ENEMIES, type EnemyId } from '@/rulebook/enemies';
-import { FIELD_HALF_WIDTH, SPAWN_Z } from '@/rulebook/rules';
 import {
-    BOSS_EVERY,
-    BOSSES,
-    OPENING_THEME,
-    OPENING_WAVES,
-    SPAWN_WINDOW,
-    THEMES,
-    WAVE_DURATION,
-    waveBudget,
-    type WaveTheme,
-} from '@/rulebook/waves';
+    BOSS_INTERVAL,
+    difficulty,
+    OPENING_DURATION,
+    OPENING_PACK,
+    PACK_THREAT,
+    START_THREAT,
+    threatPerSecond,
+} from '@/rulebook/difficulty';
+import { FIELD_HALF_WIDTH, SPAWN_Z } from '@/rulebook/rules';
 import type { Rng } from '@/sim/rng';
 
-interface Spawn {
-    at: number;
-    enemy: EnemyId;
-    x: number;
-    z: number;
-}
+export type SpawnEnemy = (enemy: EnemyId, x: number, z: number, time: number) => void;
 
-export type SpawnEnemy = (enemy: EnemyId, x: number, z: number, wave: number) => void;
-
+const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
+const BOSSES = ENEMY_IDS.filter((id) => ENEMIES[id].boss);
+const REGULARS = ENEMY_IDS.filter((id) => !ENEMIES[id].boss);
+const CHEAPEST = REGULARS.reduce((cheapest, id) => (ENEMIES[id].threat < ENEMIES[cheapest].threat ? id : cheapest));
 const PACK_SPREAD = 1.2;
 const SPAWN_DEPTH = 2;
 const EDGE = 0.5;
 
 export function createDirector(rng: Rng) {
-    let wave = 1;
     let time = 0;
-    let theme = themeFor(wave, undefined);
-    let nextTheme = themeFor(wave + 1, theme);
-    let schedule = buildSchedule(wave, theme);
-    let cursor = 0;
+    let threat = START_THREAT;
+    let nextBossAt = BOSS_INTERVAL;
+    let pack = rollPack();
 
-    function themeFor(waveNumber: number, previous: WaveTheme | undefined) {
-        return waveNumber <= OPENING_WAVES
-            ? OPENING_THEME
-            : rng.pick(THEMES.filter((candidate) => candidate !== previous));
+    function rollPack() {
+        if (time < OPENING_DURATION) {
+            const size = rng.int(OPENING_PACK.min, OPENING_PACK.max);
+
+            return { enemy: CHEAPEST, size, cost: size * ENEMIES[CHEAPEST].threat };
+        }
+
+        const budget = rng.range(PACK_THREAT.min, PACK_THREAT.max) * difficulty(time);
+        const affordable = REGULARS.filter((id) => ENEMIES[id].threat <= budget);
+        const enemy = affordable.length > 0 ? rng.pick(affordable) : CHEAPEST;
+        const size = Math.max(1, Math.floor(budget / ENEMIES[enemy].threat));
+
+        return { enemy, size, cost: size * ENEMIES[enemy].threat };
     }
 
-    function buildSchedule(waveNumber: number, waveTheme: WaveTheme) {
-        const packs: { enemy: EnemyId; size: number }[] = [];
-        let budget = waveBudget(waveNumber);
-        while (budget > 0) {
-            const entry = rng.weighted(waveTheme.entries, (candidate) => candidate.weight);
-            const size = rng.int(entry.pack[0], entry.pack[1]);
-            packs.push({ enemy: entry.enemy, size });
-            budget -= ENEMIES[entry.enemy].threat * size;
-        }
-
-        const spawns: Spawn[] = [];
-        if (waveNumber % BOSS_EVERY === 0) {
-            spawns.push({ at: 0, enemy: BOSSES[(waveNumber / BOSS_EVERY - 1) % BOSSES.length]!, x: 0, z: SPAWN_Z });
-        }
-
-        const window = WAVE_DURATION * SPAWN_WINDOW;
+    function spawnPack(spawn: SpawnEnemy) {
         const limit = FIELD_HALF_WIDTH - EDGE;
-        packs.forEach((pack, packIndex) => {
-            const at = ((packIndex + rng.next()) / packs.length) * window;
-            const center = rng.range(-limit, limit);
-            for (let spawned = 0; spawned < pack.size; spawned++) {
-                const x = Math.min(limit, Math.max(-limit, center + rng.range(-PACK_SPREAD, PACK_SPREAD)));
-                spawns.push({ at, enemy: pack.enemy, x, z: SPAWN_Z + rng.range(0, SPAWN_DEPTH) });
-            }
-        });
-
-        return spawns;
+        const center = rng.range(-limit, limit);
+        for (let spawned = 0; spawned < pack.size; spawned++) {
+            const x = Math.min(limit, Math.max(-limit, center + rng.range(-PACK_SPREAD, PACK_SPREAD)));
+            spawn(pack.enemy, x, SPAWN_Z + rng.range(0, SPAWN_DEPTH), time);
+        }
     }
 
     function tick(deltaTime: number, spawn: SpawnEnemy) {
         time += deltaTime;
-        while (cursor < schedule.length && schedule[cursor]!.at <= time) {
-            const next = schedule[cursor++]!;
-            spawn(next.enemy, next.x, next.z, wave);
+        threat += threatPerSecond(time) * deltaTime;
+
+        if (time >= nextBossAt) {
+            nextBossAt += BOSS_INTERVAL;
+            spawn(rng.pick(BOSSES), 0, SPAWN_Z, time);
         }
 
-        if (time < WAVE_DURATION) {
-            return false;
+        while (threat >= pack.cost) {
+            threat -= pack.cost;
+            spawnPack(spawn);
+            pack = rollPack();
         }
-
-        wave++;
-        time -= WAVE_DURATION;
-        theme = nextTheme;
-        nextTheme = themeFor(wave + 1, theme);
-        schedule = buildSchedule(wave, theme);
-        cursor = 0;
-        return true;
     }
 
     return {
-        get wave() {
-            return wave;
-        },
-        get theme() {
-            return theme;
-        },
-        get nextTheme() {
-            return nextTheme;
-        },
-        get timeLeft() {
-            return WAVE_DURATION - time;
+        get difficulty() {
+            return difficulty(time);
         },
         tick,
     };

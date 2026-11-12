@@ -1,0 +1,76 @@
+# Game plan
+
+An endless top-down shooter. Hordes march down the screen while you steer a squad left and right
+along the bottom. Survive as long as you can on 3 lives and chase a high score.
+
+## Core loop
+
+- **Squad:** sits near the bottom in formation, melee in front and ranged behind. The keyboard slides it left and
+  right. Units attack whatever is in range on their own. They can die, and they come back after a few seconds.
+- **Enemies:** march down. Every enemy walks up to the squad and stops there to fight; ranged enemies and flyers also
+  shoot on the way in, so melee units can always reach them.
+- **Lives:** an enemy that gets past the bottom costs a life (bosses cost more) and clears the screen. After 3 lives,
+  the run ends with your score.
+- **XP orbs:** enemies drop orbs that drift down. Anything within the squad's pickup radius is collected; anything that
+  falls off the bottom is lost. That makes you choose between holding where the danger is and sliding over for
+  orbs.
+- **Level-ups:** the game pauses and offers 3 cards.
+- **Spawning:** there are no fixed waves. Packs of a random enemy type arrive at random, and a difficulty value that
+  rises with time played makes packs bigger and more frequent and grows enemy health, damage and armor. A random boss
+  arrives every 2.5 minutes and drops a chest of 1–3 free picks.
+
+## Upgrades
+
+- **Slots:** up to 5 unit types and 5 global upgrades. Once they fill, cards only upgrade what you own, so a build has
+  to commit.
+- **Card kinds:**
+    - **Recruit** a new unit type.
+    - **Train** a unit type: one more batch of bodies, or more damage, attack speed, health, armor, range, splash or
+      bounces.
+    - **Global:** damage, attack speed, health, armor, range, splash, crit, armor penetration, pickup radius, XP gain,
+      squad speed or respawn time, for the whole squad.
+- **Rarity:** each card rolls common to legendary, which scales its numbers.
+- **Reroll, skip, banish:** a few charges of each per run. Banish removes a card from the pool for the rest of the run.
+
+## Counters
+
+Every unit has a damage type and an armor type:
+
+|        | Light | Medium | Heavy | Fortified |
+| ------ | ----- | ------ | ----- | --------- |
+| Normal | 100%  | 150%   | 100%  | 70%       |
+| Pierce | 200%  | 75%    | 100%  | 35%       |
+| Siege  | 100%  | 50%    | 100%  | 150%      |
+| Magic  | 125%  | 75%    | 200%  | 35%       |
+
+A hit does `max(10% of the hit, hit × multiplier − armor)`. Flat armor is what makes many small hits lose to armored
+waves, and overkill is what makes slow, heavy hits lose to swarms. On top of that, attacks have a shape (single target,
+splash, cleave, pass-through, bounce), and melee can't hit flyers.
+
+Every one-sided squad has a wave that beats it:
+
+| Squad is mostly…          | Dies to…                    |
+| ------------------------- | --------------------------- |
+| Big, slow hitters         | Swarms                      |
+| Small ranged pierce units | Armored waves, enemy splash |
+| No front line             | Fast runners                |
+| Melee                     | Flyers, ranged enemies      |
+| All splash                | Bosses                      |
+
+## Build plan
+
+1. **Data split** (done): stats, enemies, upgrades, difficulty and rules in `src/rulebook/`.
+2. **Headless combat sim** (done): `src/sim/`, with tests in `src/sim/__tests__/`. Never imports Babylon.
+3. **Game screen** (built, needs play-testing): `src/screens/battle/`. Camera, keyboard controls, enemies, projectiles, orbs, attack
+   and death animations, health bars, and Play wired up. Attacks deal damage when the swing starts, not on the hit
+   frame, and units have no per-model scale yet.
+4. **Game UI** (started): the card picker in `src/screens/battle/card_picker.tsx` exists with placeholder icons. Still missing: XP
+   bar, reroll/skip/banish, owned slots, lives, score, and game over with a saved high score. Game over currently just
+   returns to the menu.
+5. **Juice** (not started): orb pickups, level-up burst, hit flashes, damage numbers, death bursts, screen shake and
+   sounds.
+6. **Crowd rendering** (optional, only if swarms run slow): bake each unit type's animations into a vertex
+   animation texture and draw every copy of a type at once. Only `src/render/unit_views.ts` changes.
+7. **Polish** (not started).
+
+Update the statuses here when a step moves.

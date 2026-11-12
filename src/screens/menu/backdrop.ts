@@ -1,6 +1,4 @@
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
@@ -11,8 +9,9 @@ import '@babylonjs/core/Particles/particleSystemComponent';
 import { Scene } from '@babylonjs/core/scene';
 import type { ModelId } from '@/rulebook/models';
 import type { ScreenContext } from '@/engine/screen';
+import { createLighting } from '@/render/lighting';
 import type { UnitLoader } from '@/render/unit_loader';
-import { createUnitViews, type UnitViews } from '@/render/unit_views';
+import { createUnitViews, headingOf, type UnitViews } from '@/render/unit_views';
 import { advance, type Moving } from '@/sim/entities';
 import { createRng } from '@/sim/rng';
 
@@ -99,7 +98,7 @@ export async function createMenuBackdrop({ scene, loadUnit }: ScreenContext) {
 
     function render(alpha: number, deltaTime: number) {
         time += deltaTime;
-        views.sync(alpha);
+        views.sync(alpha, deltaTime);
         environment.sway(time);
     }
 
@@ -125,14 +124,7 @@ function createEnvironment(scene: Scene) {
     camera.minZ = 0.1;
     scene.activeCamera = camera;
 
-    const ambient = new HemisphericLight('ambient', new Vector3(0, 1, 0), scene);
-    ambient.intensity = 0.55;
-    ambient.diffuse = new Color3(0.55, 0.6, 0.8);
-    ambient.groundColor = new Color3(0.25, 0.15, 0.1);
-
-    const sun = new DirectionalLight('sun', new Vector3(-0.7, -0.45, 0.55), scene);
-    sun.intensity = 1.6;
-    sun.diffuse = new Color3(1, 0.78, 0.55);
+    const lighting = createLighting(scene);
 
     const groundMat = new StandardMaterial('ground', scene);
     groundMat.diffuseColor = new Color3(0.22, 0.2, 0.15);
@@ -149,8 +141,7 @@ function createEnvironment(scene: Scene) {
     function dispose() {
         ground.dispose();
         groundMat.dispose();
-        sun.dispose();
-        ambient.dispose();
+        lighting.dispose();
         camera.dispose();
         scene.fogMode = Scene.FOGMODE_NONE;
     }
@@ -177,7 +168,10 @@ async function spawnArmies(views: UnitViews<Moving>, loadUnit: UnitLoader) {
             const z = rng.range(army.zMin, army.zMax);
             const marcher = { x, z, previousX: x, previousZ: z, velocityX: army.direction * troop.speed, velocityZ: 0 };
             marchers.push(marcher);
-            views.add(marcher, container, troop.fly);
+            views.add(marcher, container, {
+                flyHeight: troop.fly,
+                heading: headingOf(marcher.velocityX, marcher.velocityZ),
+            });
         }
     }
 

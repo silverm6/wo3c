@@ -12,23 +12,35 @@ export interface Moving {
     velocityZ: number;
 }
 
-interface Body extends Moving {
+export interface SquadMember {
+    kind: 'squad';
+    owned: OwnedUnit;
     stats: CombatStats;
     hp: number;
     cooldown: number;
-}
-
-export interface SquadMember extends Body {
-    kind: 'squad';
-    owned: OwnedUnit;
+    respawnIn: number;
     slotX: number;
     slotZ: number;
-    respawnIn: number;
+    x: number;
+    z: number;
+    previousX: number;
+    previousZ: number;
+    velocityX: number;
+    velocityZ: number;
 }
 
-export interface Enemy extends Body {
+export interface Enemy {
     kind: 'enemy';
     definition: EnemyDefinition;
+    stats: CombatStats;
+    hp: number;
+    cooldown: number;
+    x: number;
+    z: number;
+    previousX: number;
+    previousZ: number;
+    velocityX: number;
+    velocityZ: number;
 }
 
 export type Unit = SquadMember | Enemy;
@@ -43,6 +55,7 @@ export interface Orb {
 
 export type SimEvent =
     | { kind: 'spawned' | 'died' | 'removed' | 'respawned'; unit: Unit }
+    | { kind: 'attacked'; unit: Unit; target: Unit }
     | { kind: 'hit'; unit: Unit; amount: number; crit: boolean };
 
 export type Emit = (event: SimEvent) => void;

@@ -1,0 +1,208 @@
+.card-picker {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 30px;
+    padding: 16px;
+    background: radial-gradient(ellipse at center, #0b0806b3, #0b0806f2);
+    font-family: 'Friz Quadrata', 'Marcellus', Georgia, serif;
+    animation: card-picker-in 0.25s ease-out;
+}
+
+.card-picker-heading {
+    font-size: 36px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #fff4d2;
+    text-shadow:
+        0 0 18px #e9c46a99,
+        0 2px 0 #0b0806;
+}
+
+.card-row {
+    display: flex;
+    gap: 22px;
+    justify-content: center;
+    width: 100%;
+}
+
+.card {
+    --rarity: #b9b2a3;
+    --rarity-glow: #b9b2a340;
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    flex: 0 1 270px;
+    min-width: 0;
+    min-height: 380px;
+    padding: 22px 18px 24px;
+    overflow: hidden;
+    border: 2px solid var(--rarity);
+    border-radius: 14px;
+    background: linear-gradient(180deg, var(--rarity-glow), transparent 45%), linear-gradient(180deg, #2a2118, #120d09);
+    box-shadow:
+        0 0 22px var(--rarity-glow),
+        0 10px 24px #000c,
+        inset 0 0 0 1px #0b0806,
+        inset 0 0 18px #000a;
+    color: #e8e2cf;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    animation: card-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
+    animation-delay: calc(var(--card-order) * 90ms + 80ms);
+    transition:
+        transform 0.15s ease-out,
+        box-shadow 0.15s ease-out,
+        filter 0.15s ease-out;
+}
+
+.card[data-rarity='uncommon'] {
+    --rarity: #5fd16a;
+    --rarity-glow: #5fd16a40;
+}
+
+.card[data-rarity='rare'] {
+    --rarity: #4ea3ff;
+    --rarity-glow: #4ea3ff4d;
+}
+
+.card[data-rarity='epic'] {
+    --rarity: #c06bff;
+    --rarity-glow: #c06bff59;
+}
+
+.card[data-rarity='legendary'] {
+    --rarity: #ffb02e;
+    --rarity-glow: #ffb02e66;
+}
+
+.card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 35%, #ffffff2e 50%, transparent 65%);
+    transform: translateX(-120%);
+    pointer-events: none;
+}
+
+.card:hover,
+.card:focus-visible {
+    transform: translateY(-6px) scale(1.03);
+    filter: brightness(1.15);
+    box-shadow:
+        0 0 34px var(--rarity),
+        0 14px 28px #000c,
+        inset 0 0 0 1px #0b0806,
+        inset 0 0 18px #000a;
+    outline: none;
+}
+
+.card:hover::after,
+.card:focus-visible::after {
+    transform: translateX(120%);
+    transition: transform 0.5s ease-out;
+}
+
+.card:active {
+    transform: translateY(-2px) scale(0.99);
+}
+
+.card-kind {
+    font-size: 14px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+
+.card-icon {
+    display: grid;
+    place-items: center;
+    width: 100px;
+    aspect-ratio: 1;
+    margin: 26px 0;
+    border: 2px solid var(--rarity);
+    border-radius: 18px;
+    background: radial-gradient(circle at 35% 30%, #4a3a26, #17110b 75%);
+    box-shadow:
+        0 0 14px var(--rarity-glow),
+        inset 0 0 10px #000c;
+    transform: rotate(45deg);
+}
+
+.card-icon span {
+    font-size: 48px;
+    color: var(--rarity);
+    text-shadow: 0 0 10px var(--rarity-glow);
+    transform: rotate(-45deg);
+}
+
+.card-title {
+    margin-top: 10px;
+    font-size: 28px;
+    line-height: 1.15;
+    color: #fff4d2;
+    text-shadow: 0 2px 0 #0b0806;
+}
+
+.card-effect {
+    font-size: 18px;
+    line-height: 1.25;
+    color: #e9c46a;
+}
+
+.card-rarity {
+    margin-top: auto;
+    padding-top: 10px;
+    font-size: 14px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--rarity);
+}
+
+@keyframes card-picker-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes card-in {
+    from {
+        opacity: 0;
+        transform: translateY(26px) scale(0.92);
+    }
+}
+
+@media (max-width: 520px) {
+    .card-row {
+        gap: 8px;
+    }
+
+    .card {
+        min-height: 250px;
+        padding: 14px 6px 16px;
+    }
+
+    .card-icon {
+        width: 58px;
+        margin: 16px 0;
+    }
+
+    .card-icon span {
+        font-size: 28px;
+    }
+
+    .card-title {
+        font-size: 17px;
+    }
+
+    .card-effect {
+        font-size: 13px;
+    }
+}

@@ -1,14 +1,40 @@
 import '@babylonjs/core/Animations/animatable';
+import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Moving } from '@/sim/entities';
 
+interface Clips {
+    walk: AnimationGroup | undefined;
+    stand: AnimationGroup | undefined;
+    death: AnimationGroup | undefined;
+    attacks: AnimationGroup[];
+}
+
 interface UnitView {
     holder: TransformNode;
     entry: InstantiatedEntries;
+    clips: Clips;
+    playing: AnimationGroup | undefined;
+    busyFor: number;
+    lockedHeading: number | undefined;
 }
+
+interface Corpse {
+    view: UnitView;
+    timeLeft: number;
+}
+
+export interface UnitViewOptions {
+    flyHeight?: number;
+    scale?: number;
+    heading?: number;
+    lockHeading?: boolean;
+}
+
+const CORPSE_TIME = 2.5;
 
 // Every unit is a full model copy with its own skeleton and animation groups. That costs several
 // draw calls and a skeleton update per unit, so it stops scaling somewhere around 100-200 units.
@@ -16,19 +42,34 @@ interface UnitView {
 // and draw each type as thin instances (BakedVertexAnimationManager). Only this file changes.
 export function createUnitViews<T extends Moving>(scene: Scene) {
     const views = new Map<T, UnitView>();
+    const corpses: Corpse[] = [];
 
-    function add(unit: T, container: AssetContainer, flyHeight = 0) {
+    function add(unit: T, container: AssetContainer, options: UnitViewOptions = {}) {
+        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false } = options;
         const holder = new TransformNode('unit', scene);
-        holder.position.y = flyHeight;
+        holder.position.set(unit.x, flyHeight, unit.z);
+        holder.rotation.y = heading;
+        holder.scaling.setAll(scale);
 
         const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
         for (const root of entry.rootNodes) {
             root.parent = holder;
             hideHeroGlow(root);
         }
-        startWalk(entry);
+        for (const group of entry.animationGroups) {
+            group.stop();
+        }
 
-        views.set(unit, { holder, entry });
+        const view: UnitView = {
+            holder,
+            entry,
+            clips: findClips(entry),
+            playing: undefined,
+            busyFor: 0,
+            lockedHeading: lockHeading ? heading : undefined,
+        };
+        loop(view, isMoving(unit));
+        views.set(unit, view);
     }
 
     function remove(unit: T) {
@@ -39,14 +80,72 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         }
     }
 
-    function sync(alpha: number) {
+    function attack(unit: T, targetX: number, targetZ: number, cooldown: number) {
+        const view = views.get(unit);
+        if (!view) {
+            return;
+        }
+
+        view.holder.rotation.y = headingOf(targetX - unit.x, targetZ - unit.z);
+        const clip = view.clips.attacks[Math.floor(Math.random() * view.clips.attacks.length)];
+        if (!clip) {
+            return;
+        }
+
+        const length = clip.getLength();
+        const speed = Math.max(1, length / cooldown);
+        view.playing?.stop();
+        clip.start(false, speed);
+        view.playing = clip;
+        view.busyFor = length / speed;
+    }
+
+    function die(unit: T) {
+        const view = views.get(unit);
+        if (!view) {
+            return;
+        }
+
+        views.delete(unit);
+        const { death } = view.clips;
+        if (!death) {
+            disposeView(view);
+            return;
+        }
+
+        view.playing?.stop();
+        death.start(false);
+        view.playing = death;
+        corpses.push({ view, timeLeft: Math.min(death.getLength(), CORPSE_TIME) });
+    }
+
+    function sync(alpha: number, deltaTime: number) {
         for (const [unit, view] of views) {
             const { position, rotation } = view.holder;
             position.x = unit.previousX + (unit.x - unit.previousX) * alpha;
             position.z = unit.previousZ + (unit.z - unit.previousZ) * alpha;
-            if (unit.velocityX !== 0 || unit.velocityZ !== 0) {
-                // Models face -X after glTF import, so the heading is measured from -X.
-                rotation.y = Math.atan2(unit.velocityZ, -unit.velocityX);
+
+            view.busyFor = Math.max(0, view.busyFor - deltaTime);
+            if (view.busyFor > 0) {
+                continue;
+            }
+
+            const moving = isMoving(unit);
+            if (view.lockedHeading !== undefined) {
+                rotation.y = view.lockedHeading;
+            } else if (moving) {
+                rotation.y = headingOf(unit.velocityX, unit.velocityZ);
+            }
+            loop(view, moving);
+        }
+
+        for (let index = corpses.length - 1; index >= 0; index--) {
+            const corpse = corpses[index]!;
+            corpse.timeLeft -= deltaTime;
+            if (corpse.timeLeft <= 0) {
+                disposeView(corpse.view);
+                corpses[index] = corpses.at(-1)!;
+                corpses.pop();
             }
         }
     }
@@ -54,12 +153,25 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
     function dispose() {
         views.forEach(disposeView);
         views.clear();
+        for (const corpse of corpses) {
+            disposeView(corpse.view);
+        }
+        corpses.length = 0;
     }
 
-    return { add, remove, sync, dispose };
+    return { add, remove, attack, die, sync, dispose };
 }
 
 export type UnitViews<T extends Moving> = ReturnType<typeof createUnitViews<T>>;
+
+// Models face -X after glTF import, so the heading is measured from -X.
+export function headingOf(directionX: number, directionZ: number) {
+    return Math.atan2(directionZ, -directionX);
+}
+
+function isMoving(unit: Moving) {
+    return unit.velocityX !== 0 || unit.velocityZ !== 0;
+}
 
 function disposeView(view: UnitView) {
     view.entry.dispose();
@@ -72,16 +184,32 @@ function hideHeroGlow(root: Node) {
     }
 }
 
-function startWalk(entry: InstantiatedEntries) {
-    for (const group of entry.animationGroups) {
-        group.stop();
+function findClips(entry: InstantiatedEntries): Clips {
+    const named = entry.animationGroups.map((group) => ({
+        group,
+        name: group.name.toLowerCase().replaceAll(/[\s-]/g, ''),
+    }));
+
+    function find(pattern: RegExp) {
+        return named.filter((clip) => pattern.test(clip.name)).map((clip) => clip.group);
     }
 
-    const walk = entry.animationGroups.find((group) => group.name.toLowerCase() === 'walk');
-    if (!walk) {
+    return {
+        walk: find(/^walk$/)[0],
+        stand: find(/^stand1?$/)[0],
+        death: find(/^death$/)[0],
+        attacks: find(/^attack\d*$/),
+    };
+}
+
+function loop(view: UnitView, moving: boolean) {
+    const clip = (moving ? view.clips.walk : view.clips.stand) ?? view.clips.walk;
+    if (!clip || view.playing === clip) {
         return;
     }
 
-    walk.start(true);
-    walk.goToFrame(walk.from + Math.random() * (walk.to - walk.from));
+    view.playing?.stop();
+    clip.start(true);
+    clip.goToFrame(clip.from + Math.random() * (clip.to - clip.from));
+    view.playing = clip;
 }

@@ -1,6 +1,6 @@
 import { ENEMIES, type EnemyId } from '@/rulebook/enemies';
-import { AGGRO_BONUS, FIELD_HALF_WIDTH, SEPARATION } from '@/rulebook/rules';
-import { enemyScaling } from '@/rulebook/waves';
+import { AGGRO_BONUS, CONTACT_GAP, ENEMY_SPEED_SCALE, FIELD_HALF_WIDTH, SEPARATION } from '@/rulebook/rules';
+import { enemyScaling } from '@/rulebook/difficulty';
 import type { Combat } from '@/sim/combat';
 import { MAX_RADIUS, removeAt, type Emit, type Enemy, type Unit } from '@/sim/entities';
 
@@ -8,14 +8,15 @@ export function createHorde(emit: Emit) {
     const enemies: Enemy[] = [];
     const nearby: Unit[] = [];
 
-    function spawn(id: EnemyId, x: number, z: number, wave: number) {
+    function spawn(id: EnemyId, x: number, z: number, time: number) {
         const definition = ENEMIES[id];
-        const scale = enemyScaling(wave);
+        const scale = enemyScaling(time);
         const stats = {
             ...definition.stats,
             hp: definition.stats.hp * scale.hp,
             damage: definition.stats.damage * scale.damage,
             armor: definition.stats.armor + scale.armor,
+            speed: definition.stats.speed * ENEMY_SPEED_SCALE,
         };
         const enemy: Enemy = {
             kind: 'enemy',
@@ -48,14 +49,11 @@ export function createHorde(emit: Emit) {
             const deltaX = target.x - enemy.x;
             const deltaZ = target.z - enemy.z;
             const distance = Math.hypot(deltaX, deltaZ);
-            if (distance - stats.radius - target.stats.radius > stats.range) {
-                enemy.velocityX = (deltaX / distance) * stats.speed;
-                enemy.velocityZ = (deltaZ / distance) * stats.speed;
-                continue;
-            }
-
-            enemy.velocityX = enemy.velocityZ = 0;
-            if (enemy.cooldown === 0) {
+            const gap = distance - stats.radius - target.stats.radius;
+            const pace = gap > Math.min(stats.range, CONTACT_GAP) ? stats.speed / distance : 0;
+            enemy.velocityX = deltaX * pace;
+            enemy.velocityZ = deltaZ * pace;
+            if (gap <= stats.range && enemy.cooldown === 0) {
                 combat.attack(enemy, target);
             }
         }

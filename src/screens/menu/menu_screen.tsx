@@ -1,7 +1,7 @@
 import { render } from 'solid-js/web';
 import type { ScreenContext } from '@/engine/screen';
-import { createMenuBackdrop } from '@/menu/backdrop';
-import { MainMenu } from '@/menu/main_menu';
+import { createMenuBackdrop } from '@/screens/menu/backdrop';
+import { MainMenu } from '@/screens/menu/main_menu';
 
 export async function createMenuScreen(context: ScreenContext, onPlay: () => void) {
     const backdrop = await createMenuBackdrop(context);

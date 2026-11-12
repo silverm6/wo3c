@@ -2,7 +2,7 @@ import {
     LEAK_Z,
     ORB_FALL_SPEED,
     PICKUP_RADIUS,
-    SCORE_PER_WAVE,
+    SCORE_PER_SECOND,
     SCORE_PER_XP,
     SQUAD_Z,
     START_LIVES,
@@ -46,9 +46,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         }
 
         time += deltaTime;
-        if (director.tick(deltaTime, horde.spawn)) {
-            score += SCORE_PER_WAVE * (director.wave - 1);
-        }
+        director.tick(deltaTime, horde.spawn);
 
         squad.move(deltaTime);
         combat.rebuild();
@@ -137,17 +135,8 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         get squadHalfWidth() {
             return squad.halfWidth;
         },
-        get wave() {
-            return director.wave;
-        },
-        get theme() {
-            return director.theme;
-        },
-        get nextTheme() {
-            return director.nextTheme;
-        },
-        get waveTimeLeft() {
-            return director.timeLeft;
+        get difficulty() {
+            return director.difficulty;
         },
         get lives() {
             return lives;
@@ -156,7 +145,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
             return lives <= 0;
         },
         get score() {
-            return score;
+            return score + Math.floor(time) * SCORE_PER_SECOND;
         },
         get kills() {
             return kills;
