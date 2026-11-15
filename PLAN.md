@@ -33,7 +33,6 @@ along the bottom. Survive as long as you can on 3 lives and chase a high score.
     - **Global:** damage, attack speed, health, armor, range, splash, crit, armor penetration, pickup radius, XP gain,
       squad speed or respawn time, for the whole squad.
 - **Rarity:** each card rolls common to legendary, which scales its numbers.
-- **Reroll, skip, banish:** a few charges of each per run. Banish removes a card from the pool for the rest of the run.
 
 ## Counters
 
@@ -64,12 +63,15 @@ Every one-sided squad has a wave that beats it:
 
 1. **Data split** (done): stats, enemies, upgrades, difficulty and rules in `src/rulebook/`.
 2. **Headless combat sim** (done): `src/sim/`, with tests in `src/sim/__tests__/`. Never imports Babylon.
-3. **Game screen** (built, needs play-testing): `src/screens/battle/`. Camera, keyboard controls, enemies, projectiles, orbs, attack
-   and death animations, health bars, and Play wired up. Attacks deal damage when the swing starts, not on the hit
-   frame, and units have no per-model scale yet.
-4. **Game UI** (built, needs play-testing): `src/screens/battle/` has the HUD (XP bar, lives, score, time, owned unit
-   and global slots), the card picker with reroll/skip/banish, and a game over screen with a high score saved in
-   `localStorage`. Cards still use placeholder icons and owned slots are text rows.
+3. **Game screen** (built, needs a real-time play-test): `src/screens/battle/`. Camera, keyboard controls, enemies,
+   projectiles, orbs, attack and death animations, health bars, and Play wired up. An attack lands (or releases its
+   projectile) partway through the swing: each unit has a `swing` time and the hit comes at `STRIKE_POINT` of it, with
+   the attack clip stretched to match. Each unit definition has a `scale` for its model. Checked only in slow motion
+   so far, so swing timing and balance still need a pass at full speed.
+4. **Game UI** (built, needs a real-time play-test): `src/screens/battle/` has the HUD (XP bar, lives, score, time,
+   owned unit and global slots as icon tiles), the card picker, and a game over screen with a
+   high score saved in `localStorage`. Stats use the glyphs in `stat_icon.tsx`. Units still show a placeholder letter in cards and
+   slots until the official unit icons are added.
 5. **Juice** (not started): orb pickups, level-up burst, hit flashes, damage numbers, death bursts, screen shake and
    sounds.
 6. **Crowd rendering** (optional, only if swarms run slow): bake each unit type's animations into a vertex

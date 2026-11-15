@@ -52,19 +52,12 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         holder.rotation.y = heading;
         holder.scaling.setAll(scale);
 
-        const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
-        for (const root of entry.rootNodes) {
-            root.parent = holder;
-            hideHeroGlow(root);
-        }
-        for (const group of entry.animationGroups) {
-            group.stop();
-        }
+        const { entry, clips } = instantiateUnit(container, holder);
 
         const view: UnitView = {
             holder,
             entry,
-            clips: findClips(entry),
+            clips,
             playing: undefined,
             busyFor: 0,
             lockedHeading: lockHeading ? heading : undefined,
@@ -81,7 +74,7 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         }
     }
 
-    function attack(unit: T, targetX: number, targetZ: number, cooldown: number) {
+    function attack(unit: T, targetX: number, targetZ: number, swing: number) {
         const view = views.get(unit);
         if (!view) {
             return;
@@ -93,12 +86,10 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
             return;
         }
 
-        const length = clip.getLength();
-        const speed = Math.max(1, length / cooldown);
         view.playing?.stop();
-        clip.start(false, speed);
+        clip.start(false, clip.getLength() / swing);
         view.playing = clip;
-        view.busyFor = length / speed;
+        view.busyFor = swing;
     }
 
     function die(unit: T) {
@@ -176,6 +167,19 @@ function isMoving(unit: Moving) {
 function disposeView(view: UnitView) {
     view.entry.dispose();
     view.holder.dispose();
+}
+
+function instantiateUnit(container: AssetContainer, parent: TransformNode) {
+    const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
+    for (const root of entry.rootNodes) {
+        root.parent = parent;
+        hideHeroGlow(root);
+    }
+    for (const group of entry.animationGroups) {
+        group.stop();
+    }
+
+    return { entry, clips: findClips(entry) };
 }
 
 function hideHeroGlow(root: Node) {

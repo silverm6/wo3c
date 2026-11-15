@@ -2,7 +2,6 @@ import type { CombatStats } from '@/rulebook/combat';
 import { SQUAD_UNIT_IDS, SQUAD_UNITS, type SquadUnitDefinition, type SquadUnitId } from '@/rulebook/squad';
 import { scaleStat, type StatId } from '@/rulebook/stats';
 import {
-    CHARGES,
     CHOICE_SIZE,
     GLOBAL_IDS,
     GLOBAL_MAX_LEVEL,
@@ -52,8 +51,6 @@ interface Candidate {
 export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
     const units: OwnedUnit[] = [];
     const globals: OwnedGlobal[] = [];
-    const banished = new Set<SquadUnitId | GlobalId>();
-    const charges: Record<keyof typeof CHARGES, number> = { ...CHARGES };
     let level = 1;
     let xp = 0;
     let pendingPicks = 0;
@@ -133,10 +130,6 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         const list: Candidate[] = [];
         for (const unit of SQUAD_UNIT_IDS) {
             const owned = ownedUnit(unit);
-            if (banished.has(unit)) {
-                continue;
-            }
-
             if (!owned) {
                 if (units.length < UNIT_SLOTS) {
                     list.push({ weight: OFFER_WEIGHTS.recruit, make: () => ({ kind: 'recruit', unit }) });
@@ -148,10 +141,6 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
 
         for (const global of GLOBAL_IDS) {
             const owned = ownedGlobal(global);
-            if (banished.has(global)) {
-                continue;
-            }
-
             if (!owned) {
                 if (globals.length < GLOBAL_SLOTS) {
                     list.push({ weight: OFFER_WEIGHTS.newGlobal, make: () => globalCard(global) });
@@ -250,44 +239,9 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         return card;
     }
 
-    function reroll() {
-        if (!choice || charges.reroll <= 0) {
-            return false;
-        }
-        charges.reroll--;
-        choice = offer();
-        return true;
-    }
-
-    function skip() {
-        if (!choice || charges.skip <= 0) {
-            return false;
-        }
-        charges.skip--;
-        pendingPicks--;
-        choice = undefined;
-        dealNextChoice();
-
-        return true;
-    }
-
-    function banish(index: number) {
-        const card = choice?.[index];
-        if (!card || card.kind === 'heal' || charges.banish <= 0) {
-            return false;
-        }
-
-        charges.banish--;
-        banished.add(card.kind === 'global' ? card.global : card.unit);
-        choice = offer();
-
-        return true;
-    }
-
     return {
         units,
         globals,
-        charges,
         get level() {
             return level;
         },
@@ -305,9 +259,6 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         addXp,
         grantPicks,
         choose,
-        reroll,
-        skip,
-        banish,
     };
 }
 

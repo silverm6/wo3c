@@ -1,19 +1,14 @@
-import './battle_button.css';
 import './card_picker.css';
 import { For, Show } from 'solid-js';
 import { SQUAD_UNITS } from '@/rulebook/squad';
 import { describeStat } from '@/rulebook/stats';
 import { GLOBALS, type Rarity } from '@/rulebook/upgrades';
-import type { BattleStatus } from '@/screens/battle/battle_status';
+import { StatIcon, type GlyphId } from '@/screens/battle/stat_icon';
 import type { Card } from '@/sim/progression';
 
 interface CardPickerProps {
     cards: Card[];
-    charges: BattleStatus['charges'];
     onChoose: (index: number) => void;
-    onReroll: () => void;
-    onSkip: () => void;
-    onBanish: (index: number) => void;
 }
 
 interface CardFace {
@@ -21,6 +16,8 @@ interface CardFace {
     title: string;
     effect: string;
     rarity: Rarity['id'];
+    initial: string | undefined;
+    glyph: GlyphId | undefined;
 }
 
 function describe(card: Card): CardFace {
@@ -31,6 +28,8 @@ function describe(card: Card): CardFace {
                 title: SQUAD_UNITS[card.unit].name,
                 effect: 'Joins the squad',
                 rarity: 'common',
+                initial: SQUAD_UNITS[card.unit].name[0],
+                glyph: undefined,
             };
         case 'reinforce':
             return {
@@ -38,6 +37,8 @@ function describe(card: Card): CardFace {
                 title: SQUAD_UNITS[card.unit].name,
                 effect: `+${card.amount} in squad`,
                 rarity: 'common',
+                initial: SQUAD_UNITS[card.unit].name[0],
+                glyph: undefined,
             };
         case 'train':
             return {
@@ -45,6 +46,8 @@ function describe(card: Card): CardFace {
                 title: SQUAD_UNITS[card.unit].name,
                 effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
+                initial: SQUAD_UNITS[card.unit].name[0],
+                glyph: card.perk,
             };
         case 'global':
             return {
@@ -52,9 +55,18 @@ function describe(card: Card): CardFace {
                 title: GLOBALS[card.global].name,
                 effect: describeStat(GLOBALS[card.global].stat, card.amount),
                 rarity: card.rarity.id,
+                initial: undefined,
+                glyph: GLOBALS[card.global].stat,
             };
         case 'heal':
-            return { kind: 'Rest', title: 'Heal', effect: 'Restores the squad', rarity: 'common' };
+            return {
+                kind: 'Rest',
+                title: 'Heal',
+                effect: 'Restores the squad',
+                rarity: 'common',
+                initial: undefined,
+                glyph: 'heal',
+            };
     }
 }
 
@@ -68,56 +80,42 @@ export function CardPicker(props: CardPickerProps) {
                         const face = describe(card);
 
                         return (
-                            <div class="card-slot" style={{ '--card-order': index() }}>
-                                <button
-                                    class="card"
-                                    type="button"
-                                    data-rarity={face.rarity}
-                                    onClick={() => props.onChoose(index())}
-                                >
-                                    <span class="card-kind">{face.kind}</span>
+                            <button
+                                class="card"
+                                type="button"
+                                data-rarity={face.rarity}
+                                style={{ '--card-order': index() }}
+                                onClick={() => props.onChoose(index())}
+                            >
+                                <span class="card-kind">{face.kind}</span>
+                                <span class="card-art">
                                     <span class="card-icon">
-                                        <span>{face.title[0]}</span>
+                                        <Show
+                                            when={face.initial}
+                                            fallback={
+                                                <span class="card-glyph">
+                                                    <StatIcon glyph={face.glyph ?? 'heal'} />
+                                                </span>
+                                            }
+                                        >
+                                            <span class="card-initial">{face.initial}</span>
+                                        </Show>
                                     </span>
-                                    <span class="card-title">{face.title}</span>
-                                    <span class="card-effect">{face.effect}</span>
-                                    <span class="card-rarity">{face.rarity}</span>
-                                </button>
-                                <Show when={card.kind !== 'heal'}>
-                                    <button
-                                        class="battle-button card-banish"
-                                        type="button"
-                                        disabled={props.charges.banish <= 0}
-                                        onClick={() => props.onBanish(index())}
-                                    >
-                                        Banish
-                                    </button>
-                                </Show>
-                            </div>
+                                    <Show when={face.initial ? face.glyph : undefined}>
+                                        {(glyph) => (
+                                            <span class="card-badge">
+                                                <StatIcon glyph={glyph()} />
+                                            </span>
+                                        )}
+                                    </Show>
+                                </span>
+                                <span class="card-title">{face.title}</span>
+                                <span class="card-effect">{face.effect}</span>
+                                <span class="card-rarity">{face.rarity}</span>
+                            </button>
                         );
                     }}
                 </For>
-            </div>
-            <div class="card-picker-actions">
-                <button
-                    class="battle-button"
-                    type="button"
-                    disabled={props.charges.reroll <= 0}
-                    onClick={() => props.onReroll()}
-                >
-                    Reroll<span class="battle-button-count">{props.charges.reroll}</span>
-                </button>
-                <button
-                    class="battle-button"
-                    type="button"
-                    disabled={props.charges.skip <= 0}
-                    onClick={() => props.onSkip()}
-                >
-                    Skip<span class="battle-button-count">{props.charges.skip}</span>
-                </button>
-                <div class="card-picker-banishes">
-                    Banishes left<span class="battle-button-count">{props.charges.banish}</span>
-                </div>
             </div>
         </div>
     );

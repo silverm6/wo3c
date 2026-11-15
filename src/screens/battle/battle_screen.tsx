@@ -10,7 +10,7 @@ import { ENEMIES } from '@/rulebook/enemies';
 import type { ModelId } from '@/rulebook/models';
 import { FLY_HEIGHT } from '@/rulebook/rules';
 import { SQUAD_UNITS, STARTING_UNIT } from '@/rulebook/squad';
-import { modelOf, type SimEvent, type Unit } from '@/sim/entities';
+import { definitionOf, type SimEvent, type Unit } from '@/sim/entities';
 import { createGame } from '@/sim/game';
 import type { Card } from '@/sim/progression';
 import { BattleHud } from '@/screens/battle/battle_hud';
@@ -53,18 +53,7 @@ function createBattleScreen(
     const unmount = mountUi(ui, () => (
         <>
             <BattleHud status={status} />
-            <Show when={choice()}>
-                {(cards) => (
-                    <CardPicker
-                        cards={cards()}
-                        charges={status.charges}
-                        onChoose={game.choose}
-                        onReroll={game.reroll}
-                        onSkip={game.skip}
-                        onBanish={game.banish}
-                    />
-                )}
-            </Show>
+            <Show when={choice()}>{(cards) => <CardPicker cards={cards()} onChoose={game.choose} />}</Show>
             <Show when={result()}>
                 {(finalResult) => <GameOver result={finalResult()} onRestart={onRestart} onExit={onExit} />}
             </Show>
@@ -95,7 +84,9 @@ function createBattleScreen(
             case 'spawned':
             case 'respawned': {
                 const squad = unit.kind === 'squad';
-                views.add(unit, containers.get(modelOf(unit))!, {
+                const { model, scale } = definitionOf(unit);
+                views.add(unit, containers.get(model)!, {
+                    scale,
                     flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
                     heading: squad ? SQUAD_HEADING : ENEMY_HEADING,
                     lockHeading: squad,
@@ -103,7 +94,7 @@ function createBattleScreen(
                 break;
             }
             case 'attacked':
-                views.attack(unit, event.target.x, event.target.z, unit.stats.cooldown);
+                views.attack(unit, event.target.x, event.target.z, event.swing);
                 break;
             case 'died':
                 views.die(unit);

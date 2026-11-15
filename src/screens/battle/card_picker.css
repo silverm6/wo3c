@@ -29,46 +29,17 @@
     width: 100%;
 }
 
-.card-slot {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    flex: 0 1 270px;
-    min-width: 0;
-}
-
-.card-banish {
-    align-self: center;
-    padding: 6px 16px;
-    font-size: 13px;
-    animation: card-picker-in 0.4s ease-out backwards;
-    animation-delay: calc(var(--card-order) * 90ms + 300ms);
-}
-
-.card-picker-actions {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 16px;
-    color: #e8e2cf;
-}
-
-.card-picker-banishes {
-    font-size: 14px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    opacity: 0.8;
-}
-
 .card {
     --rarity: #b9b2a3;
     --rarity-glow: #b9b2a340;
 
     position: relative;
     display: flex;
+    flex: 0 1 270px;
     flex-direction: column;
     align-items: center;
     gap: 12px;
+    min-width: 0;
     min-height: 380px;
     padding: 22px 18px 24px;
     overflow: hidden;
@@ -150,12 +121,17 @@
     opacity: 0.65;
 }
 
+.card-art {
+    position: relative;
+    margin: 26px 0;
+}
+
 .card-icon {
     display: grid;
     place-items: center;
     width: 100px;
     aspect-ratio: 1;
-    margin: 26px 0;
+    overflow: hidden;
     border: 2px solid var(--rarity);
     border-radius: 18px;
     background: radial-gradient(circle at 35% 30%, #4a3a26, #17110b 75%);
@@ -165,11 +141,33 @@
     transform: rotate(45deg);
 }
 
-.card-icon span {
+.card-glyph {
+    width: 52%;
+    color: var(--rarity);
+    filter: drop-shadow(0 0 6px var(--rarity-glow));
+    transform: rotate(-45deg);
+}
+
+.card-initial {
     font-size: 48px;
     color: var(--rarity);
     text-shadow: 0 0 10px var(--rarity-glow);
     transform: rotate(-45deg);
+}
+
+.card-badge {
+    position: absolute;
+    right: -18px;
+    bottom: -18px;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    border: 2px solid var(--rarity);
+    border-radius: 50%;
+    background: #17110b;
+    box-shadow: 0 2px 8px #000c;
+    color: var(--rarity);
 }
 
 .card-title {
@@ -218,13 +216,25 @@
         padding: 14px 6px 16px;
     }
 
-    .card-icon {
-        width: 58px;
+    .card-art {
         margin: 16px 0;
     }
 
-    .card-icon span {
+    .card-icon {
+        width: 58px;
+        border-radius: 12px;
+    }
+
+    .card-initial {
         font-size: 28px;
+    }
+
+    .card-badge {
+        right: -12px;
+        bottom: -12px;
+        width: 26px;
+        height: 26px;
+        padding: 5px;
     }
 
     .card-title {
@@ -233,18 +243,5 @@
 
     .card-effect {
         font-size: 13px;
-    }
-
-    .card-banish {
-        padding: 5px 8px;
-        font-size: 11px;
-    }
-
-    .card-picker-actions {
-        gap: 8px;
-    }
-
-    .card-picker-banishes {
-        font-size: 11px;
     }
 }

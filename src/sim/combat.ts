@@ -1,7 +1,7 @@
-import { CRIT_MULTIPLIER } from '@/rulebook/combat';
+import { CRIT_MULTIPLIER, STRIKE_POINT, swingTime } from '@/rulebook/combat';
 import { BOUNCE_FALLOFF, BOUNCE_RANGE } from '@/rulebook/rules';
 import { damageAgainst } from '@/sim/damage';
-import { MAX_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from '@/sim/entities';
+import { MAX_RADIUS, type Emit, type Enemy, type SquadMember, type Strike, type Unit } from '@/sim/entities';
 import { removeAt } from '@/util/remove_at';
 import { createGrid } from '@/sim/grid';
 import type { Rng } from '@/sim/rng';
@@ -69,17 +69,48 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const { stats } = source;
         const crit = rng.next() < stats.critChance;
         const damage = stats.damage * (crit ? CRIT_MULTIPLIER : 1);
+        const swing = swingTime(stats);
         source.cooldown = stats.cooldown;
-        emit({ kind: 'attacked', unit: source, target });
+        source.strike = { target, x: target.x, z: target.z, damage, crit, timeLeft: swing * STRIKE_POINT };
+        emit({ kind: 'attacked', unit: source, target, swing });
+    }
+
+    function tickStrikes(deltaTime: number) {
+        for (const group of [squad, enemies]) {
+            for (const unit of group) {
+                const { strike } = unit;
+                if (!strike) {
+                    continue;
+                }
+
+                strike.timeLeft -= deltaTime;
+                if (isAlive(unit) && strike.timeLeft > 0) {
+                    continue;
+                }
+
+                unit.strike = undefined;
+                if (isAlive(unit)) {
+                    land(unit, strike);
+                }
+            }
+        }
+    }
+
+    function land(source: Unit, strike: Strike) {
+        const { stats } = source;
+        const { damage, crit } = strike;
+        const target = strike.target && isAlive(strike.target) ? strike.target : undefined;
+        const x = target?.x ?? strike.x;
+        const z = target?.z ?? strike.z;
         if (stats.projectileSpeed <= 0) {
-            hit(source, damage, crit, target, target.x, target.z);
+            hit(source, damage, crit, target, x, z);
             return;
         }
 
         const straight = stats.passThrough > 0;
         const speed = stats.projectileSpeed;
-        const deltaX = target.x - source.x;
-        const deltaZ = target.z - source.z;
+        const deltaX = x - source.x;
+        const deltaZ = z - source.z;
         const distance = Math.hypot(deltaX, deltaZ) || 1;
         projectiles.push({
             source,
@@ -94,8 +125,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
             previousZ: source.z,
             velocityX: (deltaX / distance) * speed,
             velocityZ: (deltaZ / distance) * speed,
-            targetX: target.x,
-            targetZ: target.z,
+            targetX: x,
+            targetZ: z,
             damage,
             timeToLive: straight ? (stats.range + stats.radius + MAX_RADIUS) / speed : HOMING_TTL,
             passLeft: stats.passThrough,
@@ -225,6 +256,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         rebuild,
         findTarget,
         attack,
+        tickStrikes,
         tickProjectiles,
         dropEnemyProjectiles,
     };

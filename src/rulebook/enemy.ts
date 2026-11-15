@@ -3,6 +3,7 @@ import type { ModelId } from '@/rulebook/models';
 
 export interface EnemyDefinition {
     model: ModelId;
+    scale: number;
     attack: AttackKind;
     stats: CombatStats;
     threat: number;
@@ -12,9 +13,9 @@ export interface EnemyDefinition {
 }
 
 type EnemyInput = Pick<EnemyDefinition, 'model' | 'threat' | 'xp'> &
-    Partial<Pick<EnemyDefinition, 'leakCost' | 'boss'>> &
+    Partial<Pick<EnemyDefinition, 'scale' | 'leakCost' | 'boss'>> &
     UnitCombat;
 
 export function enemy(input: EnemyInput): EnemyDefinition {
-    return { leakCost: 1, boss: false, ...input, stats: resolveStats(input) };
+    return { scale: 1, leakCost: 1, boss: false, ...input, stats: resolveStats(input) };
 }

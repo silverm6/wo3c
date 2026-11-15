@@ -13,6 +13,7 @@ export const giants = squadUnit({
         damageType: 'siege',
         damage: 95,
         cooldown: 2.4,
+        swing: 1,
         range: 6.5,
         projectileSpeed: 9,
         radius: 0.8,

@@ -29,11 +29,6 @@
     cursor: default;
 }
 
-.battle-button-count {
-    margin-left: 6px;
-    color: #e9c46a;
-}
-
 @media (max-width: 520px) {
     .battle-button {
         padding: 8px 10px;

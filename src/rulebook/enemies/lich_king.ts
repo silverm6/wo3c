@@ -2,6 +2,7 @@ import { enemy } from '@/rulebook/enemy';
 
 export const lichKing = enemy({
     model: 'death_king',
+    scale: 1.5,
     threat: 0,
     xp: 40,
     leakCost: 2,

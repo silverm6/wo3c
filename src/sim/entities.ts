@@ -12,12 +12,22 @@ export interface Moving {
     velocityZ: number;
 }
 
+export interface Strike {
+    target: Unit | undefined;
+    x: number;
+    z: number;
+    damage: number;
+    crit: boolean;
+    timeLeft: number;
+}
+
 export interface SquadMember {
     kind: 'squad';
     owned: OwnedUnit;
     stats: CombatStats;
     hp: number;
     cooldown: number;
+    strike: Strike | undefined;
     respawnIn: number;
     slotX: number;
     slotZ: number;
@@ -35,6 +45,7 @@ export interface Enemy {
     stats: CombatStats;
     hp: number;
     cooldown: number;
+    strike: Strike | undefined;
     x: number;
     z: number;
     previousX: number;
@@ -55,7 +66,7 @@ export interface Orb {
 
 export type SimEvent =
     | { kind: 'spawned' | 'died' | 'removed' | 'respawned'; unit: Unit }
-    | { kind: 'attacked'; unit: Unit; target: Unit }
+    | { kind: 'attacked'; unit: Unit; target: Unit; swing: number }
     | { kind: 'hit'; unit: Unit; amount: number; crit: boolean };
 
 export type Emit = (event: SimEvent) => void;
@@ -64,8 +75,8 @@ export const MAX_RADIUS = Math.max(
     ...[...Object.values(SQUAD_UNITS), ...Object.values(ENEMIES)].map((definition) => definition.stats.radius),
 );
 
-export function modelOf(unit: Unit) {
-    return unit.kind === 'enemy' ? unit.definition.model : unit.owned.definition.model;
+export function definitionOf(unit: Unit) {
+    return unit.kind === 'enemy' ? unit.definition : unit.owned.definition;
 }
 
 export function advance(items: Moving[], deltaTime: number) {

@@ -24,7 +24,7 @@ export interface GameOptions {
     onEvent?: Emit;
 }
 
-type ProgressionView = Pick<Progression, 'units' | 'globals' | 'charges' | 'level' | 'xp' | 'xpNeeded' | 'choice'>;
+type ProgressionView = Pick<Progression, 'units' | 'globals' | 'level' | 'xp' | 'xpNeeded' | 'choice'>;
 
 export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptions) {
     const rng = createRng(seed);
@@ -54,6 +54,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
 
         squad.move(deltaTime);
         combat.rebuild();
+        combat.tickStrikes(deltaTime);
         squad.attack(deltaTime, combat);
         horde.act(deltaTime, combat);
         advance(squad.members, deltaTime);
@@ -152,9 +153,6 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         },
         steer: squad.steer,
         choose,
-        reroll: progression.reroll,
-        skip: progression.skip,
-        banish: progression.banish,
         tick,
     };
 }

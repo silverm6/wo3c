@@ -10,6 +10,7 @@ export const DAMAGE_TABLE: Record<DamageType, Record<ArmorType, number>> = {
 
 export const MIN_DAMAGE_RATIO = 0.1;
 export const CRIT_MULTIPLIER = 2;
+export const STRIKE_POINT = 0.45;
 
 export interface CombatStats {
     hp: number;
@@ -18,6 +19,7 @@ export interface CombatStats {
     damageType: DamageType;
     damage: number;
     cooldown: number;
+    swing: number;
     range: number;
     radius: number;
     speed: number;
@@ -37,6 +39,7 @@ const MELEE_REACH = 0.5;
 
 const DEFAULTS = {
     armor: 0,
+    swing: 0.8,
     range: MELEE_REACH,
     radius: 0.4,
     speed: 1,
@@ -55,6 +58,10 @@ export type AttackKind = 'melee' | 'ranged';
 export type UnitCombat =
     | { attack: 'melee'; stats: StatsInput }
     | { attack: 'ranged'; stats: StatsInput & Pick<CombatStats, 'range' | 'projectileSpeed'> };
+
+export function swingTime(stats: CombatStats) {
+    return Math.min(stats.swing, stats.cooldown);
+}
 
 export function resolveStats({ stats }: UnitCombat): CombatStats {
     return { ...DEFAULTS, ...stats };

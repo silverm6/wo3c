@@ -5,6 +5,7 @@ import { SQUAD_UNITS } from '@/rulebook/squad';
 import { GLOBAL_SLOTS, GLOBALS, UNIT_SLOTS } from '@/rulebook/upgrades';
 import type { BattleStatus } from '@/screens/battle/battle_status';
 import { formatScore, formatTime } from '@/screens/battle/format';
+import { StatIcon } from '@/screens/battle/stat_icon';
 
 interface BattleHudProps {
     status: BattleStatus;
@@ -43,10 +44,10 @@ export function BattleHud(props: BattleHudProps) {
                 <div class="battle-slots">
                     <For each={props.status.units}>
                         {(owned) => (
-                            <div class="battle-slot">
-                                <span class="battle-slot-name">{SQUAD_UNITS[owned.id].name}</span>
+                            <div class="battle-slot" aria-label={SQUAD_UNITS[owned.id].name}>
+                                <span class="battle-slot-initial">{SQUAD_UNITS[owned.id].name[0]}</span>
                                 <span class="battle-slot-count">×{owned.bodies}</span>
-                                <span class="battle-slot-level">Lv {owned.level}</span>
+                                <span class="battle-slot-level">{owned.level}</span>
                             </div>
                         )}
                     </For>
@@ -59,9 +60,11 @@ export function BattleHud(props: BattleHudProps) {
                 <div class="battle-slots">
                     <For each={props.status.globals}>
                         {(owned) => (
-                            <div class="battle-slot">
-                                <span class="battle-slot-name">{GLOBALS[owned.id].name}</span>
-                                <span class="battle-slot-level">Lv {owned.level}</span>
+                            <div class="battle-slot" aria-label={GLOBALS[owned.id].name}>
+                                <span class="battle-slot-glyph">
+                                    <StatIcon glyph={GLOBALS[owned.id].stat} />
+                                </span>
+                                <span class="battle-slot-level">{owned.level}</span>
                             </div>
                         )}
                     </For>

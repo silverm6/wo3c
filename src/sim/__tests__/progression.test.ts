@@ -31,26 +31,6 @@ describe('createProgression', () => {
         }
     });
 
-    it('stops offering a banished subject', () => {
-        const progression = createProgression(createRng(5), 'footmen');
-        progression.grantPicks(40);
-        const banished = subject(progression.choice![0]!);
-        expect(progression.banish(0)).toBe(true);
-
-        while (progression.choice) {
-            expect(progression.choice.map(subject)).not.toContain(banished);
-            progression.choose(0);
-        }
-    });
-
-    it('spends reroll charges and refuses once they run out', () => {
-        const progression = createProgression(createRng(1), 'footmen');
-        progression.grantPicks(1);
-        expect(progression.reroll()).toBe(true);
-        expect(progression.reroll()).toBe(true);
-        expect(progression.reroll()).toBe(false);
-    });
-
     it('applies training to the unit stats and caps the unit level', () => {
         const progression = createProgression(createRng(2), 'archers');
         const owned = progression.units[0]!;

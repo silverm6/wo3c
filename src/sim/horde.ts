@@ -30,6 +30,7 @@ export function createHorde(emit: Emit) {
             velocityZ: 0,
             hp: stats.hp,
             cooldown: 0,
+            strike: undefined,
         };
         enemies.push(enemy);
         emit({ kind: 'spawned', unit: enemy });

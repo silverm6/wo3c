@@ -7,6 +7,7 @@ export type SquadLine = 'front' | 'back';
 export interface SquadUnitDefinition {
     name: string;
     model: ModelId;
+    scale: number;
     line: SquadLine;
     perPick: number;
     attack: AttackKind;
@@ -14,8 +15,10 @@ export interface SquadUnitDefinition {
     perks: UnitPerk[];
 }
 
-type SquadUnitInput = Omit<SquadUnitDefinition, 'attack' | 'stats'> & UnitCombat;
+type SquadUnitInput = Omit<SquadUnitDefinition, 'attack' | 'stats' | 'scale'> &
+    Partial<Pick<SquadUnitDefinition, 'scale'>> &
+    UnitCombat;
 
 export function squadUnit(input: SquadUnitInput): SquadUnitDefinition {
-    return { ...input, stats: resolveStats(input) };
+    return { scale: 1, ...input, stats: resolveStats(input) };
 }

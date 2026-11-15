@@ -2,6 +2,7 @@ import { enemy } from '@/rulebook/enemy';
 
 export const gryphon = enemy({
     model: 'griffin_rider',
+    scale: 1.15,
     threat: 4,
     xp: 4,
     attack: 'ranged',

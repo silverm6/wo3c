@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { STRIKE_POINT, swingTime } from '@/rulebook/combat';
 import { enemyScaling } from '@/rulebook/difficulty';
 import type { SquadUnitId } from '@/rulebook/squad';
 import { createCombat } from '@/sim/combat';
@@ -26,6 +27,7 @@ function setup(unit: SquadUnitId) {
     function fly(seconds: number) {
         for (let n = 0; n < seconds / DT; n++) {
             combat.rebuild();
+            combat.tickStrikes(DT);
             combat.tickProjectiles(DT);
         }
     }
@@ -104,6 +106,32 @@ describe('createCombat', () => {
         fly(2);
 
         expect(new Set(hits.map((event) => event.unit))).toEqual(new Set(horde.enemies.slice(0, 2)));
+    });
+
+    it('lands a melee hit partway through the swing, not when it starts', () => {
+        const { member, horde, combat, hits, fly } = setup('footmen');
+        horde.spawn('abomination', 0, 0.5, EASY_SCALING);
+        combat.rebuild();
+        combat.attack(member, horde.enemies[0]!);
+        const windup = swingTime(member.stats) * STRIKE_POINT;
+
+        fly(windup - 2 * DT);
+        expect(hits).toHaveLength(0);
+
+        fly(4 * DT);
+        expect(hits).toHaveLength(1);
+    });
+
+    it('cancels the strike of a unit that dies mid-swing', () => {
+        const { member, horde, combat, hits, fly } = setup('footmen');
+        horde.spawn('abomination', 0, 0.5, EASY_SCALING);
+        combat.rebuild();
+        combat.attack(member, horde.enemies[0]!);
+        member.hp = 0;
+        fly(1);
+
+        expect(hits).toHaveLength(0);
+        expect(member.strike).toBeUndefined();
     });
 
     it('lets melee units target flyers', () => {

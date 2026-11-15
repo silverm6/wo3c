@@ -12,7 +12,6 @@ function readStatus(game: Game) {
         level: progression.level,
         xp: progression.xp,
         xpNeeded: progression.xpNeeded,
-        charges: { ...progression.charges },
         units: progression.units.map(({ id, level, bodies }) => ({ id, level, bodies })),
         globals: progression.globals.map(({ id, level }) => ({ id, level })),
     };

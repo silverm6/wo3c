@@ -2,6 +2,7 @@ import { enemy } from '@/rulebook/enemy';
 
 export const demonLord = enemy({
     model: 'demon_lord',
+    scale: 1.5,
     threat: 0,
     xp: 40,
     leakCost: 2,
@@ -14,6 +15,7 @@ export const demonLord = enemy({
         damageType: 'normal',
         damage: 60,
         cooldown: 1.6,
+        swing: 1,
         speed: 0.8,
         radius: 1.1,
         range: 0.8,

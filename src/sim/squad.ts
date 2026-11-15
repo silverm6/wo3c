@@ -47,6 +47,7 @@ export function createSquad(progression: Progression, emit: Emit) {
                     velocityZ: 0,
                     hp: stats.hp,
                     cooldown: 0,
+                    strike: undefined,
                     slotX: 0,
                     slotZ: 0,
                     respawnIn: 0,
@@ -106,6 +107,7 @@ export function createSquad(progression: Progression, emit: Emit) {
         member.x = member.previousX = x + member.slotX;
         member.z = member.previousZ = SQUAD_Z + member.slotZ;
         member.cooldown = 0;
+        member.strike = undefined;
         emit({ kind: 'respawned', unit: member });
     }
 

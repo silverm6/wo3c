@@ -99,39 +99,58 @@
 }
 
 .battle-slot {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
+    position: relative;
     box-sizing: border-box;
-    width: 150px;
-    min-height: 28px;
-    padding: 4px 8px;
-    border: 1px solid #5e3a10;
-    border-radius: 6px;
-    background: #0b0806a6;
-    font-size: 14px;
-}
-
-.battle-slot-empty {
-    border-style: dashed;
-    opacity: 0.4;
-}
-
-.battle-slot-name {
+    width: 48px;
+    height: 48px;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.battle-slot-count {
-    opacity: 0.75;
+    border: 1px solid #b8812c;
+    border-radius: 8px;
+    background: radial-gradient(circle at 35% 30%, #3a2d1e, #0b0806e6 80%);
+    box-shadow: inset 0 0 8px #000c;
+    font-size: 12px;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
 }
 
+.battle-slot-empty {
+    border-color: #5e3a10;
+    border-style: dashed;
+    background: #0b0806a6;
+    box-shadow: none;
+    opacity: 0.4;
+}
+
+.battle-slot-initial {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    color: #e9c46a;
+}
+
+.battle-slot-glyph {
+    position: absolute;
+    inset: 9px;
+    color: #e9c46a;
+}
+
+.battle-slot-count {
+    position: absolute;
+    top: 3px;
+    left: 4px;
+}
+
 .battle-slot-level {
-    margin-left: auto;
-    font-size: 12px;
-    white-space: nowrap;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    min-width: 9px;
+    padding: 2px 4px;
+    border-top-left-radius: 6px;
+    background: #0b0806d9;
+    text-align: center;
     color: #e9c46a;
 }
 
@@ -153,14 +172,12 @@
     }
 
     .battle-slot {
-        gap: 4px;
-        width: 96px;
-        min-height: 22px;
-        padding: 2px 5px;
-        font-size: 11px;
+        width: 36px;
+        height: 36px;
+        font-size: 10px;
     }
 
-    .battle-slot-level {
-        font-size: 10px;
+    .battle-slot-glyph {
+        inset: 7px;
     }
 }
