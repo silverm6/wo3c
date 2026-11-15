@@ -37,6 +37,12 @@
     text-transform: uppercase;
 }
 
+.battle-damage-flash {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 45%, #b3261e 100%);
+}
+
 .battle-panel {
     position: absolute;
     top: 32px;

@@ -72,8 +72,11 @@ Every one-sided squad has a wave that beats it:
    owned unit and global slots as icon tiles), the card picker, and a game over screen with a
    high score saved in `localStorage`. Stats use the glyphs in `stat_icon.tsx`. Units still show a placeholder letter in cards and
    slots until the official unit icons are added.
-5. **Juice** (not started): orb pickups, level-up burst, hit flashes, damage numbers, death bursts, screen shake and
-   sounds.
+5. **Juice** (built, needs a real-time play-test): `src/screens/battle/effects.ts` turns sim events into effects. Floating
+   damage numbers (`src/render/damage_numbers.ts`), glow particles for crits, deaths, respawns and the level-up burst
+   (`src/render/particles.ts`), hit flashes on the unit models, orbs that fly into the squad on pickup, camera shake,
+   a red flash when a life is lost, and sounds. The sounds are synthesized in `src/audio/sfx.ts`, so there are no
+   sound files yet and no volume or mute setting.
 6. **Crowd rendering** (optional, only if swarms run slow): bake each unit type's animations into a vertex
    animation texture and draw every copy of a type at once. Only `src/render/unit_views.ts` changes.
 7. **Polish** (not started).

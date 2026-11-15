@@ -88,6 +88,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         }
 
         lives = Math.max(0, lives - lost);
+        onEvent({ kind: 'leaked', cost: lost });
         if (lives > 0) {
             for (let index = horde.enemies.length - 1; index >= 0; index--) {
                 horde.remove(index, 'removed');
@@ -105,14 +106,26 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
             orb.z -= ORB_FALL_SPEED * deltaTime;
             const collected =
                 Math.abs(orb.x - squad.x) <= side && orb.z <= SQUAD_Z + reach && orb.z >= SQUAD_Z - squad.depth - reach;
-            if (collected && orb.kind === 'xp') {
-                progression.addXp(orb.value);
-            } else if (collected) {
-                progression.grantPicks(orb.value);
+            if (collected) {
+                collect(orb);
             }
             if (collected || orb.z < LEAK_Z) {
                 removeAt(orbs, index);
             }
+        }
+    }
+
+    function collect(orb: Orb) {
+        const { level } = progression;
+        if (orb.kind === 'xp') {
+            progression.addXp(orb.value);
+        } else {
+            progression.grantPicks(orb.value);
+        }
+
+        onEvent({ kind: 'collected', orb });
+        if (progression.level > level) {
+            onEvent({ kind: 'leveled', level: progression.level });
         }
     }
 
@@ -150,6 +163,9 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         },
         get time() {
             return time;
+        },
+        get squadX() {
+            return squad.x;
         },
         steer: squad.steer,
         choose,

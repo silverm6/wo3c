@@ -67,7 +67,10 @@ export interface Orb {
 export type SimEvent =
     | { kind: 'spawned' | 'died' | 'removed' | 'respawned'; unit: Unit }
     | { kind: 'attacked'; unit: Unit; target: Unit; swing: number }
-    | { kind: 'hit'; unit: Unit; amount: number; crit: boolean };
+    | { kind: 'hit'; unit: Unit; amount: number; crit: boolean }
+    | { kind: 'collected'; orb: Orb }
+    | { kind: 'leveled'; level: number }
+    | { kind: 'leaked'; cost: number };
 
 export type Emit = (event: SimEvent) => void;
 

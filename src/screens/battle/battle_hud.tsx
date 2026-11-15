@@ -1,5 +1,5 @@
 import './battle_hud.css';
-import { For, Index } from 'solid-js';
+import { createEffect, For, Index, on } from 'solid-js';
 import { START_LIVES } from '@/rulebook/rules';
 import { SQUAD_UNITS } from '@/rulebook/squad';
 import { GLOBAL_SLOTS, GLOBALS, UNIT_SLOTS } from '@/rulebook/upgrades';
@@ -26,14 +26,56 @@ function EmptySlots(props: EmptySlotsProps) {
 }
 
 export function BattleHud(props: BattleHudProps) {
+    let hud: HTMLDivElement | undefined;
+    let levelLabel: HTMLDivElement | undefined;
+
+    createEffect(
+        on(
+            () => props.status.lives,
+            () => {
+                const flash = document.createElement('div');
+                flash.className = 'battle-damage-flash';
+                hud?.append(flash);
+                flash.animate([{ opacity: 0.7 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }).onfinish =
+                    () => flash.remove();
+            },
+            { defer: true },
+        ),
+    );
+
+    createEffect(
+        on(
+            () => props.status.level,
+            () => {
+                levelLabel?.animate([{ transform: 'scale(2)', color: '#ffffff' }, { transform: 'scale(1)' }], {
+                    duration: 500,
+                    easing: 'ease-out',
+                });
+            },
+            { defer: true },
+        ),
+    );
+
     return (
-        <div class="battle-hud">
+        <div
+            class="battle-hud"
+            ref={(element) => {
+                hud = element;
+            }}
+        >
             <div class="battle-xp">
                 <div
                     class="battle-xp-fill"
                     style={{ '--progress': Math.min(1, props.status.xp / props.status.xpNeeded) }}
                 />
-                <div class="battle-xp-label">Level {props.status.level}</div>
+                <div
+                    class="battle-xp-label"
+                    ref={(element) => {
+                        levelLabel = element;
+                    }}
+                >
+                    Level {props.status.level}
+                </div>
             </div>
             <div class="battle-panel battle-panel-left">
                 <div class="battle-lives">

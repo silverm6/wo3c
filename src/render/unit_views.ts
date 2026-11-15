@@ -1,6 +1,9 @@
 import '@babylonjs/core/Animations/animatable';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer';
+import type { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import '@babylonjs/core/Rendering/outlineRenderer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
@@ -17,7 +20,9 @@ interface Clips {
 interface UnitView {
     holder: TransformNode;
     entry: InstantiatedEntries;
+    meshes: AbstractMesh[];
     clips: Clips;
+    flashFor: number;
     playing: AnimationGroup | undefined;
     busyFor: number;
     lockedHeading: number | undefined;
@@ -36,6 +41,8 @@ export interface UnitViewOptions {
 }
 
 const CORPSE_TIME = 2.5;
+const FLASH_TIME = 0.14;
+const FLASH_ALPHA = 0.75;
 
 // Every unit is a full model copy with its own skeleton and animation groups. That costs several
 // draw calls and a skeleton update per unit, so it stops scaling somewhere around 100-200 units.
@@ -52,12 +59,14 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         holder.rotation.y = heading;
         holder.scaling.setAll(scale);
 
-        const { entry, clips } = instantiateUnit(container, holder);
+        const { entry, meshes, clips } = instantiateUnit(container, holder);
 
         const view: UnitView = {
             holder,
             entry,
+            meshes,
             clips,
+            flashFor: 0,
             playing: undefined,
             busyFor: 0,
             lockedHeading: lockHeading ? heading : undefined,
@@ -92,6 +101,20 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         view.busyFor = swing;
     }
 
+    function flash(unit: T, color: Color3) {
+        const view = views.get(unit);
+        if (!view) {
+            return;
+        }
+
+        view.flashFor = FLASH_TIME;
+        for (const mesh of view.meshes) {
+            mesh.overlayColor = color;
+            mesh.overlayAlpha = FLASH_ALPHA;
+            mesh.renderOverlay = true;
+        }
+    }
+
     function die(unit: T) {
         const view = views.get(unit);
         if (!view) {
@@ -116,6 +139,7 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
             const { position, rotation } = view.holder;
             position.x = unit.previousX + (unit.x - unit.previousX) * alpha;
             position.z = unit.previousZ + (unit.z - unit.previousZ) * alpha;
+            fadeFlash(view, deltaTime);
 
             view.busyFor = Math.max(0, view.busyFor - deltaTime);
             if (view.busyFor > 0) {
@@ -133,6 +157,7 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
 
         for (let index = corpses.length - 1; index >= 0; index--) {
             const corpse = corpses[index]!;
+            fadeFlash(corpse.view, deltaTime);
             corpse.timeLeft -= deltaTime;
             if (corpse.timeLeft <= 0) {
                 disposeView(corpse.view);
@@ -150,7 +175,7 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         corpses.length = 0;
     }
 
-    return { add, remove, attack, die, sync, dispose };
+    return { add, remove, attack, flash, die, sync, dispose };
 }
 
 export type UnitViews<T extends Moving> = ReturnType<typeof createUnitViews<T>>;
@@ -164,6 +189,18 @@ function isMoving(unit: Moving) {
     return unit.velocityX !== 0 || unit.velocityZ !== 0;
 }
 
+function fadeFlash(view: UnitView, deltaTime: number) {
+    if (view.flashFor <= 0) {
+        return;
+    }
+
+    view.flashFor = Math.max(0, view.flashFor - deltaTime);
+    for (const mesh of view.meshes) {
+        mesh.overlayAlpha = (FLASH_ALPHA * view.flashFor) / FLASH_TIME;
+        mesh.renderOverlay = view.flashFor > 0;
+    }
+}
+
 function disposeView(view: UnitView) {
     view.entry.dispose();
     view.holder.dispose();
@@ -175,11 +212,12 @@ function instantiateUnit(container: AssetContainer, parent: TransformNode) {
         root.parent = parent;
         hideHeroGlow(root);
     }
+    const meshes = entry.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
     for (const group of entry.animationGroups) {
         group.stop();
     }
 
-    return { entry, clips: findClips(entry) };
+    return { entry, meshes, clips: findClips(entry) };
 }
 
 function hideHeroGlow(root: Node) {

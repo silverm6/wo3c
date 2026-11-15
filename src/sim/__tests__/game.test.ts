@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { START_LIVES } from '@/rulebook/rules';
 import type { SimEvent } from '@/sim/entities';
 import { createGame } from '@/sim/game';
 
@@ -18,7 +19,7 @@ function play(seed: number, seconds: number) {
 }
 
 function count(events: SimEvent[], kind: SimEvent['kind'], unitKind: 'squad' | 'enemy') {
-    return events.filter((event) => event.kind === kind && event.unit.kind === unitKind).length;
+    return events.filter((event) => event.kind === kind && 'unit' in event && event.unit.kind === unitKind).length;
 }
 
 describe('createGame', () => {
@@ -49,6 +50,16 @@ describe('createGame', () => {
         expect(count(events, 'spawned', 'enemy')).toBe(gone + game.enemies.length);
         expect(count(events, 'died', 'enemy')).toBe(game.kills);
         expect(count(events, 'spawned', 'squad')).toBe(game.squad.length);
+    });
+
+    it('reports every level gained and every life lost', () => {
+        const { game, events } = play(1, 3600);
+        const levels = events.filter((event) => event.kind === 'leveled').map((event) => event.level);
+        expect(levels).toEqual(Array.from({ length: game.progression.level - 1 }, (_, index) => index + 2));
+        expect(events.some((event) => event.kind === 'collected')).toBe(true);
+
+        const leaked = events.filter((event) => event.kind === 'leaked').reduce((sum, event) => sum + event.cost, 0);
+        expect(leaked).toBeGreaterThanOrEqual(START_LIVES);
     });
 
     it('ends when the lives run out and then stops advancing', () => {

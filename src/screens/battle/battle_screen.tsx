@@ -1,7 +1,9 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { createSignal, Show } from 'solid-js';
 import { mountUi } from '@/ui/mount_ui';
 import { createBattlefield } from '@/screens/battle/battlefield';
+import { createEffects } from '@/screens/battle/effects';
 import { createKeyboardControls } from '@/screens/battle/keyboard_controls';
 import { createMarkers } from '@/screens/battle/markers';
 import type { ScreenContext } from '@/engine/screen';
@@ -21,6 +23,8 @@ import { loadHighScore, saveHighScore } from '@/screens/battle/high_score';
 
 const SQUAD_HEADING = headingOf(0, 1);
 const ENEMY_HEADING = headingOf(0, -1);
+const ENEMY_FLASH = Color3.White();
+const SQUAD_FLASH = new Color3(1, 0.25, 0.2);
 
 export interface BattleScreenOptions {
     onRestart: () => void;
@@ -44,6 +48,7 @@ function createBattleScreen(
     const battlefield = createBattlefield(scene);
     const views = createUnitViews<Unit>(scene);
     const markers = createMarkers(scene);
+    const effects = createEffects(scene, { shake: battlefield.shake, squadX: () => game.squadX });
     const game = createGame({ seed: Date.now(), startingUnit: STARTING_UNIT, onEvent });
     const { status, sync: syncStatus } = createBattleStatus(game);
     const [choice, setChoice] = createSignal<Card[]>();
@@ -79,10 +84,11 @@ function createBattleScreen(
     }
 
     function onEvent(event: SimEvent) {
-        const { unit } = event;
+        effects.onEvent(event);
         switch (event.kind) {
             case 'spawned':
             case 'respawned': {
+                const { unit } = event;
                 const squad = unit.kind === 'squad';
                 const { model, scale } = definitionOf(unit);
                 views.add(unit, containers.get(model)!, {
@@ -94,15 +100,20 @@ function createBattleScreen(
                 break;
             }
             case 'attacked':
-                views.attack(unit, event.target.x, event.target.z, event.swing);
+                views.attack(event.unit, event.target.x, event.target.z, event.swing);
                 break;
             case 'died':
-                views.die(unit);
+                views.die(event.unit);
                 break;
             case 'removed':
-                views.remove(unit);
+                views.remove(event.unit);
                 break;
             case 'hit':
+                views.flash(event.unit, event.unit.kind === 'squad' ? SQUAD_FLASH : ENEMY_FLASH);
+                break;
+            case 'collected':
+            case 'leveled':
+            case 'leaked':
                 break;
         }
     }
@@ -120,14 +131,17 @@ function createBattleScreen(
     function render(alpha: number, deltaTime: number) {
         const { paused } = game;
         scene.animationsEnabled = !paused;
-        battlefield.fit();
-        views.sync(paused ? 1 : alpha, paused ? 0 : deltaTime);
+        const elapsed = paused ? 0 : deltaTime;
+        battlefield.sync(elapsed);
+        views.sync(paused ? 1 : alpha, elapsed);
         markers.sync(game, paused ? 1 : alpha);
+        effects.sync(elapsed);
     }
 
     function dispose() {
         unmount();
         keyboard.dispose();
+        effects.dispose();
         markers.dispose();
         views.dispose();
         battlefield.dispose();
