@@ -19,5 +19,5 @@ export const giants = squadUnit({
         splash: 1.3,
         splashRatio: 1,
     },
-    perks: ['damage', 'attackSpeed', 'splash', 'hp', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'splash', 'hp'],
 });

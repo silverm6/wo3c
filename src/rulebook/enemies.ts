@@ -1,14 +1,14 @@
-import { ghoul } from '@/rulebook/units/ghoul';
-import { grunt } from '@/rulebook/units/grunt';
-import { raider } from '@/rulebook/units/raider';
-import { tauren } from '@/rulebook/units/tauren';
-import { abomination } from '@/rulebook/units/abomination';
-import { frostWyrm } from '@/rulebook/units/frost_wyrm';
-import { gryphon } from '@/rulebook/units/gryphon';
-import { ranger } from '@/rulebook/units/ranger';
-import { pitLord } from '@/rulebook/units/pit_lord';
-import { lichKing } from '@/rulebook/units/lich_king';
-import { demonLord } from '@/rulebook/units/demon_lord';
+import { ghoul } from '@/rulebook/enemies/ghoul';
+import { grunt } from '@/rulebook/enemies/grunt';
+import { raider } from '@/rulebook/enemies/raider';
+import { tauren } from '@/rulebook/enemies/tauren';
+import { abomination } from '@/rulebook/enemies/abomination';
+import { frostWyrm } from '@/rulebook/enemies/frost_wyrm';
+import { gryphon } from '@/rulebook/enemies/gryphon';
+import { ranger } from '@/rulebook/enemies/ranger';
+import { pitLord } from '@/rulebook/enemies/pit_lord';
+import { lichKing } from '@/rulebook/enemies/lich_king';
+import { demonLord } from '@/rulebook/enemies/demon_lord';
 import type { EnemyDefinition } from '@/rulebook/enemy';
 
 export type { EnemyDefinition };

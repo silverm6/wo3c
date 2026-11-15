@@ -17,5 +17,5 @@ export const knights = squadUnit({
         splash: 0.9,
         splashRatio: 0.5,
     },
-    perks: ['damage', 'attackSpeed', 'hp', 'armor', 'splash', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'hp', 'armor', 'splash'],
 });

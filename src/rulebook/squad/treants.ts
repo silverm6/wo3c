@@ -15,5 +15,5 @@ export const treants = squadUnit({
         cooldown: 1.7,
         radius: 0.55,
     },
-    perks: ['damage', 'attackSpeed', 'hp', 'armor', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'hp', 'armor'],
 });

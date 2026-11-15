@@ -1,18 +1,19 @@
 import './battle_button.css';
 import './game_over.css';
 import { createSignal, Show } from 'solid-js';
-import type { BattleStatus } from '@/screens/battle/battle_status';
 import { formatScore, formatTime } from '@/screens/battle/format';
 
 export interface BattleResult {
     score: number;
     highScore: number;
     isNewHighScore: boolean;
+    seconds: number;
+    kills: number;
+    level: number;
 }
 
 interface GameOverProps {
     result: BattleResult;
-    status: BattleStatus;
     onRestart: () => void;
     onExit: () => void;
 }
@@ -37,15 +38,15 @@ export function GameOver(props: GameOverProps) {
             </Show>
             <div class="game-over-stats">
                 <div class="game-over-stat">
-                    <span class="game-over-stat-value">{formatTime(props.status.seconds)}</span>
+                    <span class="game-over-stat-value">{formatTime(props.result.seconds)}</span>
                     <span class="game-over-stat-label">Survived</span>
                 </div>
                 <div class="game-over-stat">
-                    <span class="game-over-stat-value">{formatScore(props.status.kills)}</span>
+                    <span class="game-over-stat-value">{formatScore(props.result.kills)}</span>
                     <span class="game-over-stat-label">Kills</span>
                 </div>
                 <div class="game-over-stat">
-                    <span class="game-over-stat-value">{props.status.level}</span>
+                    <span class="game-over-stat-value">{props.result.level}</span>
                     <span class="game-over-stat-label">Level</span>
                 </div>
             </div>

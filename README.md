@@ -12,7 +12,7 @@ pnpm dev        # http://localhost:5173
 
 ## How it fits together
 
-- A **screen** is `{ tick, render, dispose }`. `main.ts` keeps one active screen; `setScreen` disposes the old one.
+- A **screen** is `{ tick, render, dispose }`. `main.ts` keeps one active screen. A screen loads its assets first, then the old screen is disposed and the new one is built.
 - The loop runs `tick` at a fixed 30 Hz and `render` every frame with `alpha` (0-1) for smoothing between ticks.
 - `sim/` never imports Babylon. It updates numbers; `render/` reads them.
 - Sim units are plain objects (`sim/entities.ts`). `render/unit_views.ts` keeps one model per unit, and the sim reports

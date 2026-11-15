@@ -12,6 +12,7 @@ even if that means reworking code the task didn't directly touch.
 ## Code
 
 - Don't write return type annotations that TypeScript infers and that are obvious from the body (`: void`, `: string`, `: number`, returning a local variable). Add one only when inference is wrong or too wide.
+- Don't use `extends` to build an interface or class from another one. Spell the fields out in each type. Generic constraints (`<T extends Point>`) are fine.
 
 ## Performance test
 

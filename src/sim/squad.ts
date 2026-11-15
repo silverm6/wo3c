@@ -16,7 +16,7 @@ export function createSquad(progression: Progression, emit: Emit) {
     const members: SquadMember[] = [];
     let multipliers = progression.squadMultipliers();
     let x = 0;
-    let steerX = 0;
+    let direction = 0;
     let halfWidth = 0;
     let depth = 0;
 
@@ -76,9 +76,10 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     function move(deltaTime: number) {
         const speed = SQUAD_SPEED * multipliers.moveSpeed;
+        const step = speed * deltaTime;
         const limit = Math.max(0, FIELD_HALF_WIDTH - halfWidth);
-        const target = Math.min(limit, Math.max(-limit, steerX));
-        x += Math.min(speed * deltaTime, Math.max(-speed * deltaTime, target - x));
+        const target = Math.min(limit, Math.max(-limit, x + direction * step));
+        x += Math.min(step, Math.max(-step, target - x));
 
         const follow = speed * FOLLOW_SPEED_RATIO;
         for (const member of members) {
@@ -143,7 +144,7 @@ export function createSquad(progression: Progression, emit: Emit) {
     }
 
     return {
-        members: members as SquadMember[],
+        members,
         get x() {
             return x;
         },
@@ -156,8 +157,8 @@ export function createSquad(progression: Progression, emit: Emit) {
         get pickupRadiusMultiplier() {
             return multipliers.pickupRadius;
         },
-        steer(target: number) {
-            steerX = target;
+        steer(next: number) {
+            direction = next;
         },
         sync,
         move,

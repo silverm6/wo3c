@@ -11,15 +11,6 @@ function subject(card: Card) {
 }
 
 describe('createProgression', () => {
-    it('opens with a recruit choice when there is no starting unit', () => {
-        const progression = createProgression(createRng(1));
-        expect(progression.choice!.every((card) => card.kind === 'recruit')).toBe(true);
-
-        const card = progression.choose(0)!;
-        expect(progression.units.map((owned) => owned.id)).toEqual([subject(card)]);
-        expect(progression.choice).toBeUndefined();
-    });
-
     it('offers one choice per level gained', () => {
         const progression = createProgression(createRng(1), 'footmen');
         progression.addXp(xpToNext(1) + xpToNext(2));
@@ -66,7 +57,9 @@ describe('createProgression', () => {
         const base = progression.unitStats(owned);
         progression.grantPicks(200);
         while (progression.choice) {
-            const train = progression.choice.findIndex((card) => card.kind === 'train' && card.unit === 'archers');
+            const train = progression.choice.findIndex(
+                (card) => (card.kind === 'train' || card.kind === 'reinforce') && card.unit === 'archers',
+            );
             progression.choose(Math.max(0, train));
         }
 

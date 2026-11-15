@@ -16,7 +16,9 @@ along the bottom. Survive as long as you can on 3 lives and chase a high score.
   orbs.
 - **Level-ups:** the game pauses and offers 3 cards.
 - **Spawning:** there are no fixed waves. Packs of a random enemy type arrive at random, and a difficulty value that
-  rises with time played makes packs bigger and more frequent and grows enemy health, damage and armor. A random boss
+  rises with time played makes packs bigger and more frequent and grows enemy health, damage and armor. The first two
+  packs are easy: a few of the weakest enemy, hitting for less. Everything after them is at full strength. The field never
+  stays empty: once the last enemy is gone, the next pack arrives within half a second. A random boss
   arrives every 2.5 minutes and drops a chest of 1–3 free picks.
 
 ## Upgrades
@@ -25,7 +27,8 @@ along the bottom. Survive as long as you can on 3 lives and chase a high score.
   to commit.
 - **Card kinds:**
     - **Recruit** a new unit type.
-    - **Train** a unit type: one more batch of bodies, or more damage, attack speed, health, armor, range, splash or
+    - **Reinforce** a unit type with one more batch of bodies.
+    - **Train** a unit type: more damage, attack speed, health, armor, range, splash or
       bounces.
     - **Global:** damage, attack speed, health, armor, range, splash, crit, armor penetration, pickup radius, XP gain,
       squad speed or respawn time, for the whole squad.
@@ -45,7 +48,7 @@ Every unit has a damage type and an armor type:
 
 A hit does `max(10% of the hit, hit × multiplier − armor)`. Flat armor is what makes many small hits lose to armored
 waves, and overkill is what makes slow, heavy hits lose to swarms. On top of that, attacks have a shape (single target,
-splash, cleave, pass-through, bounce), and melee can't hit flyers.
+splash, cleave, pass-through, bounce).
 
 Every one-sided squad has a wave that beats it:
 

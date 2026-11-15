@@ -1,7 +1,8 @@
 import { CRIT_MULTIPLIER } from '@/rulebook/combat';
 import { BOUNCE_FALLOFF, BOUNCE_RANGE } from '@/rulebook/rules';
 import { damageAgainst } from '@/sim/damage';
-import { MAX_RADIUS, removeAt, type Emit, type Enemy, type SquadMember, type Unit } from '@/sim/entities';
+import { MAX_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from '@/sim/entities';
+import { removeAt } from '@/util/remove_at';
 import { createGrid } from '@/sim/grid';
 import type { Rng } from '@/sim/rng';
 
@@ -124,9 +125,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
     function damageUnit(source: Unit, target: Unit, raw: number, crit: boolean) {
         const amount = damageAgainst(raw, source.stats, target.stats);
-        if (source.kind === 'squad') {
-            source.owned.damageDealt += Math.min(amount, target.hp);
-        }
         target.hp -= amount;
         emit({ kind: 'hit', unit: target, amount, crit });
     }
@@ -222,7 +220,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     return {
-        projectiles: projectiles as Projectile[],
+        projectiles,
         enemyGrid: grids.enemy,
         rebuild,
         findTarget,

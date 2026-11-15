@@ -1,3 +1,4 @@
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -10,7 +11,6 @@ import { Scene } from '@babylonjs/core/scene';
 import type { ModelId } from '@/rulebook/models';
 import type { ScreenContext } from '@/engine/screen';
 import { createLighting } from '@/render/lighting';
-import type { UnitLoader } from '@/render/unit_loader';
 import { createUnitViews, headingOf, type UnitViews } from '@/render/unit_views';
 import { advance, type Moving } from '@/sim/entities';
 import { createRng } from '@/sim/rng';
@@ -27,6 +27,11 @@ interface Army {
     direction: 1 | -1;
     zMin: number;
     zMax: number;
+}
+
+interface LoadedArmy {
+    army: Army;
+    troops: { troop: Troop; container: AssetContainer }[];
 }
 
 const ARMIES: Army[] = [
@@ -77,11 +82,24 @@ const SWAY_SPEED = 0.08;
 const SWAY_AMPLITUDE = 4;
 const TARGET_FOLLOW = 0.5;
 
-export async function createMenuBackdrop({ scene, loadUnit }: ScreenContext) {
+export async function loadMenuBackdrop({ scene, loadUnit }: ScreenContext) {
+    const armies = await Promise.all(
+        ARMIES.map(async (army) => ({
+            army,
+            troops: await Promise.all(
+                army.troops.map(async (troop) => ({ troop, container: await loadUnit(troop.id) })),
+            ),
+        })),
+    );
+
+    return () => createMenuBackdrop(scene, armies);
+}
+
+function createMenuBackdrop(scene: Scene, armies: LoadedArmy[]) {
     const environment = createEnvironment(scene);
     const embers = createEmbers(scene);
     const views = createUnitViews<Moving>(scene);
-    const marchers = await spawnArmies(views, loadUnit);
+    const marchers = spawnArmies(views, armies);
 
     function tick(deltaTime: number) {
         advance(marchers, deltaTime);
@@ -149,17 +167,9 @@ function createEnvironment(scene: Scene) {
     return { sway, dispose };
 }
 
-async function spawnArmies(views: UnitViews<Moving>, loadUnit: UnitLoader) {
+function spawnArmies(views: UnitViews<Moving>, armies: LoadedArmy[]) {
     const rng = createRng(Date.now());
     const marchers: Moving[] = [];
-    const armies = await Promise.all(
-        ARMIES.map(async (army) => ({
-            army,
-            troops: await Promise.all(
-                army.troops.map(async (troop) => ({ troop, container: await loadUnit(troop.id) })),
-            ),
-        })),
-    );
 
     for (const { army, troops } of armies) {
         for (let index = 0; index < PER_ARMY; index++) {

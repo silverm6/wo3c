@@ -1,16 +1,16 @@
 import { ENEMIES, type EnemyId } from '@/rulebook/enemies';
 import { AGGRO_BONUS, CONTACT_GAP, ENEMY_SPEED_SCALE, FIELD_HALF_WIDTH, SEPARATION } from '@/rulebook/rules';
-import { enemyScaling } from '@/rulebook/difficulty';
+import type { EnemyScaling } from '@/rulebook/difficulty';
 import type { Combat } from '@/sim/combat';
-import { MAX_RADIUS, removeAt, type Emit, type Enemy, type Unit } from '@/sim/entities';
+import { MAX_RADIUS, type Emit, type Enemy, type Unit } from '@/sim/entities';
+import { removeAt } from '@/util/remove_at';
 
 export function createHorde(emit: Emit) {
     const enemies: Enemy[] = [];
     const nearby: Unit[] = [];
 
-    function spawn(id: EnemyId, x: number, z: number, time: number) {
+    function spawn(id: EnemyId, x: number, z: number, scale: EnemyScaling) {
         const definition = ENEMIES[id];
-        const scale = enemyScaling(time);
         const stats = {
             ...definition.stats,
             hp: definition.stats.hp * scale.hp,
@@ -90,5 +90,5 @@ export function createHorde(emit: Emit) {
         emit({ kind, unit: enemy });
     }
 
-    return { enemies: enemies as Enemy[], spawn, act, separate, remove };
+    return { enemies, spawn, act, separate, remove };
 }

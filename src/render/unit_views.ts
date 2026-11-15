@@ -5,6 +5,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Moving } from '@/sim/entities';
+import { removeAt } from '@/util/remove_at';
 
 interface Clips {
     walk: AnimationGroup | undefined;
@@ -144,8 +145,7 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
             corpse.timeLeft -= deltaTime;
             if (corpse.timeLeft <= 0) {
                 disposeView(corpse.view);
-                corpses[index] = corpses.at(-1)!;
-                corpses.pop();
+                removeAt(corpses, index);
             }
         }
     }

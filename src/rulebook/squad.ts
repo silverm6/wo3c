@@ -1,14 +1,14 @@
-import { footmen } from '@/rulebook/units/footmen';
-import { knights } from '@/rulebook/units/knights';
-import { taurens } from '@/rulebook/units/taurens';
-import { treants } from '@/rulebook/units/treants';
-import { archers } from '@/rulebook/units/archers';
-import { huntresses } from '@/rulebook/units/huntresses';
-import { griffins } from '@/rulebook/units/griffins';
-import { giants } from '@/rulebook/units/giants';
-import type { SquadLine, SquadUnitDefinition, UnitPerk } from '@/rulebook/squad_unit';
+import { footmen } from '@/rulebook/squad/footmen';
+import { knights } from '@/rulebook/squad/knights';
+import { taurens } from '@/rulebook/squad/taurens';
+import { treants } from '@/rulebook/squad/treants';
+import { archers } from '@/rulebook/squad/archers';
+import { huntresses } from '@/rulebook/squad/huntresses';
+import { griffins } from '@/rulebook/squad/griffins';
+import { giants } from '@/rulebook/squad/giants';
+import type { SquadLine, SquadUnitDefinition } from '@/rulebook/squad_unit';
 
-export type { SquadLine, SquadUnitDefinition, UnitPerk };
+export type { SquadLine, SquadUnitDefinition };
 
 const squadUnits = {
     footmen,

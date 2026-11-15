@@ -18,5 +18,5 @@ export const huntresses = squadUnit({
         radius: 0.45,
         bounces: 2,
     },
-    perks: ['damage', 'attackSpeed', 'bounces', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'bounces'],
 });

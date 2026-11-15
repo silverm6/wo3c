@@ -18,5 +18,5 @@ export const taurens = squadUnit({
         splash: 1.3,
         splashRatio: 0.6,
     },
-    perks: ['damage', 'attackSpeed', 'hp', 'splash', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'hp', 'splash'],
 });

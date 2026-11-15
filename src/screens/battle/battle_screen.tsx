@@ -1,3 +1,4 @@
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { createSignal, Show } from 'solid-js';
 import { mountUi } from '@/ui/mount_ui';
 import { createBattlefield } from '@/screens/battle/battlefield';
@@ -6,7 +7,8 @@ import { createMarkers } from '@/screens/battle/markers';
 import type { ScreenContext } from '@/engine/screen';
 import { createUnitViews, headingOf } from '@/render/unit_views';
 import { ENEMIES } from '@/rulebook/enemies';
-import { FIELD_HALF_WIDTH, FLY_HEIGHT } from '@/rulebook/rules';
+import type { ModelId } from '@/rulebook/models';
+import { FLY_HEIGHT } from '@/rulebook/rules';
 import { SQUAD_UNITS, STARTING_UNIT } from '@/rulebook/squad';
 import { modelOf, type SimEvent, type Unit } from '@/sim/entities';
 import { createGame } from '@/sim/game';
@@ -25,13 +27,20 @@ export interface BattleScreenOptions {
     onExit: () => void;
 }
 
-export async function createBattleScreen(
-    { scene, ui, loadUnit }: ScreenContext,
-    { onRestart, onExit }: BattleScreenOptions,
-) {
+export async function loadBattleScreen(context: ScreenContext, options: BattleScreenOptions) {
     const models = new Set([...Object.values(SQUAD_UNITS), ...Object.values(ENEMIES)].map(({ model }) => model));
-    const containers = new Map(await Promise.all([...models].map(async (id) => [id, await loadUnit(id)] as const)));
+    const containers = new Map(
+        await Promise.all([...models].map(async (id) => [id, await context.loadUnit(id)] as const)),
+    );
 
+    return () => createBattleScreen(context, options, containers);
+}
+
+function createBattleScreen(
+    { scene, ui }: ScreenContext,
+    { onRestart, onExit }: BattleScreenOptions,
+    containers: Map<ModelId, AssetContainer>,
+) {
     const battlefield = createBattlefield(scene);
     const views = createUnitViews<Unit>(scene);
     const markers = createMarkers(scene);
@@ -39,20 +48,7 @@ export async function createBattleScreen(
     const { status, sync: syncStatus } = createBattleStatus(game);
     const [choice, setChoice] = createSignal<Card[]>();
     const [result, setResult] = createSignal<BattleResult>();
-    let steering = false;
-
     const keyboard = createKeyboardControls();
-
-    function steer() {
-        const { direction } = keyboard;
-        if (direction !== 0) {
-            game.steer(direction * Math.max(0, FIELD_HALF_WIDTH - game.squadHalfWidth));
-        } else if (steering) {
-            game.steer(game.squadX);
-        }
-
-        steering = direction !== 0;
-    }
 
     const unmount = mountUi(ui, () => (
         <>
@@ -70,9 +66,7 @@ export async function createBattleScreen(
                 )}
             </Show>
             <Show when={result()}>
-                {(finalResult) => (
-                    <GameOver result={finalResult()} status={status} onRestart={onRestart} onExit={onExit} />
-                )}
+                {(finalResult) => <GameOver result={finalResult()} onRestart={onRestart} onExit={onExit} />}
             </Show>
         </>
     ));
@@ -85,7 +79,14 @@ export async function createBattleScreen(
             saveHighScore(score);
         }
 
-        setResult({ score, highScore: Math.max(score, previousHighScore), isNewHighScore });
+        setResult({
+            score,
+            highScore: Math.max(score, previousHighScore),
+            isNewHighScore,
+            seconds: Math.floor(game.time),
+            kills: game.kills,
+            level: game.progression.level,
+        });
     }
 
     function onEvent(event: SimEvent) {
@@ -116,18 +117,18 @@ export async function createBattleScreen(
     }
 
     function tick(deltaTime: number) {
-        steer();
+        game.steer(keyboard.direction);
         game.tick(deltaTime);
+        setChoice(game.progression.choice);
+        syncStatus();
         if (game.over && !result()) {
             finish();
         }
     }
 
     function render(alpha: number, deltaTime: number) {
-        const paused = game.over || game.progression.choice !== undefined;
+        const { paused } = game;
         scene.animationsEnabled = !paused;
-        setChoice(game.progression.choice);
-        syncStatus();
         battlefield.fit();
         views.sync(paused ? 1 : alpha, paused ? 0 : deltaTime);
         markers.sync(game, paused ? 1 : alpha);

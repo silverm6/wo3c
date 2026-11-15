@@ -1,8 +1,9 @@
 import './battle_button.css';
 import './card_picker.css';
 import { For, Show } from 'solid-js';
-import { SQUAD_UNITS, type UnitPerk } from '@/rulebook/squad';
-import { GLOBALS, type GlobalStat, type Rarity } from '@/rulebook/upgrades';
+import { SQUAD_UNITS } from '@/rulebook/squad';
+import { describeStat } from '@/rulebook/stats';
+import { GLOBALS, type Rarity } from '@/rulebook/upgrades';
 import type { BattleStatus } from '@/screens/battle/battle_status';
 import type { Card } from '@/sim/progression';
 
@@ -22,30 +23,6 @@ interface CardFace {
     rarity: Rarity['id'];
 }
 
-const FLAT_STATS = new Set<string>(['armor', 'armorPierce', 'bounces'] satisfies (UnitPerk | GlobalStat)[]);
-
-const STAT_LABELS: Record<Exclude<UnitPerk, 'reinforce'> | GlobalStat, string> = {
-    damage: 'damage',
-    attackSpeed: 'attack speed',
-    hp: 'health',
-    armor: 'armor',
-    range: 'range',
-    splash: 'splash radius',
-    bounces: 'bounces',
-    critChance: 'crit chance',
-    armorPierce: 'armor penetration',
-    pickup: 'pickup radius',
-    xp: 'XP gain',
-    squadSpeed: 'squad speed',
-    respawn: 'respawn speed',
-};
-
-function describeStat(stat: keyof typeof STAT_LABELS, amount: number) {
-    const value = FLAT_STATS.has(stat) ? String(Math.round(amount * 10) / 10) : `${Math.round(amount * 100)}%`;
-
-    return `+${value} ${STAT_LABELS[stat]}`;
-}
-
 function describe(card: Card): CardFace {
     switch (card.kind) {
         case 'recruit':
@@ -55,11 +32,18 @@ function describe(card: Card): CardFace {
                 effect: 'Joins the squad',
                 rarity: 'common',
             };
+        case 'reinforce':
+            return {
+                kind: 'Reinforce',
+                title: SQUAD_UNITS[card.unit].name,
+                effect: `+${card.amount} in squad`,
+                rarity: 'common',
+            };
         case 'train':
             return {
                 kind: 'Train',
                 title: SQUAD_UNITS[card.unit].name,
-                effect: card.perk === 'reinforce' ? `+${card.amount} in squad` : describeStat(card.perk, card.amount),
+                effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
             };
         case 'global':

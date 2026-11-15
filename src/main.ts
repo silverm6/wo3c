@@ -1,10 +1,10 @@
 import { Scene } from '@babylonjs/core/scene';
-import { createBattleScreen } from '@/screens/battle/battle_screen';
+import { loadBattleScreen } from '@/screens/battle/battle_screen';
 import { createUnitLoader } from '@/render/unit_loader';
 import { createEngine } from '@/engine/create_engine';
 import { startLoop } from '@/engine/loop';
 import type { Screen, ScreenContext } from '@/engine/screen';
-import { createMenuScreen } from '@/screens/menu/menu_screen';
+import { loadMenuScreen } from '@/screens/menu/menu_screen';
 import { createFpsCounter } from '@/ui/fps';
 import { mountFpsDisplay } from '@/ui/fps_display';
 
@@ -17,18 +17,19 @@ mountFpsDisplay(document.getElementById('hud')!, { fps: fpsCounter.fps });
 
 let screen: Screen | undefined;
 
-function setScreen(next: Screen) {
+async function show(loading: Promise<() => Screen>) {
+    const start = await loading;
     screen?.dispose();
-    screen = next;
+    screen = start();
 }
 
-async function showMenu() {
-    setScreen(await createMenuScreen(context, () => void startBattle()));
+function showMenu() {
+    return show(loadMenuScreen(context, () => void startBattle()));
 }
 
-async function startBattle() {
-    setScreen(
-        await createBattleScreen(context, {
+function startBattle() {
+    return show(
+        loadBattleScreen(context, {
             onRestart: () => void startBattle(),
             onExit: () => void showMenu(),
         }),
@@ -36,6 +37,7 @@ async function startBattle() {
 }
 
 await showMenu();
+await scene.whenReadyAsync();
 
 startLoop(engine, {
     tick: (deltaTime) => screen?.tick(deltaTime),

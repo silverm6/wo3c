@@ -25,11 +25,10 @@ describe('createGame', () => {
     it('plays out identically for the same seed', () => {
         const first = play(7, 120).game;
         const second = play(7, 120).game;
-        expect([second.time, second.score, second.kills, second.leaks, second.lives]).toEqual([
+        expect([second.time, second.score, second.kills, second.lives]).toEqual([
             first.time,
             first.score,
             first.kills,
-            first.leaks,
             first.lives,
         ]);
         expect(second.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp])).toEqual(
@@ -42,7 +41,6 @@ describe('createGame', () => {
         expect(game.kills).toBeGreaterThan(0);
         expect(game.score).toBeGreaterThan(0);
         expect(game.progression.level).toBeGreaterThan(1);
-        expect(game.progression.units[0]!.damageDealt).toBeGreaterThan(0);
     });
 
     it('reports every enemy that enters and leaves the field', () => {
@@ -57,7 +55,6 @@ describe('createGame', () => {
         const { game } = play(1, 3600);
         expect(game.over).toBe(true);
         expect(game.lives).toBe(0);
-        expect(game.leaks).toBeGreaterThan(0);
 
         const time = game.time;
         game.tick(DT);
@@ -65,14 +62,18 @@ describe('createGame', () => {
     });
 
     it('pauses while an upgrade choice is pending', () => {
-        const game = createGame({ seed: 1 });
-        expect(game.progression.choice).toBeDefined();
+        const game = createGame({ seed: 1, startingUnit: 'archers' });
+        while (!game.progression.choice) {
+            game.tick(DT);
+        }
+
+        const time = game.time;
+        expect(game.paused).toBe(true);
         game.tick(DT);
-        expect(game.time).toBe(0);
+        expect(game.time).toBe(time);
 
         game.choose(0);
-        expect(game.squad.length).toBeGreaterThan(0);
         game.tick(DT);
-        expect(game.time).toBe(DT);
+        expect(game.time).toBeGreaterThan(time);
     });
 });

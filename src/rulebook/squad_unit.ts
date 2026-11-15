@@ -1,9 +1,8 @@
 import { resolveStats, type AttackKind, type CombatStats, type UnitCombat } from '@/rulebook/combat';
 import type { ModelId } from '@/rulebook/models';
+import type { UnitPerk } from '@/rulebook/upgrades';
 
 export type SquadLine = 'front' | 'back';
-
-export type UnitPerk = 'damage' | 'attackSpeed' | 'hp' | 'armor' | 'range' | 'splash' | 'bounces' | 'reinforce';
 
 export interface SquadUnitDefinition {
     name: string;

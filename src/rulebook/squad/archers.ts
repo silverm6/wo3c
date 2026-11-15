@@ -16,5 +16,5 @@ export const archers = squadUnit({
         projectileSpeed: 16,
         radius: 0.33,
     },
-    perks: ['damage', 'attackSpeed', 'range', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'range'],
 });

@@ -1,4 +1,4 @@
-import type { UnitPerk } from '@/rulebook/squad';
+import type { StatId } from '@/rulebook/stats';
 
 export interface Rarity {
     id: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -14,40 +14,23 @@ export const RARITIES: [Rarity, ...Rarity[]] = [
     { id: 'legendary', weight: 1, power: 2.5 },
 ];
 
-export type ScaledPerk = Exclude<UnitPerk, 'reinforce'>;
+const perkAmounts = {
+    damage: 0.15,
+    attackSpeed: 0.12,
+    hp: 0.2,
+    armor: 1,
+    range: 0.1,
+    splash: 0.15,
+    bounces: 1,
+} satisfies Partial<Record<StatId, number>>;
 
-export interface PerkScaling {
-    amount: number;
-    whole: boolean;
-}
-
-export const PERKS: Record<ScaledPerk, PerkScaling> = {
-    damage: { amount: 0.15, whole: false },
-    attackSpeed: { amount: 0.12, whole: false },
-    hp: { amount: 0.2, whole: false },
-    armor: { amount: 1, whole: false },
-    range: { amount: 0.1, whole: false },
-    splash: { amount: 0.15, whole: false },
-    bounces: { amount: 1, whole: true },
-};
-
-export type GlobalStat =
-    | 'damage'
-    | 'attackSpeed'
-    | 'hp'
-    | 'armor'
-    | 'range'
-    | 'splash'
-    | 'critChance'
-    | 'armorPierce'
-    | 'pickup'
-    | 'xp'
-    | 'squadSpeed'
-    | 'respawn';
+export type UnitPerk = keyof typeof perkAmounts;
+export const PERK_AMOUNTS: Record<UnitPerk, number> = perkAmounts;
+export const REINFORCE_CHANCE = 0.2;
 
 export interface GlobalUpgrade {
     name: string;
-    stat: GlobalStat;
+    stat: StatId;
     amount: number;
 }
 

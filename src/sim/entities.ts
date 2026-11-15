@@ -76,8 +76,3 @@ export function advance(items: Moving[], deltaTime: number) {
         item.z += item.velocityZ * deltaTime;
     }
 }
-
-export function removeAt<T>(list: T[], index: number) {
-    list[index] = list.at(-1) as T;
-    list.pop();
-}

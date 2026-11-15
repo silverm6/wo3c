@@ -18,5 +18,5 @@ export const griffins = squadUnit({
         radius: 0.6,
         flying: true,
     },
-    perks: ['damage', 'attackSpeed', 'range', 'hp', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'range', 'hp'],
 });

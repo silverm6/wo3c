@@ -11,15 +11,16 @@ import type { SquadUnitId } from '@/rulebook/squad';
 import { CHEST_PICKS } from '@/rulebook/upgrades';
 import { createCombat } from '@/sim/combat';
 import { createDirector } from '@/sim/director';
-import { advance, removeAt, type Emit, type Orb } from '@/sim/entities';
+import { advance, type Emit, type Orb } from '@/sim/entities';
 import { createHorde } from '@/sim/horde';
 import { createProgression, type Progression } from '@/sim/progression';
 import { createRng } from '@/sim/rng';
 import { createSquad } from '@/sim/squad';
+import { removeAt } from '@/util/remove_at';
 
 export interface GameOptions {
     seed: number;
-    startingUnit?: SquadUnitId;
+    startingUnit: SquadUnitId;
     onEvent?: Emit;
 }
 
@@ -37,16 +38,19 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
     let lives = START_LIVES;
     let score = 0;
     let kills = 0;
-    let leaks = 0;
     let time = 0;
 
+    function isPaused() {
+        return lives <= 0 || progression.choice !== undefined;
+    }
+
     function tick(deltaTime: number) {
-        if (lives <= 0 || progression.choice) {
+        if (isPaused()) {
             return;
         }
 
         time += deltaTime;
-        director.tick(deltaTime, horde.spawn);
+        director.tick(deltaTime, horde.enemies.length, horde.spawn);
 
         squad.move(deltaTime);
         combat.rebuild();
@@ -63,8 +67,8 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
 
     function resolveEnemies() {
         let lost = 0;
-        for (let enemyIndex = horde.enemies.length - 1; enemyIndex >= 0; enemyIndex--) {
-            const { hp, x, z, definition } = horde.enemies[enemyIndex]!;
+        for (let index = horde.enemies.length - 1; index >= 0; index--) {
+            const { hp, x, z, definition } = horde.enemies[index]!;
             if (hp <= 0) {
                 orbs.push({ kind: 'xp', value: definition.xp, x, z, previousZ: z });
                 if (definition.boss) {
@@ -72,11 +76,10 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
                 }
                 kills++;
                 score += definition.xp * SCORE_PER_XP;
-                horde.remove(enemyIndex, 'died');
+                horde.remove(index, 'died');
             } else if (z < LEAK_Z) {
                 lost += definition.leakCost;
-                leaks++;
-                horde.remove(enemyIndex, 'removed');
+                horde.remove(index, 'removed');
             }
         }
         if (lost === 0) {
@@ -85,8 +88,8 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
 
         lives = Math.max(0, lives - lost);
         if (lives > 0) {
-            for (let enemyIndex = horde.enemies.length - 1; enemyIndex >= 0; enemyIndex--) {
-                horde.remove(enemyIndex, 'removed');
+            for (let index = horde.enemies.length - 1; index >= 0; index--) {
+                horde.remove(index, 'removed');
             }
             combat.dropEnemyProjectiles();
         }
@@ -95,8 +98,8 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
     function tickOrbs(deltaTime: number) {
         const reach = PICKUP_RADIUS * squad.pickupRadiusMultiplier;
         const side = squad.halfWidth + reach;
-        for (let enemyIndex = orbs.length - 1; enemyIndex >= 0; enemyIndex--) {
-            const orb = orbs[enemyIndex]!;
+        for (let index = orbs.length - 1; index >= 0; index--) {
+            const orb = orbs[index]!;
             orb.previousZ = orb.z;
             orb.z -= ORB_FALL_SPEED * deltaTime;
             const collected =
@@ -107,7 +110,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
                 progression.grantPicks(orb.value);
             }
             if (collected || orb.z < LEAK_Z) {
-                removeAt(orbs, enemyIndex);
+                removeAt(orbs, index);
             }
         }
     }
@@ -127,31 +130,22 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         squad: squad.members,
         enemies: horde.enemies,
         projectiles: combat.projectiles,
-        orbs: orbs as Orb[],
+        orbs,
         progression: progression as ProgressionView,
-        get squadX() {
-            return squad.x;
-        },
-        get squadHalfWidth() {
-            return squad.halfWidth;
-        },
-        get difficulty() {
-            return director.difficulty;
-        },
         get lives() {
             return lives;
         },
         get over() {
             return lives <= 0;
         },
+        get paused() {
+            return isPaused();
+        },
         get score() {
             return score + Math.floor(time) * SCORE_PER_SECOND;
         },
         get kills() {
             return kills;
-        },
-        get leaks() {
-            return leaks;
         },
         get time() {
             return time;

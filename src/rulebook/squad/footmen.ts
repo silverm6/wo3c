@@ -15,5 +15,5 @@ export const footmen = squadUnit({
         cooldown: 1,
         radius: 0.35,
     },
-    perks: ['damage', 'attackSpeed', 'hp', 'armor', 'reinforce'],
+    perks: ['damage', 'attackSpeed', 'hp', 'armor'],
 });
