@@ -6,15 +6,23 @@ import { modelUrl, type ModelId } from '@/rulebook/models';
 
 registerBuiltInLoaders();
 
-export function createUnitLoader(scene: Scene) {
+export function createUnitLoader(scene: Scene, onProgress: (loaded: number, total: number) => void) {
     const cache = new Map<ModelId, Promise<AssetContainer>>();
+    let loaded = 0;
 
     function load(id: ModelId) {
         let pending = cache.get(id);
         if (!pending) {
             pending = LoadAssetContainerAsync(modelUrl(id), scene);
-
             cache.set(id, pending);
+            onProgress(loaded, cache.size);
+            pending.then(
+                () => {
+                    loaded++;
+                    onProgress(loaded, cache.size);
+                },
+                () => undefined,
+            );
         }
 
         return pending;

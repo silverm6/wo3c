@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { START_LIVES } from '@/rulebook/rules';
+import { SQUAD_Z } from '@/rulebook/rules';
 import type { SimEvent } from '@/sim/entities';
 import { createGame } from '@/sim/game';
 
@@ -26,11 +26,11 @@ describe('createGame', () => {
     it('plays out identically for the same seed', () => {
         const first = play(7, 120).game;
         const second = play(7, 120).game;
-        expect([second.time, second.score, second.kills, second.lives]).toEqual([
+        expect([second.time, second.score, second.kills, second.squad.length]).toEqual([
             first.time,
             first.score,
             first.kills,
-            first.lives,
+            first.squad.length,
         ]);
         expect(second.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp])).toEqual(
             first.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]),
@@ -44,32 +44,61 @@ describe('createGame', () => {
         expect(game.progression.level).toBeGreaterThan(1);
     });
 
-    it('reports every enemy that enters and leaves the field', () => {
+    it('reports every unit that enters and leaves the field', () => {
         const { game, events } = play(1, 300);
-        const gone = count(events, 'died', 'enemy') + count(events, 'removed', 'enemy');
-        expect(count(events, 'spawned', 'enemy')).toBe(gone + game.enemies.length);
+        expect(count(events, 'spawned', 'enemy')).toBe(count(events, 'died', 'enemy') + game.enemies.length);
         expect(count(events, 'died', 'enemy')).toBe(game.kills);
-        expect(count(events, 'spawned', 'squad')).toBe(game.squad.length);
+        expect(count(events, 'spawned', 'squad')).toBe(count(events, 'died', 'squad') + game.squad.length);
     });
 
-    it('reports every level gained and every life lost', () => {
+    it('reports every level gained and every orb collected', () => {
         const { game, events } = play(1, 3600);
         const levels = events.filter((event) => event.kind === 'leveled').map((event) => event.level);
         expect(levels).toEqual(Array.from({ length: game.progression.level - 1 }, (_, index) => index + 2));
         expect(events.some((event) => event.kind === 'collected')).toBe(true);
-
-        const leaked = events.filter((event) => event.kind === 'leaked').reduce((sum, event) => sum + event.cost, 0);
-        expect(leaked).toBeGreaterThanOrEqual(START_LIVES);
     });
 
-    it('ends when the lives run out and then stops advancing', () => {
-        const { game } = play(1, 3600);
+    it('ends when the whole squad is dead and then stops advancing', () => {
+        const { game, events } = play(1, 3600);
         expect(game.over).toBe(true);
-        expect(game.lives).toBe(0);
+        expect(game.squad).toHaveLength(0);
+        expect(game.progression.units.every((owned) => owned.bodies === 0)).toBe(true);
+        expect(events.filter((event) => event.kind === 'defeated')).toHaveLength(1);
 
         const time = game.time;
         game.tick(DT);
         expect(game.time).toBe(time);
+    });
+
+    it('holds every enemy at the line in front of the squad', () => {
+        const game = createGame({ seed: 3, startingUnit: 'footmen' });
+        for (let n = 0; n < 120 / DT && !game.over; n++) {
+            if (game.progression.choice) {
+                game.choose(0);
+            }
+            game.tick(DT);
+            for (const enemy of game.enemies) {
+                expect(enemy.z).toBeGreaterThan(SQUAD_Z + enemy.stats.radius);
+            }
+        }
+    });
+
+    it('keeps ranged enemies at a distance from the squad', () => {
+        const game = createGame({ seed: 5, startingUnit: 'footmen' });
+        let closest = Infinity;
+        for (let n = 0; n < 240 / DT && !game.over; n++) {
+            if (game.progression.choice) {
+                game.choose(0);
+            }
+            game.tick(DT);
+            for (const enemy of game.enemies) {
+                if (enemy.definition.attack === 'ranged') {
+                    closest = Math.min(closest, enemy.z - enemy.stats.radius);
+                }
+            }
+        }
+
+        expect(closest).toBeGreaterThan(1);
     });
 
     it('pauses while an upgrade choice is pending', () => {
@@ -84,6 +113,22 @@ describe('createGame', () => {
         expect(game.time).toBe(time);
 
         game.choose(0);
+        game.tick(DT);
+        expect(game.time).toBeGreaterThan(time);
+    });
+
+    it('stays still while suspended', () => {
+        const game = createGame({ seed: 1, startingUnit: 'archers' });
+        game.tick(DT);
+        const time = game.time;
+
+        game.suspend(true);
+        expect(game.paused).toBe(true);
+        game.tick(DT);
+        expect(game.time).toBe(time);
+
+        game.suspend(false);
+        expect(game.paused).toBe(false);
         game.tick(DT);
         expect(game.time).toBeGreaterThan(time);
     });

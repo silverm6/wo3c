@@ -1,37 +1,19 @@
-@font-face {
-    font-family: 'Friz Quadrata';
-    src: url('../../../assets/fonts/FRIZQT__.TTF') format('truetype');
-    font-display: swap;
-}
-
-/* Full-screen overlay on top of the 3D scene. Rows: title / button / empty, so the button sits mid-screen. */
 #menu {
-    --gold-hi: #fff4d2;
-    --gold: #e9c46a;
-    --gold-mid: #b8812c;
-    --gold-lo: #5e3a10;
-    --ink: #0b0806;
-
     position: fixed;
     inset: 0;
     display: grid;
     grid-template-rows: 1fr auto 1fr;
-    /* Pins the column to the screen width; otherwise the wide title widens it and pushes the button off-centre on phones. */
     grid-template-columns: 100%;
     justify-items: center;
     padding: max(9vh, 48px) 16px;
-    font-family: 'Friz Quadrata', 'Marcellus', Georgia, serif;
     transition: opacity 0.7s ease;
 }
 
-/* Set when Play is pressed: fades the whole menu out over the scene. */
 #menu.leaving {
     opacity: 0;
     pointer-events: none;
 }
 
-/* Lighting over the scene, top layer first: warm glow behind the button, faint glow behind the title,
-   dark top and bottom edges, and a vignette. */
 #menu::before {
     content: '';
     position: absolute;
@@ -44,23 +26,16 @@
         radial-gradient(ellipse 85% 75% at 50% 55%, transparent 55%, #000d 100%);
 }
 
-/* Black cover that fades away on load, hiding the scene while it pops in. */
-.menu-curtain {
+#menu::after {
+    content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
     background: var(--ink);
     opacity: 0;
-    animation: curtain-up 1.6s ease;
+    animation: fade-in 1.6s ease reverse;
 }
 
-@keyframes curtain-up {
-    from {
-        opacity: 1;
-    }
-}
-
-/* Lifts the title above the lighting layer. Only matters with animations off: the entrance animations do it otherwise. */
 .menu-title {
     position: relative;
 }
@@ -73,7 +48,6 @@
     animation: logo-in 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both;
 }
 
-/* "War of the". text-indent balances the trailing letter-spacing so the line stays centred. */
 .menu-logo-pre {
     margin-bottom: 0.2em;
     font-size: clamp(15px, 2.4vw, 32px);
@@ -86,7 +60,6 @@
         0 3px 0 #000;
 }
 
-/* "Three Crowns". */
 .menu-logo-main {
     position: relative;
     font-family: 'Cinzel Decorative', Georgia, serif;
@@ -96,7 +69,6 @@
     white-space: nowrap;
 }
 
-/* A copy of the title behind it that carries the shadow: gradient-clipped text can't have a text-shadow itself. */
 .menu-logo-main::before {
     content: attr(data-text);
     position: absolute;
@@ -104,35 +76,19 @@
     color: #2b1704;
     text-shadow:
         0 2px 0 #2b1704,
-        0 6px 0 #0b0806;
+        0 6px 0 var(--ink);
 }
 
-/* Gold gradient clipped to the letters, plus a light band that sweeps across once (the shine animation). */
 .menu-logo-main span {
     position: relative;
     color: transparent;
     background:
-        linear-gradient(105deg, transparent 42%, #fffbe8cc 50%, transparent 58%) no-repeat,
-        linear-gradient(
-            180deg,
-            var(--gold-hi) 0%,
-            var(--gold) 36%,
-            var(--gold-mid) 50%,
-            #f3d58a 64%,
-            var(--gold-lo) 100%
-        );
-    background-size:
-        300% 100%,
-        100% 100%;
-    background-position:
-        150% 0,
-        0 0;
-    -webkit-background-clip: text;
+        linear-gradient(105deg, transparent 42%, #fffbe8cc 50%, transparent 58%) 150% 0 / 300% 100% no-repeat,
+        linear-gradient(180deg, var(--gold-hi), var(--gold) 36%, var(--gold-mid) 50%, #f3d58a 64%, var(--gold-lo));
     background-clip: text;
     animation: shine 2.4s ease-in-out 2.4s both;
 }
 
-/* Gold line under the title with a diamond in the middle. */
 .menu-divider {
     position: relative;
     width: min(520px, 72vw);
@@ -152,7 +108,6 @@
     box-shadow: 0 0 8px #e9c46a66;
 }
 
-/* The diamond: dark gap ring, gold outline ring, then glow. */
 .menu-divider span {
     position: absolute;
     left: 50%;
@@ -161,56 +116,39 @@
     height: 9px;
     background: var(--gold-hi);
     box-shadow:
-        0 0 0 3px #0b0806,
+        0 0 0 3px var(--ink),
         0 0 0 4px var(--gold),
         0 0 16px 2px #ffc96a;
     transform: translate(-50%, -50%) rotate(45deg);
 }
 
-.menu-actions {
-    animation: rise 1s ease-out 2s both;
-}
-
-/*
-  Framed menu button: a metal housing with a spike, and inside it a bevelled blue plate.
-  Sizes are in screen units where the screen is 0.6 tall; --u is one unit in pixels.
-*/
 .menu-button {
-    /* Height-based, but capped on narrow screens so the spike stays inside a 16px gutter. */
     --u: min(100vh / 0.6, (100vw - 32px) / 0.309);
 
     position: relative;
-    /* The spike makes the housing lopsided; shift it so the plate, not the housing, is centred. */
     left: calc(var(--u) * -0.0265);
     width: calc(var(--u) * 0.256);
     height: calc(var(--u) * 0.064);
     background: url('../../../assets/ui/button/housing.png') 0 0 / 100% 100%;
+    animation: rise 1s ease-out 2s both;
 }
 
-/* The plate, sitting in the housing's recess. */
 #play {
     position: absolute;
-    /* Keeps the z-index: -1 fill above the housing. */
     isolation: isolate;
     top: calc(var(--u) * 0.0165);
     right: calc(var(--u) * 0.012);
     width: calc(var(--u) * 0.179);
     height: calc(var(--u) * 0.031);
     border: 0;
-    /* Nine-slice bevel: 32px corners and edges in edge.png, stretched along the sides. */
     border-image: url('../../../assets/ui/button/edge.png') 32 / calc(var(--u) * 0.016) stretch;
     background: none;
     color: #fcd312;
-    font:
-        400 calc(var(--u) * 0.013) / 1 'Friz Quadrata',
-        'Marcellus',
-        Georgia,
-        serif;
+    font: calc(var(--u) * 0.013) / 1 var(--serif);
     text-shadow: calc(var(--u) * 0.001) calc(var(--u) * 0.001) 0 #000000e6;
     cursor: pointer;
 }
 
-/* Tiled fill under the bevel, inset so it doesn't poke out past the rounded corners. */
 #play::before {
     content: '';
     position: absolute;
@@ -219,7 +157,6 @@
     background: url('../../../assets/ui/button/fill.png') 0 0 / calc(var(--u) * 0.032);
 }
 
-/* Hover glow, added on top so it brightens the plate instead of covering it. */
 #play::after {
     content: '';
     position: absolute;
@@ -229,36 +166,29 @@
     opacity: 0;
 }
 
+#play:hover,
+#play:focus-visible {
+    color: #fff;
+    outline: none;
+}
+
 #play:hover::after,
 #play:focus-visible::after {
     opacity: 1;
 }
 
-/* Inline-block so it can be nudged when pressed. */
-#play .label {
+#play span {
     display: inline-block;
 }
 
-/* Gold text turns white on hover. */
-#play:hover,
-#play:focus-visible {
-    color: #fff;
-}
-
-/* Pressed look. Also used while disabled, which is only during the fade-out after a click. */
 #play:active,
 #play:disabled {
     border-image-source: url('../../../assets/ui/button/edge_down.png');
 }
 
-#play:active .label,
-#play:disabled .label {
+#play:active span,
+#play:disabled span {
     transform: translate(calc(var(--u) * -0.002), calc(var(--u) * 0.003));
-}
-
-/* Keyboard focus shows the hover glow instead of an outline. */
-#play:focus-visible {
-    outline: none;
 }
 
 @keyframes logo-in {
@@ -269,12 +199,7 @@
 }
 
 @keyframes shine {
-    0% {
-        background-position:
-            150% 0,
-            0 0;
-    }
-    100% {
+    to {
         background-position:
             -50% 0,
             0 0;
@@ -295,8 +220,8 @@
     }
 }
 
-/* No entrance animations for people who turned on reduce motion. The fade-out still runs. */
 @media (prefers-reduced-motion: reduce) {
+    #menu::after,
     #menu *,
     #menu *::before,
     #menu *::after {

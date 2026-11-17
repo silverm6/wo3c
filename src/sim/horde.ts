@@ -1,15 +1,24 @@
 import { ENEMIES, type EnemyId } from '@/rulebook/enemies';
-import { AGGRO_BONUS, CONTACT_GAP, ENEMY_SPEED_SCALE, FIELD_HALF_WIDTH, SEPARATION } from '@/rulebook/rules';
-import type { EnemyScaling } from '@/rulebook/difficulty';
+import {
+    CONTACT_GAP,
+    ENEMY_SPEED_SCALE,
+    FIELD_HALF_WIDTH,
+    LINE_GAP,
+    RANGED_STANDOFF,
+    SEPARATION,
+    SPAWN_Z,
+    SQUAD_Z,
+} from '@/rulebook/rules';
+import { PACK_GAP, type EnemyScaling } from '@/rulebook/difficulty';
 import type { Combat } from '@/sim/combat';
-import { MAX_RADIUS, type Emit, type Enemy, type Unit } from '@/sim/entities';
+import { MAX_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from '@/sim/entities';
 import { removeAt } from '@/util/remove_at';
 
-export function createHorde(emit: Emit) {
+export function createHorde(squad: SquadMember[], emit: Emit) {
     const enemies: Enemy[] = [];
     const nearby: Unit[] = [];
 
-    function spawn(id: EnemyId, x: number, z: number, scale: EnemyScaling) {
+    function spawn(id: EnemyId, x: number, z: number, scale: EnemyScaling, pack: number) {
         const definition = ENEMIES[id];
         const stats = {
             ...definition.stats,
@@ -31,6 +40,9 @@ export function createHorde(emit: Emit) {
             hp: stats.hp,
             cooldown: 0,
             strike: undefined,
+            slowBy: 0,
+            slowFor: 0,
+            pack,
         };
         enemies.push(enemy);
         emit({ kind: 'spawned', unit: enemy });
@@ -39,11 +51,13 @@ export function createHorde(emit: Emit) {
     function act(deltaTime: number, combat: Combat) {
         for (const enemy of enemies) {
             const { stats } = enemy;
+            const ranged = enemy.definition.attack === 'ranged';
             enemy.cooldown = Math.max(0, enemy.cooldown - deltaTime);
-            const target = combat.findTarget(enemy, stats.range + AGGRO_BONUS);
+            enemy.slowFor = Math.max(0, enemy.slowFor - deltaTime);
+            const target = nearestSquadMember(enemy, !ranged);
             if (!target) {
                 enemy.velocityX = 0;
-                enemy.velocityZ = -stats.speed;
+                enemy.velocityZ = 0;
                 continue;
             }
 
@@ -51,13 +65,47 @@ export function createHorde(emit: Emit) {
             const deltaZ = target.z - enemy.z;
             const distance = Math.hypot(deltaX, deltaZ);
             const gap = distance - stats.radius - target.stats.radius;
-            const pace = gap > Math.min(stats.range, CONTACT_GAP) ? stats.speed / distance : 0;
+            const standoff = ranged ? stats.range * RANGED_STANDOFF : Math.min(stats.range, CONTACT_GAP);
+            const speed = stats.speed * (enemy.slowFor > 0 ? 1 - enemy.slowBy : 1);
+            const pace = gap > standoff ? speed / distance : 0;
             enemy.velocityX = deltaX * pace;
             enemy.velocityZ = deltaZ * pace;
             if (gap <= stats.range && enemy.cooldown === 0) {
                 combat.attack(enemy, target);
             }
         }
+    }
+
+    function hasAdvanced(pack: number) {
+        let alive = false;
+        for (const enemy of enemies) {
+            if (enemy.pack === pack) {
+                alive = true;
+                if (enemy.z <= SPAWN_Z - PACK_GAP) {
+                    return true;
+                }
+            }
+        }
+
+        return !alive;
+    }
+
+    function nearestSquadMember(enemy: Enemy, frontRowOnly: boolean) {
+        let nearest: SquadMember | undefined;
+        let nearestDistance = Infinity;
+        for (const member of squad) {
+            if (member.hp <= 0 || (frontRowOnly && !member.frontRow)) {
+                continue;
+            }
+
+            const distance = Math.hypot(member.x - enemy.x, member.z - enemy.z);
+            if (distance < nearestDistance) {
+                nearest = member;
+                nearestDistance = distance;
+            }
+        }
+
+        return nearest;
     }
 
     function separate(combat: Combat) {
@@ -81,15 +129,15 @@ export function createHorde(emit: Emit) {
                 enemy.z += distance > 0 ? (deltaZ / distance) * push : 0;
             }
             enemy.x = Math.min(FIELD_HALF_WIDTH, Math.max(-FIELD_HALF_WIDTH, enemy.x));
+            enemy.z = Math.max(SQUAD_Z + LINE_GAP + radius, enemy.z);
         }
     }
 
-    function remove(index: number, kind: 'died' | 'removed') {
+    function remove(index: number) {
         const enemy = enemies[index]!;
-        enemy.hp = Math.min(enemy.hp, 0);
         removeAt(enemies, index);
-        emit({ kind, unit: enemy });
+        emit({ kind: 'died', unit: enemy });
     }
 
-    return { enemies, spawn, act, separate, remove };
+    return { enemies, spawn, hasAdvanced, act, separate, remove };
 }

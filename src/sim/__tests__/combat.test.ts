@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STRIKE_POINT, swingTime } from '@/rulebook/combat';
 import { enemyScaling } from '@/rulebook/difficulty';
+import { BOUNCE_FALLOFF } from '@/rulebook/rules';
 import type { SquadUnitId } from '@/rulebook/squad';
 import { createCombat } from '@/sim/combat';
 import type { SimEvent } from '@/sim/entities';
@@ -10,7 +11,7 @@ import { createRng } from '@/sim/rng';
 import { createSquad } from '@/sim/squad';
 
 const DT = 1 / 30;
-const EASY_SCALING = enemyScaling(0, 1);
+const EASY_SCALING = enemyScaling(0);
 
 function setup(unit: SquadUnitId) {
     const hits: Extract<SimEvent, { kind: 'hit' }>[] = [];
@@ -21,7 +22,7 @@ function setup(unit: SquadUnitId) {
     };
     const rng = createRng(1);
     const squad = createSquad(createProgression(rng, unit), emit);
-    const horde = createHorde(emit);
+    const horde = createHorde(squad.members, emit);
     const combat = createCombat(rng, squad.members, horde.enemies, emit);
 
     function fly(seconds: number) {
@@ -38,14 +39,15 @@ function setup(unit: SquadUnitId) {
 describe('createCombat', () => {
     it('keeps a homing projectile on its target when another enemy is removed', () => {
         const { member, horde, combat, fly } = setup('archers');
-        horde.spawn('grunt', 3, 4, EASY_SCALING);
-        horde.spawn('grunt', 0, 5, EASY_SCALING);
+        horde.spawn('grunt', 3, 4, EASY_SCALING, 1);
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         const target = horde.enemies[1]!;
         const full = target.hp;
 
         combat.rebuild();
         combat.attack(member, target);
-        horde.remove(0, 'removed');
+        horde.enemies[0]!.hp = 0;
+        horde.remove(0);
         fly(1);
 
         expect(horde.enemies).toEqual([target]);
@@ -55,10 +57,11 @@ describe('createCombat', () => {
 
     it('drops the hit when the target is gone before the projectile lands', () => {
         const { member, horde, combat, hits, fly } = setup('archers');
-        horde.spawn('grunt', 0, 5, EASY_SCALING);
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         combat.rebuild();
         combat.attack(member, horde.enemies[0]!);
-        horde.remove(0, 'removed');
+        horde.enemies[0]!.hp = 0;
+        horde.remove(0);
         fly(1);
 
         expect(hits).toHaveLength(0);
@@ -69,7 +72,7 @@ describe('createCombat', () => {
         const { member, horde, combat, hits, fly } = setup('archers');
         member.stats = { ...member.stats, passThrough: 5 };
         for (const z of [2, 2.4, 2.8, 3.2]) {
-            horde.spawn('abomination', 0, z, EASY_SCALING);
+            horde.spawn('abomination', 0, z, EASY_SCALING, 1);
         }
 
         combat.rebuild();
@@ -83,7 +86,7 @@ describe('createCombat', () => {
     it('bounces to fresh targets and weakens with each bounce', () => {
         const { member, horde, combat, hits, fly } = setup('huntresses');
         for (const x of [0, 1.5, 3]) {
-            horde.spawn('abomination', x, 4, EASY_SCALING);
+            horde.spawn('abomination', x, 4, EASY_SCALING, 1);
         }
 
         combat.rebuild();
@@ -91,15 +94,15 @@ describe('createCombat', () => {
         fly(2);
 
         expect(hits.map((event) => event.unit)).toEqual([...horde.enemies]);
-        expect(hits[1]!.amount).toBeLessThan(hits[0]!.amount);
-        expect(hits[2]!.amount).toBeLessThan(hits[1]!.amount);
+        expect(hits[1]!.amount).toBeCloseTo(hits[0]!.amount * BOUNCE_FALLOFF);
+        expect(hits[2]!.amount).toBeCloseTo(hits[1]!.amount * BOUNCE_FALLOFF);
     });
 
     it('splashes enemies around the primary target', () => {
         const { member, horde, combat, hits, fly } = setup('giants');
-        horde.spawn('grunt', 0, 5, EASY_SCALING);
-        horde.spawn('grunt', 0.8, 5, EASY_SCALING);
-        horde.spawn('grunt', 5, 5, EASY_SCALING);
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 0.8, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 5, 5, EASY_SCALING, 1);
 
         combat.rebuild();
         combat.attack(member, horde.enemies[0]!);
@@ -110,7 +113,7 @@ describe('createCombat', () => {
 
     it('lands a melee hit partway through the swing, not when it starts', () => {
         const { member, horde, combat, hits, fly } = setup('footmen');
-        horde.spawn('abomination', 0, 0.5, EASY_SCALING);
+        horde.spawn('abomination', 0, 0.5, EASY_SCALING, 1);
         combat.rebuild();
         combat.attack(member, horde.enemies[0]!);
         const windup = swingTime(member.stats) * STRIKE_POINT;
@@ -124,7 +127,7 @@ describe('createCombat', () => {
 
     it('cancels the strike of a unit that dies mid-swing', () => {
         const { member, horde, combat, hits, fly } = setup('footmen');
-        horde.spawn('abomination', 0, 0.5, EASY_SCALING);
+        horde.spawn('abomination', 0, 0.5, EASY_SCALING, 1);
         combat.rebuild();
         combat.attack(member, horde.enemies[0]!);
         member.hp = 0;
@@ -136,7 +139,7 @@ describe('createCombat', () => {
 
     it('lets melee units target flyers', () => {
         const { horde, combat, member } = setup('footmen');
-        horde.spawn('gryphon', 0, 0.5, EASY_SCALING);
+        horde.spawn('gryphon', 0, 0.5, EASY_SCALING, 1);
         combat.rebuild();
         expect(combat.findTarget(member, 5)).toBe(horde.enemies[0]);
     });

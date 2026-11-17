@@ -1,4 +1,4 @@
-export type StatScale = 'percent' | 'flat' | 'whole';
+export type StatScale = 'percent' | 'flat';
 
 export interface StatDefinition {
     label: string;
@@ -12,25 +12,20 @@ const stats = {
     armor: { label: 'armor', scale: 'flat' },
     range: { label: 'range', scale: 'percent' },
     splash: { label: 'splash radius', scale: 'percent' },
-    bounces: { label: 'bounces', scale: 'whole' },
     critChance: { label: 'crit chance', scale: 'percent' },
     armorPierce: { label: 'armor penetration', scale: 'flat' },
-    pickup: { label: 'pickup radius', scale: 'percent' },
     xp: { label: 'XP gain', scale: 'percent' },
-    squadSpeed: { label: 'squad speed', scale: 'percent' },
-    respawn: { label: 'faster respawn', scale: 'percent' },
+    lifesteal: { label: 'life steal', scale: 'percent' },
+    regen: { label: 'health regen per second', scale: 'percent' },
+    slow: { label: 'slow on hit', scale: 'percent' },
 } satisfies Record<string, StatDefinition>;
 
 export type StatId = keyof typeof stats;
 export const STATS: Record<StatId, StatDefinition> = stats;
 
-export function scaleStat(stat: StatId, amount: number) {
-    return STATS[stat].scale === 'whole' ? Math.max(1, Math.floor(amount)) : amount;
-}
-
 export function describeStat(stat: StatId, amount: number) {
     const { label, scale } = STATS[stat];
-    const value = scale === 'percent' ? `${Math.round(amount * 100)}%` : String(Math.round(amount * 10) / 10);
+    const value = scale === 'percent' ? `${Math.round(amount * 1000) / 10}%` : String(Math.round(amount * 10) / 10);
 
     return `+${value} ${label}`;
 }

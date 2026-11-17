@@ -1,16 +1,15 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import '@babylonjs/core/Particles/particleSystemComponent';
 import { Scene } from '@babylonjs/core/scene';
 import type { ModelId } from '@/rulebook/models';
 import type { ScreenContext } from '@/engine/screen';
 import { createLighting } from '@/render/lighting';
+import { createTerrain, patchNoise, type TileId } from '@/render/terrain';
 import { createUnitViews, headingOf, type UnitViews } from '@/render/unit_views';
 import { advance, type Moving } from '@/sim/entities';
 import { createRng } from '@/sim/rng';
@@ -81,6 +80,24 @@ const TARGET_HEIGHT = 1.1;
 const SWAY_SPEED = 0.08;
 const SWAY_AMPLITUDE = 4;
 const TARGET_FOLLOW = 0.5;
+const TILE_SIZE = 1.25;
+const GROUND_TILES = 120;
+const ROAD_NEAR_Z = -4;
+const ROAD_FAR_Z = 8;
+const PATCH_SIZE = 6;
+const TERRAIN_SEED = 3;
+const ROUGH_DIRT_ABOVE = 0.57;
+const ROCK_ABOVE = 0.66;
+const GRASS_ABOVE = 0.45;
+const GROUND_BRIGHTNESS = 0.6;
+const TILE_BRIGHTNESS = {
+    dirt: GROUND_BRIGHTNESS,
+    dirtRough: GROUND_BRIGHTNESS,
+    dirtGrass: GROUND_BRIGHTNESS,
+    rock: GROUND_BRIGHTNESS,
+    grass: GROUND_BRIGHTNESS,
+    grassDark: GROUND_BRIGHTNESS,
+};
 
 export async function loadMenuBackdrop({ scene, loadUnit }: ScreenContext) {
     const armies = await Promise.all(
@@ -129,6 +146,19 @@ function createMenuBackdrop(scene: Scene, armies: LoadedArmy[]) {
     return { tick, render, dispose };
 }
 
+function tileAt(x: number, z: number): TileId {
+    const patch = patchNoise(x / PATCH_SIZE, z / PATCH_SIZE, TERRAIN_SEED);
+    if (z > ROAD_NEAR_Z && z < ROAD_FAR_Z) {
+        return patch > ROUGH_DIRT_ABOVE ? 'dirtRough' : 'dirt';
+    }
+
+    if (patch > ROCK_ABOVE) {
+        return 'rock';
+    }
+
+    return patch > GRASS_ABOVE ? 'grass' : 'grassDark';
+}
+
 function createEnvironment(scene: Scene) {
     scene.clearColor = Color4.FromColor3(SKY);
     scene.fogMode = Scene.FOGMODE_EXP2;
@@ -144,12 +174,15 @@ function createEnvironment(scene: Scene) {
 
     const lighting = createLighting(scene);
 
-    const groundMat = new StandardMaterial('ground', scene);
-    groundMat.diffuseColor = new Color3(0.22, 0.2, 0.15);
-    groundMat.specularColor = Color3.Black();
-    const ground = CreateGround('ground', { width: 200, height: 200 }, scene);
-    ground.material = groundMat;
-    ground.freezeWorldMatrix();
+    const ground = createTerrain(scene, {
+        name: 'menu-ground',
+        columns: GROUND_TILES,
+        rows: GROUND_TILES,
+        tileSize: TILE_SIZE,
+        seed: TERRAIN_SEED,
+        brightness: TILE_BRIGHTNESS,
+        tileAt,
+    });
 
     function sway(time: number) {
         camera.position.x = Math.sin(time * SWAY_SPEED) * SWAY_AMPLITUDE;
@@ -158,7 +191,6 @@ function createEnvironment(scene: Scene) {
 
     function dispose() {
         ground.dispose();
-        groundMat.dispose();
         lighting.dispose();
         camera.dispose();
         scene.fogMode = Scene.FOGMODE_NONE;

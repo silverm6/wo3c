@@ -1,6 +1,12 @@
-import type { CombatStats } from '@/rulebook/combat';
-import { SQUAD_UNIT_IDS, SQUAD_UNITS, type SquadUnitDefinition, type SquadUnitId } from '@/rulebook/squad';
-import { scaleStat, type StatId } from '@/rulebook/stats';
+import { attackRate, type CombatStats } from '@/rulebook/combat';
+import {
+    SQUAD_UNIT_IDS,
+    SQUAD_UNITS,
+    type NumericStat,
+    type SquadUnitDefinition,
+    type SquadUnitId,
+} from '@/rulebook/squad';
+import type { StatId } from '@/rulebook/stats';
 import {
     CHOICE_SIZE,
     GLOBAL_IDS,
@@ -8,9 +14,10 @@ import {
     GLOBAL_SLOTS,
     GLOBALS,
     OFFER_WEIGHTS,
-    PERK_AMOUNTS,
+    PERKS,
     RARITIES,
     REINFORCE_CHANCE,
+    UNIQUE_MAX_LEVEL,
     UNIT_MAX_LEVEL,
     UNIT_SLOTS,
     xpToNext,
@@ -25,6 +32,7 @@ export type Card =
     | { kind: 'recruit'; unit: SquadUnitId }
     | { kind: 'reinforce'; unit: SquadUnitId; amount: number }
     | { kind: 'train'; unit: SquadUnitId; perk: UnitPerk; amount: number; rarity: Rarity }
+    | { kind: 'unique'; unit: SquadUnitId }
     | { kind: 'global'; global: GlobalId; amount: number; rarity: Rarity }
     | { kind: 'heal' };
 
@@ -33,6 +41,7 @@ export interface OwnedUnit {
     definition: SquadUnitDefinition;
     level: number;
     bodies: number;
+    uniqueLevel: number;
     bonus: Record<UnitPerk, number>;
 }
 
@@ -81,43 +90,44 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         const base = owned.definition.stats;
         const bonus = owned.bonus;
         const isRanged = owned.definition.attack === 'ranged';
-        return {
+        const stats: CombatStats = {
             ...base,
-            hp: base.hp * (1 + bonus.hp + globalTotal('hp')),
+            hp: base.hp * (1 + bonus.hp),
             armor: base.armor + bonus.armor + globalTotal('armor'),
             damage: base.damage * (1 + bonus.damage + globalTotal('damage')),
-            cooldown: base.cooldown / (1 + bonus.attackSpeed + globalTotal('attackSpeed')),
+            cooldown: base.cooldown / attackRate(bonus.attackSpeed + globalTotal('attackSpeed')),
             range: isRanged ? base.range * (1 + bonus.range + globalTotal('range')) : base.range,
             splash: base.splash * (1 + bonus.splash + globalTotal('splash')),
-            bounces: base.bounces + bonus.bounces,
             critChance: base.critChance + globalTotal('critChance'),
             armorPierce: base.armorPierce + globalTotal('armorPierce'),
+            lifesteal: base.lifesteal + globalTotal('lifesteal'),
+            slowOnHit: base.slowOnHit + globalTotal('slow'),
+            regen: base.regen + globalTotal('regen'),
         };
-    }
+        const { add, scale } = owned.definition.unique;
+        for (const [stat, amount] of Object.entries(add) as [NumericStat, number][]) {
+            stats[stat] += amount * owned.uniqueLevel;
+        }
+        for (const [stat, amount] of Object.entries(scale) as [NumericStat, number][]) {
+            stats[stat] *= 1 + amount * owned.uniqueLevel;
+        }
 
-    function squadMultipliers() {
-        return {
-            pickupRadius: 1 + globalTotal('pickup'),
-            xpGain: 1 + globalTotal('xp'),
-            moveSpeed: 1 + globalTotal('squadSpeed'),
-            respawnTime: 1 / (1 + globalTotal('respawn')),
-        };
+        return stats;
     }
 
     function rollRarity() {
         return rng.weighted(RARITIES, (rarity) => rarity.weight);
     }
 
-    function trainCard(unit: SquadUnitId): Card {
-        const definition = SQUAD_UNITS[unit];
-        if (rng.next() < REINFORCE_CHANCE) {
+    function trainCard({ id: unit, definition, bodies }: OwnedUnit): Card {
+        if (bodies === 0 || rng.next() < REINFORCE_CHANCE) {
             return { kind: 'reinforce', unit, amount: definition.perPick };
         }
 
         const perk = rng.pick(definition.perks);
         const rarity = rollRarity();
 
-        return { kind: 'train', unit, perk, amount: scaleStat(perk, PERK_AMOUNTS[perk] * rarity.power), rarity };
+        return { kind: 'train', unit, perk, amount: PERKS[perk].amount * rarity.power, rarity };
     }
 
     function globalCard(global: GlobalId): Card {
@@ -135,11 +145,20 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
                     list.push({ weight: OFFER_WEIGHTS.recruit, make: () => ({ kind: 'recruit', unit }) });
                 }
             } else if (owned.level < UNIT_MAX_LEVEL) {
-                list.push({ weight: OFFER_WEIGHTS.train, make: () => trainCard(unit) });
+                list.push({ weight: OFFER_WEIGHTS.train, make: () => trainCard(owned) });
+            } else if (owned.bodies > 0 && owned.uniqueLevel < UNIQUE_MAX_LEVEL) {
+                list.push({ weight: OFFER_WEIGHTS.unique, make: () => ({ kind: 'unique', unit }) });
             }
         }
 
+        const hasSplash = units.some((owned) => owned.definition.stats.splash > 0);
+        const hasRanged = units.some((owned) => owned.definition.attack === 'ranged');
         for (const global of GLOBAL_IDS) {
+            const { stat, only } = GLOBALS[global];
+            if ((stat === 'splash' && !hasSplash) || (only === 'ranged' && !hasRanged)) {
+                continue;
+            }
+
             const owned = ownedGlobal(global);
             if (!owned) {
                 if (globals.length < GLOBAL_SLOTS) {
@@ -179,7 +198,8 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
                     definition,
                     level: 1,
                     bodies: definition.perPick,
-                    bonus: { damage: 0, attackSpeed: 0, hp: 0, armor: 0, range: 0, splash: 0, bounces: 0 },
+                    uniqueLevel: 0,
+                    bonus: { damage: 0, attackSpeed: 0, hp: 0, armor: 0, range: 0, splash: 0 },
                 });
                 break;
             }
@@ -195,6 +215,9 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
                 owned.bonus[card.perk] += card.amount;
                 break;
             }
+            case 'unique':
+                ownedUnit(card.unit)!.uniqueLevel++;
+                break;
             case 'global': {
                 const owned = ownedGlobal(card.global);
                 if (owned) {
@@ -211,7 +234,7 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
     }
 
     function addXp(amount: number) {
-        xp += amount * squadMultipliers().xpGain;
+        xp += amount * (1 + globalTotal('xp'));
         while (xp >= xpToNext(level)) {
             xp -= xpToNext(level);
             level++;
@@ -255,7 +278,6 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
             return choice;
         },
         unitStats,
-        squadMultipliers,
         addXp,
         grantPicks,
         choose,

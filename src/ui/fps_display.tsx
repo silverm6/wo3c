@@ -1,15 +1,21 @@
 import './fps_display.css';
-import type { Accessor } from 'solid-js';
+import type { Engine } from '@babylonjs/core/Engines/engine';
+import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 
-interface FpsDisplayProps {
-    fps: Accessor<number | undefined>;
-}
+const INTERVAL = 0.5;
 
-function FpsDisplay(props: FpsDisplayProps) {
-    return <div class="hud-fps">{props.fps() ?? '--'} fps</div>;
-}
+export function mountFpsDisplay(root: HTMLElement, engine: Engine) {
+    const [fps, setFps] = createSignal<number>();
+    let timer = 0;
 
-export function mountFpsDisplay(root: HTMLElement, props: FpsDisplayProps) {
-    return render(() => <FpsDisplay fps={props.fps} />, root);
+    render(() => <div class="hud-fps">{fps() ?? '--'} fps</div>, root);
+
+    return (deltaTime: number) => {
+        timer += deltaTime;
+        if (timer >= INTERVAL) {
+            timer = 0;
+            setFps(Math.round(engine.getFps()));
+        }
+    };
 }

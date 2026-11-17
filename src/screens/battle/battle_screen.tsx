@@ -1,17 +1,13 @@
-import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { createSignal, Show } from 'solid-js';
 import { mountUi } from '@/ui/mount_ui';
-import { createBattlefield } from '@/screens/battle/battlefield';
+import type { BattleStage } from '@/screens/battle/battle_stage';
 import { createEffects } from '@/screens/battle/effects';
 import { createKeyboardControls } from '@/screens/battle/keyboard_controls';
-import { createMarkers } from '@/screens/battle/markers';
 import type { ScreenContext } from '@/engine/screen';
 import { createUnitViews, headingOf } from '@/render/unit_views';
-import { ENEMIES } from '@/rulebook/enemies';
-import type { ModelId } from '@/rulebook/models';
 import { FLY_HEIGHT } from '@/rulebook/rules';
-import { SQUAD_UNITS, STARTING_UNIT } from '@/rulebook/squad';
+import { STARTING_UNIT } from '@/rulebook/squad';
 import { definitionOf, type SimEvent, type Unit } from '@/sim/entities';
 import { createGame } from '@/sim/game';
 import type { Card } from '@/sim/progression';
@@ -19,7 +15,8 @@ import { BattleHud } from '@/screens/battle/battle_hud';
 import { createBattleStatus } from '@/screens/battle/battle_status';
 import { CardPicker } from '@/screens/battle/card_picker';
 import { GameOver, type BattleResult } from '@/screens/battle/game_over';
-import { loadHighScore, saveHighScore } from '@/screens/battle/high_score';
+import { highScore, setHighScore } from '@/screens/battle/high_score';
+import { PauseMenu } from '@/screens/battle/pause_menu';
 
 const SQUAD_HEADING = headingOf(0, 1);
 const ENEMY_HEADING = headingOf(0, -1);
@@ -31,46 +28,54 @@ export interface BattleScreenOptions {
     onExit: () => void;
 }
 
-export async function loadBattleScreen(context: ScreenContext, options: BattleScreenOptions) {
-    const models = new Set([...Object.values(SQUAD_UNITS), ...Object.values(ENEMIES)].map(({ model }) => model));
-    const containers = new Map(
-        await Promise.all([...models].map(async (id) => [id, await context.loadUnit(id)] as const)),
-    );
-
-    return () => createBattleScreen(context, options, containers);
-}
-
-function createBattleScreen(
-    { scene, ui }: ScreenContext,
+export function createBattleScreen(
+    { scene, ui, sfx }: ScreenContext,
+    stage: BattleStage,
     { onRestart, onExit }: BattleScreenOptions,
-    containers: Map<ModelId, AssetContainer>,
 ) {
-    const battlefield = createBattlefield(scene);
+    const { battlefield, markers, particles, numbers, containers } = stage;
+    stage.enter();
     const views = createUnitViews<Unit>(scene);
-    const markers = createMarkers(scene);
-    const effects = createEffects(scene, { shake: battlefield.shake, squadX: () => game.squadX });
+    const effects = createEffects({ particles, numbers, sfx, shake: battlefield.shake, squadX: () => game.squadX });
     const game = createGame({ seed: Date.now(), startingUnit: STARTING_UNIT, onEvent });
     const { status, sync: syncStatus } = createBattleStatus(game);
     const [choice, setChoice] = createSignal<Card[]>();
     const [result, setResult] = createSignal<BattleResult>();
-    const keyboard = createKeyboardControls();
+    const [pauseOpen, setPauseOpen] = createSignal(false);
+    const keyboard = createKeyboardControls(togglePause);
 
     const unmount = mountUi(ui, () => (
         <>
             <BattleHud status={status} />
             <Show when={choice()}>{(cards) => <CardPicker cards={cards()} onChoose={game.choose} />}</Show>
+            <Show when={pauseOpen()}>
+                <PauseMenu onResume={() => setPaused(false)} onRestart={onRestart} onExit={onExit} />
+            </Show>
             <Show when={result()}>
                 {(finalResult) => <GameOver result={finalResult()} onRestart={onRestart} onExit={onExit} />}
             </Show>
         </>
     ));
 
+    function setPaused(paused: boolean) {
+        setPauseOpen(paused);
+        game.suspend(paused);
+    }
+
+    function togglePause() {
+        if (result() || choice()) {
+            return;
+        }
+
+        setPaused(!pauseOpen());
+    }
+
     function finish() {
         const { score } = game;
-        const previousHighScore = loadHighScore();
+        const previousHighScore = highScore();
         const isNewHighScore = score > previousHighScore;
         if (isNewHighScore) {
-            saveHighScore(score);
+            setHighScore(score);
         }
 
         setResult({
@@ -86,8 +91,7 @@ function createBattleScreen(
     function onEvent(event: SimEvent) {
         effects.onEvent(event);
         switch (event.kind) {
-            case 'spawned':
-            case 'respawned': {
+            case 'spawned': {
                 const { unit } = event;
                 const squad = unit.kind === 'squad';
                 const { model, scale } = definitionOf(unit);
@@ -105,15 +109,13 @@ function createBattleScreen(
             case 'died':
                 views.die(event.unit);
                 break;
-            case 'removed':
-                views.remove(event.unit);
-                break;
             case 'hit':
                 views.flash(event.unit, event.unit.kind === 'squad' ? SQUAD_FLASH : ENEMY_FLASH);
                 break;
+            case 'fired':
             case 'collected':
             case 'leveled':
-            case 'leaked':
+            case 'defeated':
                 break;
         }
     }
@@ -121,7 +123,7 @@ function createBattleScreen(
     function tick(deltaTime: number) {
         game.steer(keyboard.direction);
         game.tick(deltaTime);
-        setChoice(game.progression.choice);
+        setChoice(game.over ? undefined : game.progression.choice);
         syncStatus();
         if (game.over && !result()) {
             finish();
@@ -141,10 +143,8 @@ function createBattleScreen(
     function dispose() {
         unmount();
         keyboard.dispose();
-        effects.dispose();
-        markers.dispose();
         views.dispose();
-        battlefield.dispose();
+        stage.park();
         scene.animationsEnabled = true;
     }
 

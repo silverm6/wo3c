@@ -1,10 +1,17 @@
 const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
+const PAUSE_KEYS = new Set(['Escape', 'KeyP']);
 
-export function createKeyboardControls() {
+export function createKeyboardControls(onPause: () => void) {
     const held = new Set<string>();
 
     function press(event: KeyboardEvent) {
+        if (PAUSE_KEYS.has(event.code) && !event.repeat) {
+            event.preventDefault();
+            onPause();
+            return;
+        }
+
         if (LEFT_KEYS.has(event.code) || RIGHT_KEYS.has(event.code)) {
             held.add(event.code);
             event.preventDefault();

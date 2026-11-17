@@ -1,5 +1,5 @@
-import { CRIT_MULTIPLIER, STRIKE_POINT, swingTime } from '@/rulebook/combat';
-import { BOUNCE_FALLOFF, BOUNCE_RANGE } from '@/rulebook/rules';
+import { CRIT_MULTIPLIER, MAX_DEFEND, STRIKE_POINT, swingTime } from '@/rulebook/combat';
+import { BOUNCE_FALLOFF, BOUNCE_RANGE, SLOW_TIME } from '@/rulebook/rules';
 import { damageAgainst } from '@/sim/damage';
 import { MAX_RADIUS, type Emit, type Enemy, type SquadMember, type Strike, type Unit } from '@/sim/entities';
 import { removeAt } from '@/util/remove_at';
@@ -29,6 +29,7 @@ export interface Projectile {
 
 const HIT_RADIUS = 0.25;
 const HOMING_TTL = 10;
+const MAX_SLOW = 0.6;
 
 export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], emit: Emit) {
     const grids = { squad: createGrid<Unit>(), enemy: createGrid<Unit>() };
@@ -107,11 +108,13 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
             return;
         }
 
+        emit({ kind: 'fired', unit: source });
         const straight = stats.passThrough > 0;
         const speed = stats.projectileSpeed;
         const deltaX = x - source.x;
         const deltaZ = z - source.z;
-        const distance = Math.hypot(deltaX, deltaZ) || 1;
+        const length = Math.hypot(deltaX, deltaZ);
+        const distance = length === 0 ? 1 : length;
         projectiles.push({
             source,
             crit,
@@ -155,9 +158,18 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     function damageUnit(source: Unit, target: Unit, raw: number, crit: boolean) {
-        const amount = damageAgainst(raw, source.stats, target.stats);
+        const blocked = source.stats.projectileSpeed > 0 ? Math.min(MAX_DEFEND, target.stats.defend) : 0;
+        const amount = damageAgainst(raw, source.stats, target.stats) * (1 - blocked);
+        const { lifesteal, slowOnHit } = source.stats;
         target.hp -= amount;
-        emit({ kind: 'hit', unit: target, amount, crit });
+        if (lifesteal > 0 && isAlive(source)) {
+            source.hp = Math.min(source.stats.hp, source.hp + amount * lifesteal);
+        }
+        if (slowOnHit > 0 && target.kind === 'enemy') {
+            target.slowBy = Math.min(MAX_SLOW, slowOnHit);
+            target.slowFor = SLOW_TIME;
+        }
+        emit({ kind: 'hit', unit: target, source, amount, crit });
     }
 
     function tickProjectiles(deltaTime: number) {
@@ -203,7 +215,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     function flyHoming(projectile: Projectile, deltaTime: number) {
-        const target = projectile.target && projectile.target.hp > 0 ? projectile.target : undefined;
+        const target = projectile.target && isAlive(projectile.target) ? projectile.target : undefined;
         projectile.target = target;
         if (target) {
             projectile.targetX = target.x;
@@ -226,6 +238,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
             return false;
         }
 
+        projectile.damage *= BOUNCE_FALLOFF;
         projectile.hits.add(target);
         projectile.target = closest(
             projectile.source,
@@ -236,18 +249,9 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         );
         projectile.x = projectile.targetX;
         projectile.z = projectile.targetZ;
-        projectile.damage *= BOUNCE_FALLOFF;
         projectile.bouncesLeft--;
 
         return projectile.target !== undefined;
-    }
-
-    function dropEnemyProjectiles() {
-        for (let index = projectiles.length - 1; index >= 0; index--) {
-            if (projectiles[index]!.source.kind === 'enemy') {
-                removeAt(projectiles, index);
-            }
-        }
     }
 
     return {
@@ -258,7 +262,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         attack,
         tickStrikes,
         tickProjectiles,
-        dropEnemyProjectiles,
     };
 }
 

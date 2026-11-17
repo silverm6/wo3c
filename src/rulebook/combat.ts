@@ -8,9 +8,11 @@ export const DAMAGE_TABLE: Record<DamageType, Record<ArmorType, number>> = {
     magic: { light: 1.25, medium: 0.75, heavy: 2, fortified: 0.35 },
 };
 
-export const MIN_DAMAGE_RATIO = 0.1;
+export const ARMOR_FACTOR = 0.06;
 export const CRIT_MULTIPLIER = 2;
 export const STRIKE_POINT = 0.45;
+export const ATTACK_SPEED_LIMIT = 1.5;
+export const MAX_DEFEND = 0.8;
 
 export interface CombatStats {
     hp: number;
@@ -31,9 +33,11 @@ export interface CombatStats {
     bounces: number;
     critChance: number;
     armorPierce: number;
+    lifesteal: number;
+    slowOnHit: number;
+    regen: number;
+    defend: number;
 }
-
-type StatsInput = Pick<CombatStats, 'hp' | 'armorType' | 'damageType' | 'damage' | 'cooldown'> & Partial<CombatStats>;
 
 const MELEE_REACH = 0.5;
 
@@ -51,18 +55,33 @@ const DEFAULTS = {
     bounces: 0,
     critChance: 0,
     armorPierce: 0,
+    lifesteal: 0,
+    slowOnHit: 0,
+    regen: 0,
+    defend: 0,
 };
 
 export type AttackKind = 'melee' | 'ranged';
+export type WeaponId = 'blade' | 'axe' | 'club' | 'claw' | 'arrow' | 'glaive' | 'hammer' | 'boulder' | 'frost';
 
-export type UnitCombat =
-    | { attack: 'melee'; stats: StatsInput }
-    | { attack: 'ranged'; stats: StatsInput & Pick<CombatStats, 'range' | 'projectileSpeed'> };
+export interface UnitCombat {
+    body: Pick<CombatStats, 'hp' | 'armorType'> & Partial<CombatStats>;
+    weapon:
+        | { attack: 'melee'; id: WeaponId; range?: number }
+        | { attack: 'ranged'; id: WeaponId; range: number; projectileSpeed: number };
+    hit: Pick<CombatStats, 'damageType' | 'damage' | 'cooldown'> & Partial<CombatStats>;
+}
+
+export function attackRate(bonus: number) {
+    return 1 + (bonus * ATTACK_SPEED_LIMIT) / (bonus + ATTACK_SPEED_LIMIT);
+}
 
 export function swingTime(stats: CombatStats) {
     return Math.min(stats.swing, stats.cooldown);
 }
 
-export function resolveStats({ stats }: UnitCombat): CombatStats {
-    return { ...DEFAULTS, ...stats };
+export function resolveCombat({ body, weapon: { attack, id, ...reach }, hit }: UnitCombat) {
+    const stats: CombatStats = { ...DEFAULTS, ...body, ...hit, ...reach };
+
+    return { attack, weapon: id, stats };
 }

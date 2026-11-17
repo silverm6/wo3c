@@ -5,7 +5,6 @@ function readStatus(game: Game) {
     const { progression } = game;
 
     return {
-        lives: game.lives,
         score: game.score,
         seconds: Math.floor(game.time),
         kills: game.kills,

@@ -1,25 +1,17 @@
 .card-picker {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
     gap: 30px;
-    padding: 16px;
     background: radial-gradient(ellipse at center, #0b0806b3, #0b0806f2);
-    font-family: 'Friz Quadrata', 'Marcellus', Georgia, serif;
-    animation: card-picker-in 0.25s ease-out;
+    animation: fade-in 0.25s ease-out;
 }
 
 .card-picker-heading {
     font-size: 36px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: #fff4d2;
+    color: var(--gold-hi);
     text-shadow:
         0 0 18px #e9c46a99,
-        0 2px 0 #0b0806;
+        0 2px 0 var(--ink);
 }
 
 .card-row {
@@ -31,7 +23,8 @@
 
 .card {
     --rarity: #b9b2a3;
-    --rarity-glow: #b9b2a340;
+    --rarity-glow: color-mix(in srgb, var(--rarity) 30%, transparent);
+    --halo: 0 0 22px var(--rarity-glow);
 
     position: relative;
     display: flex;
@@ -47,40 +40,32 @@
     border-radius: 14px;
     background: linear-gradient(180deg, var(--rarity-glow), transparent 45%), linear-gradient(180deg, #2a2118, #120d09);
     box-shadow:
-        0 0 22px var(--rarity-glow),
+        var(--halo),
         0 10px 24px #000c,
-        inset 0 0 0 1px #0b0806,
+        inset 0 0 0 1px var(--ink),
         inset 0 0 18px #000a;
-    color: #e8e2cf;
+    color: inherit;
     font: inherit;
-    text-align: center;
     cursor: pointer;
-    animation: card-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
-    animation-delay: calc(var(--card-order) * 90ms + 80ms);
-    transition:
-        transform 0.15s ease-out,
-        box-shadow 0.15s ease-out,
-        filter 0.15s ease-out;
+    animation: card-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) calc(var(--card-order) * 90ms + 80ms) backwards;
+    transition: 0.15s ease-out;
+    transition-property: transform, box-shadow, filter;
 }
 
 .card[data-rarity='uncommon'] {
     --rarity: #5fd16a;
-    --rarity-glow: #5fd16a40;
 }
 
 .card[data-rarity='rare'] {
     --rarity: #4ea3ff;
-    --rarity-glow: #4ea3ff4d;
 }
 
 .card[data-rarity='epic'] {
     --rarity: #c06bff;
-    --rarity-glow: #c06bff59;
 }
 
 .card[data-rarity='legendary'] {
     --rarity: #ffb02e;
-    --rarity-glow: #ffb02e66;
 }
 
 .card::after {
@@ -94,13 +79,10 @@
 
 .card:hover,
 .card:focus-visible {
+    --halo: 0 0 34px var(--rarity);
+
     transform: translateY(-6px) scale(1.03);
     filter: brightness(1.15);
-    box-shadow:
-        0 0 34px var(--rarity),
-        0 14px 28px #000c,
-        inset 0 0 0 1px #0b0806,
-        inset 0 0 18px #000a;
     outline: none;
 }
 
@@ -114,10 +96,13 @@
     transform: translateY(-2px) scale(0.99);
 }
 
-.card-kind {
-    font-size: 14px;
+.card-kind,
+.card-rarity {
     letter-spacing: 0.16em;
     text-transform: uppercase;
+}
+
+.card-kind {
     opacity: 0.65;
 }
 
@@ -127,32 +112,14 @@
 }
 
 .card-icon {
-    display: grid;
-    place-items: center;
-    width: 100px;
+    display: block;
+    width: 64px;
     aspect-ratio: 1;
-    overflow: hidden;
     border: 2px solid var(--rarity);
-    border-radius: 18px;
-    background: radial-gradient(circle at 35% 30%, #4a3a26, #17110b 75%);
+    border-radius: 6px;
     box-shadow:
         0 0 14px var(--rarity-glow),
-        inset 0 0 10px #000c;
-    transform: rotate(45deg);
-}
-
-.card-glyph {
-    width: 52%;
-    color: var(--rarity);
-    filter: drop-shadow(0 0 6px var(--rarity-glow));
-    transform: rotate(-45deg);
-}
-
-.card-initial {
-    font-size: 48px;
-    color: var(--rarity);
-    text-shadow: 0 0 10px var(--rarity-glow);
-    transform: rotate(-45deg);
+        0 4px 10px #000c;
 }
 
 .card-badge {
@@ -160,9 +127,9 @@
     right: -18px;
     bottom: -18px;
     box-sizing: border-box;
-    width: 40px;
-    height: 40px;
-    padding: 8px;
+    width: 32px;
+    height: 32px;
+    padding: 6px;
     border: 2px solid var(--rarity);
     border-radius: 50%;
     background: #17110b;
@@ -174,29 +141,20 @@
     margin-top: 10px;
     font-size: 28px;
     line-height: 1.15;
-    color: #fff4d2;
-    text-shadow: 0 2px 0 #0b0806;
+    color: var(--gold-hi);
+    text-shadow: 0 2px 0 var(--ink);
 }
 
 .card-effect {
     font-size: 18px;
     line-height: 1.25;
-    color: #e9c46a;
+    color: var(--gold);
 }
 
 .card-rarity {
     margin-top: auto;
     padding-top: 10px;
-    font-size: 14px;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
     color: var(--rarity);
-}
-
-@keyframes card-picker-in {
-    from {
-        opacity: 0;
-    }
 }
 
 @keyframes card-in {
@@ -218,15 +176,6 @@
 
     .card-art {
         margin: 16px 0;
-    }
-
-    .card-icon {
-        width: 58px;
-        border-radius: 12px;
-    }
-
-    .card-initial {
-        font-size: 28px;
     }
 
     .card-badge {

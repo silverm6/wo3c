@@ -1,0 +1,33 @@
+{
+    "width": 768,
+    "height": 2304,
+    "cell": 64,
+    "gutter": 16,
+    "pitch": 96,
+    "tiles": {
+        "dirt": {
+            "row": 0,
+            "extended": true
+        },
+        "dirtRough": {
+            "row": 4,
+            "extended": true
+        },
+        "dirtGrass": {
+            "row": 8,
+            "extended": true
+        },
+        "rock": {
+            "row": 12,
+            "extended": true
+        },
+        "grass": {
+            "row": 16,
+            "extended": true
+        },
+        "grassDark": {
+            "row": 20,
+            "extended": true
+        }
+    }
+}

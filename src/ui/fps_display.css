@@ -1,9 +1,3 @@
-#hud {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-}
-
 .hud-fps {
     position: absolute;
     bottom: 8px;

@@ -1,11 +1,11 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import type { Scene } from '@babylonjs/core/scene';
-import { createSfx } from '@/audio/sfx';
-import { createDamageNumbers, type NumberStyle } from '@/render/damage_numbers';
-import { createParticles } from '@/render/particles';
+import type { Sfx } from '@/audio/sfx';
+import { WEAPON_SOUNDS } from '@/audio/weapon_sounds';
+import type { DamageNumbers, NumberStyle } from '@/render/damage_numbers';
+import type { Particles } from '@/render/particles';
 import { FLY_HEIGHT, SQUAD_Z } from '@/rulebook/rules';
-import { CAMERA_PITCH } from '@/screens/battle/battlefield';
-import type { Orb, SimEvent, Unit } from '@/sim/entities';
+import { ORB_COLORS, ORB_Y } from '@/screens/battle/markers';
+import { definitionOf, type Orb, type SimEvent, type Unit } from '@/sim/entities';
 import { removeAt } from '@/util/remove_at';
 
 interface Pickup {
@@ -14,6 +14,9 @@ interface Pickup {
 }
 
 export interface EffectsOptions {
+    particles: Particles;
+    numbers: DamageNumbers;
+    sfx: Sfx;
     shake: (amount: number) => void;
     squadX: () => number;
 }
@@ -28,38 +31,38 @@ const CRIT_SPARK = new Color3(1, 0.75, 0.3);
 const ENEMY_BURST = new Color3(1, 0.4, 0.15);
 const BOSS_BURST = new Color3(1, 0.55, 0.9);
 const SQUAD_BURST = new Color3(0.5, 0.75, 1);
-const RESPAWN_RING = new Color3(0.45, 1, 0.55);
 const LEVEL_UP = new Color3(1, 0.82, 0.3);
-const XP_ORB = new Color3(0.35, 0.85, 1);
-const CHEST_ORB = new Color3(1, 0.8, 0.25);
 
 const PICKUP_TIME = 0.2;
 const PICKUP_SIZE = 0.5;
-const PICKUP_Y = 0.35;
 
 const SHAKE_CRIT = 0.06;
 const SHAKE_DEATH = 0.05;
 const SHAKE_SQUAD_DEATH = 0.3;
 const SHAKE_BOSS_DEATH = 0.8;
-const SHAKE_LEAK = 1;
 
-export function createEffects(scene: Scene, { shake, squadX }: EffectsOptions) {
-    const particles = createParticles(scene, CAMERA_PITCH);
-    const numbers = createDamageNumbers(scene, CAMERA_PITCH);
-    const sfx = createSfx();
+export function createEffects({ particles, numbers, sfx, shake, squadX }: EffectsOptions) {
     const pickups: Pickup[] = [];
 
-    function onHit(unit: Unit, amount: number, crit: boolean) {
+    function onFired(unit: Unit) {
+        const { launch } = WEAPON_SOUNDS[definitionOf(unit).weapon];
+        if (launch) {
+            sfx.play(launch);
+        }
+    }
+
+    function onHit(unit: Unit, source: Unit, amount: number, crit: boolean) {
+        const { impact } = WEAPON_SOUNDS[definitionOf(source).weapon];
         const { radius, flying } = unit.stats;
         const y = (flying ? FLY_HEIGHT : 0) + NUMBER_BASE_Y + radius * NUMBER_Y_PER_RADIUS;
         if (unit.kind === 'squad') {
             numbers.add(unit.x, y, unit.z, amount, SQUAD_HIT);
-            sfx.play('hurt');
+            sfx.play(impact);
             return;
         }
 
         numbers.add(unit.x, y, unit.z, amount, crit ? CRIT_HIT : ENEMY_HIT);
-        sfx.play(crit ? 'crit' : 'hit');
+        sfx.play(crit ? 'crit' : impact);
         if (crit) {
             shake(SHAKE_CRIT);
             particles.burst({
@@ -129,13 +132,10 @@ export function createEffects(scene: Scene, { shake, squadX }: EffectsOptions) {
     function onEvent(event: SimEvent) {
         switch (event.kind) {
             case 'hit':
-                onHit(event.unit, event.amount, event.crit);
+                onHit(event.unit, event.source, event.amount, event.crit);
                 break;
             case 'died':
                 onDeath(event.unit);
-                break;
-            case 'respawned':
-                ring(event.unit.x, event.unit.z, 12, 2.5, 0.4, RESPAWN_RING);
                 break;
             case 'collected':
                 pickups.push({ orb: event.orb, age: 0 });
@@ -144,12 +144,13 @@ export function createEffects(scene: Scene, { shake, squadX }: EffectsOptions) {
             case 'leveled':
                 onLevelUp();
                 break;
-            case 'leaked':
-                shake(SHAKE_LEAK);
-                sfx.play('lifeLost');
+            case 'defeated':
+                sfx.play('defeat');
+                break;
+            case 'fired':
+                onFired(event.unit);
                 break;
             case 'spawned':
-            case 'removed':
             case 'attacked':
                 break;
         }
@@ -172,21 +173,15 @@ export function createEffects(scene: Scene, { shake, squadX }: EffectsOptions) {
             const size = PICKUP_SIZE * (orb.kind === 'chest' ? 2 : 1) * (1 + progress);
             particles.glow(
                 orb.x + (targetX - orb.x) * pull,
-                PICKUP_Y + progress,
+                ORB_Y + progress,
                 orb.z + (SQUAD_Z - orb.z) * pull,
                 size,
-                orb.kind === 'chest' ? CHEST_ORB : XP_ORB,
+                ORB_COLORS[orb.kind],
             );
         }
         particles.flush();
         numbers.sync(deltaTime);
     }
 
-    function dispose() {
-        sfx.dispose();
-        numbers.dispose();
-        particles.dispose();
-    }
-
-    return { onEvent, sync, dispose };
+    return { onEvent, sync };
 }

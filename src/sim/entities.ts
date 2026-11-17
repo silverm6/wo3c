@@ -28,9 +28,9 @@ export interface SquadMember {
     hp: number;
     cooldown: number;
     strike: Strike | undefined;
-    respawnIn: number;
     slotX: number;
     slotZ: number;
+    frontRow: boolean;
     x: number;
     z: number;
     previousX: number;
@@ -46,6 +46,9 @@ export interface Enemy {
     hp: number;
     cooldown: number;
     strike: Strike | undefined;
+    slowBy: number;
+    slowFor: number;
+    pack: number;
     x: number;
     z: number;
     previousX: number;
@@ -59,18 +62,21 @@ export type Unit = SquadMember | Enemy;
 export interface Orb {
     kind: 'xp' | 'chest';
     value: number;
+    age: number;
     x: number;
     z: number;
+    previousX: number;
     previousZ: number;
 }
 
 export type SimEvent =
-    | { kind: 'spawned' | 'died' | 'removed' | 'respawned'; unit: Unit }
+    | { kind: 'spawned' | 'died'; unit: Unit }
     | { kind: 'attacked'; unit: Unit; target: Unit; swing: number }
-    | { kind: 'hit'; unit: Unit; amount: number; crit: boolean }
+    | { kind: 'fired'; unit: Unit }
+    | { kind: 'hit'; unit: Unit; source: Unit; amount: number; crit: boolean }
     | { kind: 'collected'; orb: Orb }
     | { kind: 'leveled'; level: number }
-    | { kind: 'leaked'; cost: number };
+    | { kind: 'defeated' };
 
 export type Emit = (event: SimEvent) => void;
 

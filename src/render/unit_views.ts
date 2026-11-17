@@ -43,6 +43,7 @@ export interface UnitViewOptions {
 const CORPSE_TIME = 2.5;
 const FLASH_TIME = 0.14;
 const FLASH_ALPHA = 0.75;
+const DISPOSED_PER_FRAME = 2;
 
 // Every unit is a full model copy with its own skeleton and animation groups. That costs several
 // draw calls and a skeleton update per unit, so it stops scaling somewhere around 100-200 units.
@@ -73,14 +74,6 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         };
         loop(view, isMoving(unit));
         views.set(unit, view);
-    }
-
-    function remove(unit: T) {
-        const view = views.get(unit);
-        if (view) {
-            disposeView(view);
-            views.delete(unit);
-        }
     }
 
     function attack(unit: T, targetX: number, targetZ: number, swing: number) {
@@ -167,15 +160,25 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
     }
 
     function dispose() {
-        views.forEach(disposeView);
+        const retired = [...views.values(), ...corpses.map((corpse) => corpse.view)];
         views.clear();
-        for (const corpse of corpses) {
-            disposeView(corpse.view);
-        }
         corpses.length = 0;
+        for (const view of retired) {
+            view.playing?.stop();
+            view.holder.setEnabled(false);
+        }
+
+        const observer = scene.onBeforeRenderObservable.add(() => {
+            for (let count = 0; count < DISPOSED_PER_FRAME && retired.length > 0; count++) {
+                disposeView(retired.pop()!);
+            }
+            if (retired.length === 0) {
+                scene.onBeforeRenderObservable.remove(observer);
+            }
+        });
     }
 
-    return { add, remove, attack, flash, die, sync, dispose };
+    return { add, attack, flash, die, sync, dispose };
 }
 
 export type UnitViews<T extends Moving> = ReturnType<typeof createUnitViews<T>>;
@@ -206,13 +209,18 @@ function disposeView(view: UnitView) {
     view.holder.dispose();
 }
 
-function instantiateUnit(container: AssetContainer, parent: TransformNode) {
+export function instantiateUnit(container: AssetContainer, parent: TransformNode) {
     const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
     for (const root of entry.rootNodes) {
         root.parent = parent;
         hideHeroGlow(root);
     }
     const meshes = entry.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
+    for (const { morphTargetManager } of meshes) {
+        if (morphTargetManager) {
+            morphTargetManager.numMaxInfluencers = morphTargetManager.numTargets;
+        }
+    }
     for (const group of entry.animationGroups) {
         group.stop();
     }

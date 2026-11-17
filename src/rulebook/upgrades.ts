@@ -14,39 +14,43 @@ export const RARITIES: [Rarity, ...Rarity[]] = [
     { id: 'legendary', weight: 1, power: 2.5 },
 ];
 
-const perkAmounts = {
-    damage: 0.15,
-    attackSpeed: 0.12,
-    hp: 0.2,
-    armor: 1,
-    range: 0.1,
-    splash: 0.15,
-    bounces: 1,
-} satisfies Partial<Record<StatId, number>>;
+export interface UnitPerkDefinition {
+    name: string;
+    amount: number;
+}
 
-export type UnitPerk = keyof typeof perkAmounts;
-export const PERK_AMOUNTS: Record<UnitPerk, number> = perkAmounts;
-export const REINFORCE_CHANCE = 0.2;
+const perks = {
+    damage: { name: 'Claws of Attack', amount: 0.15 },
+    attackSpeed: { name: 'Gloves of Haste', amount: 0.15 },
+    hp: { name: 'Periapt of Vitality', amount: 0.2 },
+    armor: { name: 'Ring of Protection', amount: 1 },
+    range: { name: 'Goblin Night Scope', amount: 0.1 },
+    splash: { name: 'Orb of Fire', amount: 0.15 },
+} satisfies Partial<Record<StatId, UnitPerkDefinition>>;
+
+export type UnitPerk = keyof typeof perks;
+export const PERKS: Record<UnitPerk, UnitPerkDefinition> = perks;
+export const REINFORCE_CHANCE = 0.15;
 
 export interface GlobalUpgrade {
     name: string;
     stat: StatId;
     amount: number;
+    only?: 'ranged';
 }
 
 const globals = {
-    might: { name: 'Might', stat: 'damage', amount: 0.1 },
-    haste: { name: 'Haste', stat: 'attackSpeed', amount: 0.08 },
-    fortitude: { name: 'Fortitude', stat: 'hp', amount: 0.15 },
-    plating: { name: 'Plating', stat: 'armor', amount: 1 },
-    reach: { name: 'Reach', stat: 'range', amount: 0.08 },
-    blast: { name: 'Blast', stat: 'splash', amount: 0.12 },
-    precision: { name: 'Precision', stat: 'critChance', amount: 0.05 },
-    penetration: { name: 'Penetration', stat: 'armorPierce', amount: 1.5 },
-    magnet: { name: 'Magnet', stat: 'pickup', amount: 0.3 },
-    wisdom: { name: 'Wisdom', stat: 'xp', amount: 0.1 },
-    swiftness: { name: 'Swiftness', stat: 'squadSpeed', amount: 0.12 },
-    rally: { name: 'Rally', stat: 'respawn', amount: 0.15 },
+    drums: { name: 'Warsong Battle Drums', stat: 'damage', amount: 0.05 },
+    janggo: { name: 'Ancient Janggo of Endurance', stat: 'attackSpeed', amount: 0.05 },
+    horn: { name: 'Lion Horn of Stormwind', stat: 'armor', amount: 0.5 },
+    bows: { name: 'Improved Bows', stat: 'range', amount: 0.04, only: 'ranged' },
+    inferno: { name: 'Inferno Stone', stat: 'splash', amount: 0.06 },
+    blade: { name: "Assassin's Blade", stat: 'critChance', amount: 0.03 },
+    corruption: { name: 'Orb of Corruption', stat: 'armorPierce', amount: 0.8 },
+    tome: { name: 'Tome of Experience', stat: 'xp', amount: 0.06 },
+    chimes: { name: 'Scourge Bone Chimes', stat: 'lifesteal', amount: 0.03 },
+    regeneration: { name: 'Ring of Regeneration', stat: 'regen', amount: 0.004 },
+    frost: { name: 'Orb of Frost', stat: 'slow', amount: 0.06 },
 } satisfies Record<string, GlobalUpgrade>;
 
 export type GlobalId = keyof typeof globals;
@@ -56,13 +60,15 @@ export const GLOBAL_IDS = Object.keys(globals) as GlobalId[];
 export const UNIT_SLOTS = 5;
 export const GLOBAL_SLOTS = 5;
 export const UNIT_MAX_LEVEL = 8;
+export const UNIQUE_MAX_LEVEL = 3;
 export const GLOBAL_MAX_LEVEL = 5;
 export const CHOICE_SIZE = 3;
 export const CHEST_PICKS = { min: 1, max: 3 };
 
 export const OFFER_WEIGHTS = {
-    recruit: 1,
+    recruit: 0.3,
     train: 1.4,
+    unique: 0.5,
     newGlobal: 0.7,
     globalLevel: 1,
 };

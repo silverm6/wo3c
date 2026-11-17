@@ -1,4 +1,3 @@
-import './battle_button.css';
 import './game_over.css';
 import { createSignal, Show } from 'solid-js';
 import { formatScore, formatTime } from '@/screens/battle/format';
@@ -27,8 +26,8 @@ export function GameOver(props: GameOverProps) {
     }
 
     return (
-        <div class="game-over">
-            <div class="game-over-heading">Defeat</div>
+        <div class="overlay game-over">
+            <div class="overlay-heading game-over-heading">Defeat</div>
             <div class="game-over-score">{formatScore(props.result.score)}</div>
             <Show
                 when={props.result.isNewHighScore}
@@ -50,11 +49,11 @@ export function GameOver(props: GameOverProps) {
                     <span class="game-over-stat-label">Level</span>
                 </div>
             </div>
-            <div class="game-over-actions">
-                <button class="battle-button" type="button" disabled={leaving()} onClick={() => leave(props.onRestart)}>
+            <div class="overlay-actions">
+                <button type="button" disabled={leaving()} onClick={() => leave(props.onRestart)}>
                     Play again
                 </button>
-                <button class="battle-button" type="button" disabled={leaving()} onClick={() => leave(props.onExit)}>
+                <button type="button" disabled={leaving()} onClick={() => leave(props.onExit)}>
                     Menu
                 </button>
             </div>

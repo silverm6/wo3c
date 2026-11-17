@@ -40,6 +40,8 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
 
         const matrix = count * MATRIX_SIZE;
         matrices[matrix] = scaleX;
+        matrices[matrix + 2] = 0;
+        matrices[matrix + 8] = 0;
         matrices[matrix + 5] = scaleY * cos;
         matrices[matrix + 6] = scaleY * sin;
         matrices[matrix + 9] = -scaleZ * sin;
@@ -58,6 +60,25 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         count++;
     }
 
+    function addTurned(
+        x: number,
+        y: number,
+        z: number,
+        scaleX: number,
+        scaleY: number,
+        scaleZ: number,
+        forwardX: number,
+        forwardZ: number,
+        color: Color3,
+    ) {
+        add(x, y, z, 0, scaleY, 0, color);
+        const matrix = (count - 1) * MATRIX_SIZE;
+        matrices[matrix] = forwardZ * scaleX;
+        matrices[matrix + 2] = -forwardX * scaleX;
+        matrices[matrix + 8] = forwardX * scaleZ;
+        matrices[matrix + 10] = forwardZ * scaleZ;
+    }
+
     function flush() {
         mesh.setEnabled(count > 0);
         mesh.thinInstanceCount = count;
@@ -65,7 +86,7 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         mesh.thinInstanceBufferUpdated('color');
     }
 
-    return { clear, add, flush };
+    return { clear, add, addTurned, flush };
 }
 
 export type InstanceBatch = ReturnType<typeof createInstanceBatch>;

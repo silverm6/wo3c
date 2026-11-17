@@ -1,154 +1,123 @@
-export type SoundId =
-    | 'hit'
-    | 'crit'
-    | 'hurt'
-    | 'death'
-    | 'bossDeath'
-    | 'squadDeath'
-    | 'pickup'
-    | 'chest'
-    | 'levelUp'
-    | 'lifeLost';
+interface Sound {
+    volume: number;
+    minGap: number;
+    pitchSpread: number;
+}
 
-const MASTER_VOLUME = 0.4;
-const SILENT = 0.001;
-const NOISE_SECONDS = 2;
+const sounds = {
+    bladeHit: { volume: 0.35, minGap: 0.06, pitchSpread: 0.12 },
+    axeHit: { volume: 0.35, minGap: 0.08, pitchSpread: 0.12 },
+    clubHit: { volume: 0.4, minGap: 0.08, pitchSpread: 0.12 },
+    clawHit: { volume: 0.3, minGap: 0.08, pitchSpread: 0.15 },
+    arrowShot: { volume: 0.3, minGap: 0.06, pitchSpread: 0.12 },
+    arrowHit: { volume: 0.35, minGap: 0.06, pitchSpread: 0.12 },
+    glaiveShot: { volume: 0.35, minGap: 0.08, pitchSpread: 0.1 },
+    hammerShot: { volume: 0.4, minGap: 0.1, pitchSpread: 0.08 },
+    hammerHit: { volume: 0.4, minGap: 0.1, pitchSpread: 0.08 },
+    boulderShot: { volume: 0.45, minGap: 0.1, pitchSpread: 0.08 },
+    boulderHit: { volume: 0.55, minGap: 0.1, pitchSpread: 0.08 },
+    frostHit: { volume: 0.4, minGap: 0.1, pitchSpread: 0.08 },
+    crit: { volume: 0.6, minGap: 0.08, pitchSpread: 0.08 },
+    death: { volume: 0.5, minGap: 0.07, pitchSpread: 0.15 },
+    bossDeath: { volume: 1, minGap: 0, pitchSpread: 0 },
+    squadDeath: { volume: 0.8, minGap: 0.15, pitchSpread: 0.05 },
+    pickup: { volume: 0.3, minGap: 0.04, pitchSpread: 0 },
+    chest: { volume: 2.5, minGap: 0, pitchSpread: 0 },
+    levelUp: { volume: 0.8, minGap: 0, pitchSpread: 0 },
+    defeat: { volume: 1, minGap: 0, pitchSpread: 0 },
+    start: { volume: 0.8, minGap: 0, pitchSpread: 0 },
+} satisfies Record<string, Sound>;
+
+export type SoundId = keyof typeof sounds;
+
+const SOUNDS: Record<SoundId, Sound> = sounds;
+const SOUND_IDS = Object.keys(sounds) as SoundId[];
+const FILES = Object.entries(
+    import.meta.glob<string>('../../assets/sfx/*.wav', { eager: true, import: 'default', query: '?url' }),
+).map(([path, url]) => ({ name: path.slice(path.lastIndexOf('/') + 1, -'.wav'.length), url }));
+
+const FULL_GAIN = 0.4;
+const VOLUME_GLIDE = 0.015;
 const PICKUP_STREAK_WINDOW = 0.5;
 const PICKUP_STREAK_MAX = 12;
-const MIN_GAP: Record<SoundId, number> = {
-    hit: 0.06,
-    crit: 0.08,
-    hurt: 0.12,
-    death: 0.07,
-    bossDeath: 0,
-    squadDeath: 0.15,
-    pickup: 0.04,
-    chest: 0,
-    levelUp: 0,
-    lifeLost: 0,
-};
 
 export function createSfx() {
     const context = new AudioContext();
     const master = context.createGain();
-    master.gain.value = MASTER_VOLUME;
+    master.gain.value = 0;
     master.connect(context.createDynamicsCompressor()).connect(context.destination);
 
-    const noiseBuffer = context.createBuffer(1, context.sampleRate * NOISE_SECONDS, context.sampleRate);
-    const samples = noiseBuffer.getChannelData(0);
-    for (let index = 0; index < samples.length; index++) {
-        samples[index] = Math.random() * 2 - 1;
-    }
-
+    const takes = new Map<SoundId, AudioBuffer[]>();
     const lastPlayed = new Map<SoundId, number>();
     let pickupStreak = 0;
+    let paused = false;
 
-    function fadeOut(start: number, duration: number, volume: number) {
-        const gain = context.createGain();
-        gain.gain.setValueAtTime(volume, start);
-        gain.gain.exponentialRampToValueAtTime(SILENT, start + duration);
-        gain.connect(master);
+    async function decode(url: string) {
+        const response = await fetch(url);
 
-        return gain;
+        return context.decodeAudioData(await response.arrayBuffer());
     }
 
-    function tone(type: OscillatorType, from: number, to: number, duration: number, volume: number, delay = 0) {
-        const start = context.currentTime + delay;
-        const oscillator = context.createOscillator();
-        oscillator.type = type;
-        oscillator.frequency.setValueAtTime(from, start);
-        oscillator.frequency.exponentialRampToValueAtTime(to, start + duration);
-        oscillator.connect(fadeOut(start, duration, volume));
-        oscillator.start(start);
-        oscillator.stop(start + duration);
+    async function load() {
+        await Promise.all(
+            SOUND_IDS.map(async (id) => {
+                const urls = FILES.filter(({ name }) => name === id || name.startsWith(`${id}_`));
+                takes.set(id, await Promise.all(urls.map(({ url }) => decode(url))));
+            }),
+        );
     }
 
-    function noise(from: number, to: number, duration: number, volume: number) {
-        const start = context.currentTime;
-        const source = context.createBufferSource();
-        source.buffer = noiseBuffer;
-        const filter = context.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(from, start);
-        filter.frequency.exponentialRampToValueAtTime(to, start + duration);
-        source.connect(filter).connect(fadeOut(start, duration, volume));
-        source.start(start, Math.random() * (noiseBuffer.duration - duration), duration);
-    }
-
-    function chime(notes: number[], spacing: number, duration: number, volume: number) {
-        notes.forEach((note, index) => {
-            tone('triangle', note, note, duration, volume, index * spacing);
-            tone('sine', note * 2, note * 2, duration, volume / 2, index * spacing);
-        });
-    }
-
-    const sounds: Record<SoundId, () => void> = {
-        hit() {
-            const pitch = 0.85 + Math.random() * 0.3;
-            noise(1800 * pitch, 400, 0.06, 0.22);
-            tone('triangle', 220 * pitch, 110 * pitch, 0.06, 0.18);
-        },
-        crit() {
-            noise(4500, 800, 0.12, 0.35);
-            tone('square', 700, 350, 0.12, 0.12);
-        },
-        hurt() {
-            const pitch = 0.9 + Math.random() * 0.2;
-            tone('sawtooth', 170 * pitch, 80 * pitch, 0.1, 0.16);
-        },
-        death() {
-            const pitch = 0.8 + Math.random() * 0.4;
-            noise(900 * pitch, 120, 0.18, 0.3);
-            tone('sine', 150 * pitch, 50, 0.18, 0.35);
-        },
-        bossDeath() {
-            noise(700, 40, 1.4, 0.9);
-            tone('sine', 95, 25, 1.4, 0.9);
-            tone('sawtooth', 70, 30, 0.9, 0.3);
-        },
-        squadDeath() {
-            tone('sawtooth', 320, 70, 0.35, 0.25);
-            noise(1200, 200, 0.2, 0.2);
-        },
-        pickup() {
-            const now = context.currentTime;
-            const sinceLast = now - (lastPlayed.get('pickup') ?? -Infinity);
+    function pitchOf(id: SoundId, sinceLast: number) {
+        if (id === 'pickup') {
             pickupStreak = sinceLast < PICKUP_STREAK_WINDOW ? Math.min(PICKUP_STREAK_MAX, pickupStreak + 1) : 0;
-            const note = 660 * 2 ** (pickupStreak / 12);
-            tone('sine', note, note * 1.5, 0.09, 0.22);
-        },
-        chest() {
-            chime([523, 659, 784, 1047, 1319], 0.06, 0.3, 0.25);
-        },
-        levelUp() {
-            chime([392, 523, 659, 784], 0.07, 0.35, 0.28);
-        },
-        lifeLost() {
-            tone('sawtooth', 220, 55, 0.7, 0.45);
-            noise(500, 60, 0.7, 0.5);
-        },
-    };
 
-    function play(id: SoundId) {
-        if (context.state === 'suspended') {
-            void context.resume();
-            return;
+            return 2 ** (pickupStreak / 12);
         }
 
+        return 1 + (Math.random() * 2 - 1) * SOUNDS[id].pitchSpread;
+    }
+
+    function start(id: SoundId) {
+        const { volume, minGap } = SOUNDS[id];
+        const buffers = takes.get(id);
         const now = context.currentTime;
-        if (now - (lastPlayed.get(id) ?? -Infinity) < MIN_GAP[id]) {
+        const sinceLast = now - (lastPlayed.get(id) ?? -Infinity);
+        if (!buffers || buffers.length === 0 || sinceLast < minGap) {
             return;
         }
 
-        sounds[id]();
+        const source = context.createBufferSource();
+        source.buffer = buffers[Math.floor(Math.random() * buffers.length)]!;
+        source.playbackRate.value = pitchOf(id, sinceLast);
+        const gain = context.createGain();
+        gain.gain.value = volume;
+        source.connect(gain).connect(master);
+        source.start();
         lastPlayed.set(id, now);
     }
 
-    function dispose() {
-        void context.close();
+    function play(id: SoundId) {
+        if (paused) {
+            return;
+        }
+        if (context.state === 'suspended') {
+            void context.resume().then(() => start(id));
+            return;
+        }
+
+        start(id);
     }
 
-    return { play, dispose };
+    function setVolume(volume: number) {
+        master.gain.setTargetAtTime(FULL_GAIN * volume ** 2, context.currentTime, VOLUME_GLIDE);
+    }
+
+    function setPaused(next: boolean) {
+        paused = next;
+        void (paused ? context.suspend() : context.resume());
+    }
+
+    return { load, play, setVolume, setPaused };
 }
 
 export type Sfx = ReturnType<typeof createSfx>;

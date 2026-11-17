@@ -1,17 +1,3 @@
-const STORAGE_KEY = 'three-crowns.high-score';
+import { persisted } from '@/util/persisted';
 
-export function loadHighScore() {
-    try {
-        return Number(localStorage.getItem(STORAGE_KEY)) || 0;
-    } catch {
-        return 0;
-    }
-}
-
-export function saveHighScore(score: number) {
-    try {
-        localStorage.setItem(STORAGE_KEY, String(score));
-    } catch {
-        return;
-    }
-}
+export const [highScore, setHighScore] = persisted('three-crowns.high-score', 0);

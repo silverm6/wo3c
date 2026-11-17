@@ -1,11 +1,9 @@
 import './battle_hud.css';
 import { createEffect, For, Index, on } from 'solid-js';
-import { START_LIVES } from '@/rulebook/rules';
-import { SQUAD_UNITS } from '@/rulebook/squad';
-import { GLOBAL_SLOTS, GLOBALS, UNIT_SLOTS } from '@/rulebook/upgrades';
+import { GLOBAL_SLOTS, GLOBALS } from '@/rulebook/upgrades';
 import type { BattleStatus } from '@/screens/battle/battle_status';
 import { formatScore, formatTime } from '@/screens/battle/format';
-import { StatIcon } from '@/screens/battle/stat_icon';
+import { globalIcon } from '@/screens/battle/icons';
 
 interface BattleHudProps {
     status: BattleStatus;
@@ -14,8 +12,6 @@ interface BattleHudProps {
 interface EmptySlotsProps {
     count: number;
 }
-
-const LIVES = Array.from({ length: START_LIVES });
 
 function EmptySlots(props: EmptySlotsProps) {
     return (
@@ -31,15 +27,18 @@ export function BattleHud(props: BattleHudProps) {
 
     createEffect(
         on(
-            () => props.status.lives,
-            () => {
+            () => props.status.units.reduce((bodies, owned) => bodies + owned.bodies, 0),
+            (bodies, previous) => {
+                if (previous === undefined || bodies >= previous) {
+                    return;
+                }
+
                 const flash = document.createElement('div');
                 flash.className = 'battle-damage-flash';
                 hud?.append(flash);
-                flash.animate([{ opacity: 0.7 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' }).onfinish =
+                flash.animate([{ opacity: 0.5 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' }).onfinish =
                     () => flash.remove();
             },
-            { defer: true },
         ),
     );
 
@@ -64,10 +63,7 @@ export function BattleHud(props: BattleHudProps) {
             }}
         >
             <div class="battle-xp">
-                <div
-                    class="battle-xp-fill"
-                    style={{ '--progress': Math.min(1, props.status.xp / props.status.xpNeeded) }}
-                />
+                <div class="bar-fill" style={{ '--progress': Math.min(1, props.status.xp / props.status.xpNeeded) }} />
                 <div
                     class="battle-xp-label"
                     ref={(element) => {
@@ -77,36 +73,15 @@ export function BattleHud(props: BattleHudProps) {
                     Level {props.status.level}
                 </div>
             </div>
-            <div class="battle-panel battle-panel-left">
-                <div class="battle-lives">
-                    <Index each={LIVES}>
-                        {(_, index) => <span class="battle-life" classList={{ lost: index >= props.status.lives }} />}
-                    </Index>
-                </div>
-                <div class="battle-slots">
-                    <For each={props.status.units}>
-                        {(owned) => (
-                            <div class="battle-slot" aria-label={SQUAD_UNITS[owned.id].name}>
-                                <span class="battle-slot-initial">{SQUAD_UNITS[owned.id].name[0]}</span>
-                                <span class="battle-slot-count">×{owned.bodies}</span>
-                                <span class="battle-slot-level">{owned.level}</span>
-                            </div>
-                        )}
-                    </For>
-                    <EmptySlots count={UNIT_SLOTS - props.status.units.length} />
-                </div>
-            </div>
-            <div class="battle-panel battle-panel-right">
+            <div class="battle-panel">
                 <div class="battle-score">{formatScore(props.status.score)}</div>
                 <div class="battle-time">{formatTime(props.status.seconds)}</div>
                 <div class="battle-slots">
                     <For each={props.status.globals}>
                         {(owned) => (
                             <div class="battle-slot" aria-label={GLOBALS[owned.id].name}>
-                                <span class="battle-slot-glyph">
-                                    <StatIcon glyph={GLOBALS[owned.id].stat} />
-                                </span>
-                                <span class="battle-slot-level">{owned.level}</span>
+                                <img src={globalIcon(owned.id)} alt="" draggable={false} />
+                                <span>{owned.level}</span>
                             </div>
                         )}
                     </For>

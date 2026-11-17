@@ -1,12 +1,4 @@
-import {
-    LEAK_Z,
-    ORB_FALL_SPEED,
-    PICKUP_RADIUS,
-    SCORE_PER_SECOND,
-    SCORE_PER_XP,
-    SQUAD_Z,
-    START_LIVES,
-} from '@/rulebook/rules';
+import { ORB_POP_TIME, ORB_PULL_SPEED, SCORE_PER_SECOND, SCORE_PER_XP, SQUAD_Z } from '@/rulebook/rules';
 import type { SquadUnitId } from '@/rulebook/squad';
 import { CHEST_PICKS } from '@/rulebook/upgrades';
 import { createCombat } from '@/sim/combat';
@@ -31,17 +23,22 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
     const progression = createProgression(rng, startingUnit);
     const director = createDirector(rng);
     const squad = createSquad(progression, onEvent);
-    const horde = createHorde(onEvent);
+    const horde = createHorde(squad.members, onEvent);
     const combat = createCombat(rng, squad.members, horde.enemies, onEvent);
     const orbs: Orb[] = [];
 
-    let lives = START_LIVES;
+    let over = false;
     let score = 0;
     let kills = 0;
     let time = 0;
+    let suspended = false;
 
     function isPaused() {
-        return lives <= 0 || progression.choice !== undefined;
+        return over || suspended || progression.choice !== undefined;
+    }
+
+    function suspend(value: boolean) {
+        suspended = value;
     }
 
     function tick(deltaTime: number) {
@@ -50,7 +47,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         }
 
         time += deltaTime;
-        director.tick(deltaTime, horde.enemies.length, horde.spawn);
+        director.tick(deltaTime, horde.hasAdvanced, horde.spawn);
 
         squad.move(deltaTime);
         combat.rebuild();
@@ -64,54 +61,56 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         squad.resolveDeaths();
         resolveEnemies();
         tickOrbs(deltaTime);
+        if (squad.members.length === 0) {
+            over = true;
+            onEvent({ kind: 'defeated' });
+        }
     }
 
     function resolveEnemies() {
-        let lost = 0;
         for (let index = horde.enemies.length - 1; index >= 0; index--) {
             const { hp, x, z, definition } = horde.enemies[index]!;
-            if (hp <= 0) {
-                orbs.push({ kind: 'xp', value: definition.xp, x, z, previousZ: z });
-                if (definition.boss) {
-                    orbs.push({ kind: 'chest', value: rng.int(CHEST_PICKS.min, CHEST_PICKS.max), x, z, previousZ: z });
-                }
-                kills++;
-                score += definition.xp * SCORE_PER_XP;
-                horde.remove(index, 'died');
-            } else if (z < LEAK_Z) {
-                lost += definition.leakCost;
-                horde.remove(index, 'removed');
+            if (hp > 0) {
+                continue;
             }
-        }
-        if (lost === 0) {
-            return;
-        }
 
-        lives = Math.max(0, lives - lost);
-        onEvent({ kind: 'leaked', cost: lost });
-        if (lives > 0) {
-            for (let index = horde.enemies.length - 1; index >= 0; index--) {
-                horde.remove(index, 'removed');
+            dropOrb('xp', definition.xp, x, z);
+            if (definition.boss) {
+                dropOrb('chest', rng.int(CHEST_PICKS.min, CHEST_PICKS.max), x, z);
             }
-            combat.dropEnemyProjectiles();
+            kills++;
+            score += definition.xp * SCORE_PER_XP;
+            horde.remove(index);
         }
     }
 
+    function dropOrb(kind: Orb['kind'], value: number, x: number, z: number) {
+        orbs.push({ kind, value, age: 0, x, z, previousX: x, previousZ: z });
+    }
+
     function tickOrbs(deltaTime: number) {
-        const reach = PICKUP_RADIUS * squad.pickupRadiusMultiplier;
-        const side = squad.halfWidth + reach;
+        const targetZ = SQUAD_Z - squad.depth / 2;
+        const step = ORB_PULL_SPEED * deltaTime;
         for (let index = orbs.length - 1; index >= 0; index--) {
             const orb = orbs[index]!;
+            orb.previousX = orb.x;
             orb.previousZ = orb.z;
-            orb.z -= ORB_FALL_SPEED * deltaTime;
-            const collected =
-                Math.abs(orb.x - squad.x) <= side && orb.z <= SQUAD_Z + reach && orb.z >= SQUAD_Z - squad.depth - reach;
-            if (collected) {
+            orb.age += deltaTime;
+            if (orb.age < ORB_POP_TIME) {
+                continue;
+            }
+
+            const deltaX = squad.x - orb.x;
+            const deltaZ = targetZ - orb.z;
+            const distance = Math.hypot(deltaX, deltaZ);
+            if (distance <= step) {
                 collect(orb);
-            }
-            if (collected || orb.z < LEAK_Z) {
                 removeAt(orbs, index);
+                continue;
             }
+
+            orb.x += (deltaX / distance) * step;
+            orb.z += (deltaZ / distance) * step;
         }
     }
 
@@ -146,11 +145,8 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         projectiles: combat.projectiles,
         orbs,
         progression: progression as ProgressionView,
-        get lives() {
-            return lives;
-        },
         get over() {
-            return lives <= 0;
+            return over;
         },
         get paused() {
             return isPaused();
@@ -169,6 +165,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         },
         steer: squad.steer,
         choose,
+        suspend,
         tick,
     };
 }

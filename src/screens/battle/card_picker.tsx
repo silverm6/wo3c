@@ -2,7 +2,8 @@ import './card_picker.css';
 import { For, Show } from 'solid-js';
 import { SQUAD_UNITS } from '@/rulebook/squad';
 import { describeStat } from '@/rulebook/stats';
-import { GLOBALS, type Rarity } from '@/rulebook/upgrades';
+import { GLOBALS, PERKS, type GlobalId, type Rarity } from '@/rulebook/upgrades';
+import { globalIcon, HEAL_ICON, perkIcon, uniqueIcon, unitIcon } from '@/screens/battle/icons';
 import { StatIcon, type GlyphId } from '@/screens/battle/stat_icon';
 import type { Card } from '@/sim/progression';
 
@@ -16,8 +17,15 @@ interface CardFace {
     title: string;
     effect: string;
     rarity: Rarity['id'];
-    initial: string | undefined;
+    icon: string;
     glyph: GlyphId | undefined;
+}
+
+function describeGlobal(id: GlobalId, amount: number) {
+    const { stat, only } = GLOBALS[id];
+    const effect = describeStat(stat, amount);
+
+    return only === 'ranged' ? `${effect} for ranged units` : effect;
 }
 
 function describe(card: Card): CardFace {
@@ -28,7 +36,7 @@ function describe(card: Card): CardFace {
                 title: SQUAD_UNITS[card.unit].name,
                 effect: 'Joins the squad',
                 rarity: 'common',
-                initial: SQUAD_UNITS[card.unit].name[0],
+                icon: unitIcon(card.unit),
                 glyph: undefined,
             };
         case 'reinforce':
@@ -37,25 +45,34 @@ function describe(card: Card): CardFace {
                 title: SQUAD_UNITS[card.unit].name,
                 effect: `+${card.amount} in squad`,
                 rarity: 'common',
-                initial: SQUAD_UNITS[card.unit].name[0],
+                icon: unitIcon(card.unit),
                 glyph: undefined,
             };
         case 'train':
             return {
-                kind: 'Train',
-                title: SQUAD_UNITS[card.unit].name,
+                kind: SQUAD_UNITS[card.unit].name,
+                title: PERKS[card.perk].name,
                 effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
-                initial: SQUAD_UNITS[card.unit].name[0],
+                icon: perkIcon(card.perk),
                 glyph: card.perk,
+            };
+        case 'unique':
+            return {
+                kind: SQUAD_UNITS[card.unit].name,
+                title: SQUAD_UNITS[card.unit].unique.name,
+                effect: SQUAD_UNITS[card.unit].unique.effect,
+                rarity: 'epic',
+                icon: uniqueIcon(card.unit),
+                glyph: 'unique',
             };
         case 'global':
             return {
-                kind: 'Squad upgrade',
+                kind: 'Global',
                 title: GLOBALS[card.global].name,
-                effect: describeStat(GLOBALS[card.global].stat, card.amount),
+                effect: describeGlobal(card.global, card.amount),
                 rarity: card.rarity.id,
-                initial: undefined,
+                icon: globalIcon(card.global),
                 glyph: GLOBALS[card.global].stat,
             };
         case 'heal':
@@ -64,15 +81,15 @@ function describe(card: Card): CardFace {
                 title: 'Heal',
                 effect: 'Restores the squad',
                 rarity: 'common',
-                initial: undefined,
-                glyph: 'heal',
+                icon: HEAL_ICON,
+                glyph: undefined,
             };
     }
 }
 
 export function CardPicker(props: CardPickerProps) {
     return (
-        <div class="card-picker">
+        <div class="overlay card-picker">
             <div class="card-picker-heading">Choose one</div>
             <div class="card-row">
                 <For each={props.cards}>
@@ -89,19 +106,8 @@ export function CardPicker(props: CardPickerProps) {
                             >
                                 <span class="card-kind">{face.kind}</span>
                                 <span class="card-art">
-                                    <span class="card-icon">
-                                        <Show
-                                            when={face.initial}
-                                            fallback={
-                                                <span class="card-glyph">
-                                                    <StatIcon glyph={face.glyph ?? 'heal'} />
-                                                </span>
-                                            }
-                                        >
-                                            <span class="card-initial">{face.initial}</span>
-                                        </Show>
-                                    </span>
-                                    <Show when={face.initial ? face.glyph : undefined}>
+                                    <img class="card-icon" src={face.icon} alt="" draggable={false} />
+                                    <Show when={face.glyph}>
                                         {(glyph) => (
                                             <span class="card-badge">
                                                 <StatIcon glyph={glyph()} />

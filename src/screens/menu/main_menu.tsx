@@ -2,9 +2,10 @@ import '@fontsource/marcellus/400.css';
 import '@fontsource/cinzel-decorative/700.css';
 import './main_menu.css';
 import { createSignal } from 'solid-js';
-import chainRattleUrl from '../../../assets/sfx/chain_rattle.wav';
+import type { Sfx } from '@/audio/sfx';
 
 interface MainMenuProps {
+    sfx: Sfx;
     onPlay: () => void;
 }
 
@@ -12,7 +13,7 @@ export function MainMenu(props: MainMenuProps) {
     const [leaving, setLeaving] = createSignal(false);
 
     function play() {
-        void new Audio(chainRattleUrl).play();
+        props.sfx.play('start');
         setLeaving(true);
     }
 
@@ -35,14 +36,11 @@ export function MainMenu(props: MainMenuProps) {
                     <span />
                 </div>
             </div>
-            <div class="menu-actions">
-                <div class="menu-button">
-                    <button id="play" type="button" disabled={leaving()} onClick={play}>
-                        <span class="label">Play</span>
-                    </button>
-                </div>
+            <div class="menu-button">
+                <button id="play" type="button" disabled={leaving()} onClick={play}>
+                    <span>Play</span>
+                </button>
             </div>
-            <div class="menu-curtain" />
         </div>
     );
 }

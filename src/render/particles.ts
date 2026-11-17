@@ -108,14 +108,16 @@ export function createParticles(scene: Scene, tilt: number) {
         batch.add(x, y, z, size, size, 1, color);
     }
 
-    function dispose() {
-        mesh.dispose();
-        material.dispose();
-        texture.dispose();
+    function clear() {
+        particles.length = 0;
+        batch.clear();
+        batch.flush();
     }
 
-    return { burst, sync, glow, flush: batch.flush, dispose };
+    return { burst, sync, glow, flush: batch.flush, clear };
 }
+
+export type Particles = ReturnType<typeof createParticles>;
 
 function createGlowTexture(scene: Scene) {
     const texture = new DynamicTexture('particle-glow', GLOW_PIXELS, scene, false);

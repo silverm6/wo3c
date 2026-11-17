@@ -1,4 +1,5 @@
 import type { Scene } from '@babylonjs/core/scene';
+import type { Sfx } from '@/audio/sfx';
 import type { UnitLoader } from '@/render/unit_loader';
 
 export interface Screen {
@@ -11,4 +12,5 @@ export interface ScreenContext {
     scene: Scene;
     ui: HTMLElement;
     loadUnit: UnitLoader;
+    sfx: Sfx;
 }

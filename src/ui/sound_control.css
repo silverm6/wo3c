@@ -1,0 +1,64 @@
+.sound-control {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: flex;
+    align-items: center;
+    padding: 4px;
+    border: 1px solid var(--gold-lo);
+    border-radius: 8px;
+    background: #0b0806cc;
+    pointer-events: auto;
+}
+
+.sound-slider {
+    width: 96px;
+    margin: 0 8px;
+    accent-color: var(--gold);
+    cursor: pointer;
+    transition: 0.2s ease;
+    transition-property: width, margin, opacity;
+}
+
+@media (hover: hover) {
+    .sound-control:not(:hover, :focus-within) .sound-slider {
+        width: 0;
+        margin: 0;
+        opacity: 0;
+    }
+}
+
+.sound-mute {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--gold);
+    cursor: pointer;
+}
+
+.sound-mute:hover,
+.sound-mute:focus-visible {
+    color: var(--gold-hi);
+    background: #e9c46a26;
+    outline: none;
+}
+
+.sound-mute svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sound-mute .sound-speaker {
+    fill: currentColor;
+    stroke: none;
+}

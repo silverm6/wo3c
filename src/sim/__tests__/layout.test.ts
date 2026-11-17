@@ -7,10 +7,10 @@ describe('layoutFormation', () => {
         ...Array.from({ length: 7 }, () => ({ radius: 0.5, front: true })),
         ...Array.from({ length: 5 }, () => ({ radius: 0.3, front: false })),
     ];
-    const { slots, halfWidth, depth } = layoutFormation(members, 4);
+    const { slots, halfWidth, depth } = layoutFormation(members, 4, 8);
 
     it('keeps every row inside the width and centred', () => {
-        expect(halfWidth).toBeLessThanOrEqual(2);
+        expect(halfWidth).toBeLessThanOrEqual(4);
         for (const [index, slot] of slots.entries()) {
             expect(Math.abs(slot.x) + members[index]!.radius).toBeLessThanOrEqual(halfWidth + 1e-9);
         }
@@ -21,6 +21,19 @@ describe('layoutFormation', () => {
         const back = slots.slice(7).map((slot) => slot.z);
         expect(Math.min(...front)).toBeGreaterThan(Math.max(...back));
         expect(depth).toBeGreaterThan(0);
+    });
+
+    it('keeps every front unit in the first row', () => {
+        expect(slots.slice(0, 7).every((slot) => slot.firstRow)).toBe(true);
+        expect(slots.slice(7).some((slot) => slot.firstRow)).toBe(false);
+    });
+
+    it('holds front units that do not fit the first row in reserve behind the back line', () => {
+        const crowded = layoutFormation(members, 4, 4).slots;
+        const reserve = crowded.slice(0, 7).filter((slot) => !slot.firstRow);
+        const back = crowded.slice(7);
+        expect(reserve).toHaveLength(4);
+        expect(Math.max(...reserve.map((slot) => slot.z))).toBeLessThan(Math.min(...back.map((slot) => slot.z)));
     });
 
     it('does not overlap members', () => {

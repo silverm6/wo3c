@@ -46,20 +46,20 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
     material.useAlphaFromDiffuseTexture = true;
     material.backFaceCulling = false;
 
-    const meshes = Array.from({ length: DIGITS }, (_, digit) => {
+    const batches = Array.from({ length: DIGITS }, (_, digit) => {
         const mesh = CreatePlane(`digit-${digit}`, { size: 1 }, scene);
         const uvs = mesh.getVerticesData(VertexBuffer.UVKind)!;
         for (let index = 0; index < uvs.length; index += 2) {
             uvs[index] = (digit + uvs[index]!) / DIGITS;
         }
+
         mesh.setVerticesData(VertexBuffer.UVKind, uvs);
         mesh.material = material;
         mesh.isPickable = false;
         mesh.renderingGroupId = OVERLAY_GROUP;
 
-        return mesh;
+        return createInstanceBatch(mesh, tilt);
     });
-    const batches = meshes.map((mesh) => createInstanceBatch(mesh, tilt));
     const numbers: FloatingNumber[] = [];
 
     function add(x: number, y: number, z: number, amount: number, { size, life, color }: NumberStyle) {
@@ -107,16 +107,18 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
         }
     }
 
-    function dispose() {
-        for (const mesh of meshes) {
-            mesh.dispose();
+    function clear() {
+        numbers.length = 0;
+        for (const batch of batches) {
+            batch.clear();
+            batch.flush();
         }
-        material.dispose();
-        texture.dispose();
     }
 
-    return { add, sync, dispose };
+    return { add, sync, clear };
 }
+
+export type DamageNumbers = ReturnType<typeof createDamageNumbers>;
 
 function scaleAt(progress: number) {
     if (progress < POP_END) {
@@ -161,11 +163,7 @@ function createDigitAtlas(scene: Scene) {
     }
 
     draw();
-    void document.fonts.load(FONT).then(() => {
-        if (texture.getInternalTexture()) {
-            draw();
-        }
-    });
+    void document.fonts.load(FONT).then(draw);
 
     return texture;
 }

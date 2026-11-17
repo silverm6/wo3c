@@ -14,10 +14,15 @@ export function createLighting(scene: Scene) {
     sun.intensity = 1.6;
     sun.diffuse = new Color3(1, 0.78, 0.55);
 
+    function setEnabled(enabled: boolean) {
+        ambient.setEnabled(enabled);
+        sun.setEnabled(enabled);
+    }
+
     function dispose() {
         sun.dispose();
         ambient.dispose();
     }
 
-    return { dispose };
+    return { setEnabled, dispose };
 }

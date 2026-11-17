@@ -1,0 +1,47 @@
+.loading {
+    gap: 14px;
+    background: var(--ink);
+    color: var(--gold);
+    pointer-events: auto;
+    transition: opacity 0.5s ease;
+}
+
+.loading-done {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.loading-label {
+    letter-spacing: 0.24em;
+    text-indent: 0.24em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+}
+
+.loading-bar {
+    position: relative;
+    width: min(320px, 70vw);
+    height: 6px;
+    overflow: hidden;
+    border: 1px solid var(--gold-lo);
+    border-radius: 4px;
+    background: #000;
+}
+
+.loading-bar-busy::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, #fff4d2cc, transparent);
+    animation: loading-sweep 1.2s linear infinite;
+}
+
+@keyframes loading-sweep {
+    from {
+        transform: translateX(-100%);
+    }
+
+    to {
+        transform: translateX(100%);
+    }
+}
