@@ -48,6 +48,19 @@
     animation: logo-in 1.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both;
 }
 
+.menu-war {
+    position: relative;
+    width: clamp(150px, 26vw, 340px);
+    margin-bottom: -0.04em;
+    pointer-events: none;
+    user-select: none;
+}
+
+.menu-war img {
+    position: absolute;
+    max-width: none;
+}
+
 .menu-logo-pre {
     margin-bottom: 0.2em;
     font-size: clamp(15px, 2.4vw, 32px);

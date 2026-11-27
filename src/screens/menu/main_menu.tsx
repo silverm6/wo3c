@@ -1,6 +1,7 @@
 import '@fontsource/marcellus/400.css';
 import '@fontsource/cinzel-decorative/700.css';
 import './main_menu.css';
+import { WarLettering } from './war_lettering';
 import { createSignal } from 'solid-js';
 import type { Sfx } from '@/audio/sfx';
 
@@ -27,7 +28,8 @@ export function MainMenu(props: MainMenuProps) {
         <div id="menu" classList={{ leaving: leaving() }} onTransitionEnd={onFadeEnd}>
             <div class="menu-title">
                 <div class="menu-logo">
-                    <span class="menu-logo-pre">War of the</span>
+                    <WarLettering />
+                    <span class="menu-logo-pre">of the</span>
                     <span class="menu-logo-main" data-text="Three Crowns">
                         <span>Three Crowns</span>
                     </span>
