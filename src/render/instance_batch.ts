@@ -15,6 +15,7 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
     let count = 0;
 
     mesh.alwaysSelectAsActiveMesh = true;
+    mesh.doNotSyncBoundingInfo = true;
     grow(START_CAPACITY);
 
     function grow(size: number) {
@@ -33,7 +34,16 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         count = 0;
     }
 
-    function add(x: number, y: number, z: number, scaleX: number, scaleY: number, scaleZ: number, color: Color3) {
+    function add(
+        x: number,
+        y: number,
+        z: number,
+        scaleX: number,
+        scaleY: number,
+        scaleZ: number,
+        color: Color3,
+        alpha = 1,
+    ) {
         if (count === capacity) {
             grow(capacity * 2);
         }
@@ -55,7 +65,7 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         colors[tint] = color.r;
         colors[tint + 1] = color.g;
         colors[tint + 2] = color.b;
-        colors[tint + 3] = 1;
+        colors[tint + 3] = alpha;
 
         count++;
     }
@@ -70,8 +80,9 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         forwardX: number,
         forwardZ: number,
         color: Color3,
+        alpha = 1,
     ) {
-        add(x, y, z, 0, scaleY, 0, color);
+        add(x, y, z, 0, scaleY, 0, color, alpha);
         const matrix = (count - 1) * MATRIX_SIZE;
         matrices[matrix] = forwardZ * scaleX;
         matrices[matrix + 2] = -forwardX * scaleX;
@@ -84,6 +95,9 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         mesh.thinInstanceCount = count;
         mesh.thinInstanceBufferUpdated('matrix');
         mesh.thinInstanceBufferUpdated('color');
+        if (count > 0) {
+            mesh.thinInstanceRefreshBoundingInfo();
+        }
     }
 
     return { clear, add, addTurned, flush };

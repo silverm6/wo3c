@@ -130,7 +130,7 @@ describe('createCombat', () => {
         horde.spawn('abomination', 0, 0.5, EASY_SCALING, 1);
         combat.rebuild();
         combat.attack(member, horde.enemies[0]!);
-        member.hp = 0;
+        member.alive = false;
         fly(1);
 
         expect(hits).toHaveLength(0);

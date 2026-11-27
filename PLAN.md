@@ -8,7 +8,10 @@ along the bottom. Survive as long as you can and chase a high score. The run end
 - **Squad:** sits near the bottom in formation, melee in front and ranged behind. Melee units only ever stand in
   the first row, which may be as wide as the field; any that do not fit wait in reserve behind the ranged rows
   and step forward when a front unit dies. The keyboard slides it left and
-  right. Units attack whatever is in range on their own. A unit that dies is gone for good; only Recruit and
+  right. Units attack whatever is in range on their own. Each unit type shares one health pool, the sum of its
+  living bodies, with one health bar over the group: a hit on any body comes off the pool, and every time the pool
+  loses one body's worth, the body that took the hit dies and the bar rescales to the bodies left (three archers
+  lose one at 66% and the next at 50% of the rescaled bar). A unit that dies is gone for good; only Recruit and
   Reinforce cards add bodies. Nothing revives a unit. When the last unit dies the run ends with your score.
 - **The line:** enemies can never cross the line in front of the squad's first row. Melee enemies fight only the
   first row, so the front line tanks and the rows behind are safe from melee until it falls. Ranged enemies stop at
@@ -30,9 +33,10 @@ along the bottom. Survive as long as you can and chase a high score. The run end
 - **Card kinds:**
     - **Recruit** a new unit type (rare).
     - **Reinforce** a unit type with one more batch of bodies.
-    - **Item for one unit type**, named after Warcraft III items: Claws of Attack (damage), Gloves of Haste (attack
-      speed), Periapt of Vitality (health), Ring of Protection (armor), Goblin Night Scope (range), Orb of Fire
-      (splash).
+    - **Item for one unit type**: every unit type has its own item per stat it can train, named after the
+      fitting Warcraft III item, research or ability and never shared with another unit type or a squad item
+      (`items` in `src/rulebook/squad.ts`). For example Footmen get Iron Forged Swords, Gloves of Haste, Periapt of
+      Vitality and Iron Plating; Archers get Strength of the Moon, Slippers of Agility and Goblin Night Scope.
     - **Item for the whole squad**, always a different item from the per-unit one: Warsong Battle Drums (damage),
       Ancient Janggo of Endurance (attack speed), Lion Horn of Stormwind (armor), Improved Bows (range, ranged units only, offered only when the squad has one), Inferno Stone (splash),
       Assassin's Blade (crit), Orb of Corruption (armor penetration), Tome of Experience (XP), Scourge Bone Chimes
@@ -86,7 +90,7 @@ Every one-sided squad has a wave that beats it:
    so far, so swing timing and balance still need a pass at full speed.
 4. **Game UI** (built, needs a real-time play-test): `src/screens/battle/` has the HUD (XP bar, score, time,
    owned squad item slots as icon tiles), the card picker, and a game over screen with a
-   high score saved in `localStorage`. Escape or P opens a pause menu (`pause_menu.tsx`: Resume, Restart, Menu) that
+   high score saved in `localStorage`. Escape opens a pause menu (`pause_menu.tsx`: Resume, Restart, Menu) that
    suspends the sim; it does not open over the card picker or the game over screen. Stats use the glyphs in `stat_icon.tsx`. Cards and item slots show placeholder
    Warcraft III icons from `assets/icons/`, pulled out of a local install by `pnpm icons`
    (`scripts/import_icons.ts`, with its own MPQ reader in `scripts/mpq.ts`). They are looked up in
@@ -107,7 +111,8 @@ Every one-sided squad has a wave that beats it:
    a red flash when a squad unit dies, and sounds. The sounds are placeholder Warcraft III
    samples in `assets/sfx/`, pulled out of a local install by `pnpm sounds` (`scripts/import_sounds.ts`; the MPQ
    reader in `scripts/mpq.ts` and `scripts/mpq_audio.ts` is our own). `src/audio/sfx.ts` loads them at startup,
-   picks a random take and pitch per play, and carries the TODO to replace them. Every unit has a `weapon`
+   picks a random take and pitch per play, and carries the TODO to replace them. Each enemy type and each squad unit type plays
+   its own Warcraft III death sound (`src/audio/death_sounds.ts`). Every unit has a `weapon`
    (blade, axe, club, claw, arrow, glaive, hammer, boulder, frost) and `src/audio/weapon_sounds.ts` maps it to a
    launch sound, played when a projectile is released, and an impact sound, played on each hit. Every projectile is
    drawn with its Warcraft III missile (arrow, glaive, hammer, boulder, frost shard): `pnpm missiles` exports each

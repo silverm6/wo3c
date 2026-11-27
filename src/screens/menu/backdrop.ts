@@ -8,6 +8,7 @@ import '@babylonjs/core/Particles/particleSystemComponent';
 import { Scene } from '@babylonjs/core/scene';
 import type { ModelId } from '@/rulebook/models';
 import type { ScreenContext } from '@/engine/screen';
+import { createBlobShadows } from '@/render/blob_shadows';
 import { createLighting } from '@/render/lighting';
 import { createTerrain, patchNoise, type TileId } from '@/render/terrain';
 import { createUnitViews, headingOf, type UnitViews } from '@/render/unit_views';
@@ -115,7 +116,8 @@ export async function loadMenuBackdrop({ scene, loadUnit }: ScreenContext) {
 function createMenuBackdrop(scene: Scene, armies: LoadedArmy[]) {
     const environment = createEnvironment(scene);
     const embers = createEmbers(scene);
-    const views = createUnitViews<Moving>(scene);
+    const shadows = createBlobShadows(scene);
+    const views = createUnitViews<Moving>(scene, shadows);
     const marchers = spawnArmies(views, armies);
 
     function tick(deltaTime: number) {
@@ -139,6 +141,7 @@ function createMenuBackdrop(scene: Scene, armies: LoadedArmy[]) {
 
     function dispose() {
         views.dispose();
+        shadows.dispose();
         embers.dispose();
         environment.dispose();
     }

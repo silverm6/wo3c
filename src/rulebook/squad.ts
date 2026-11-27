@@ -22,18 +22,21 @@ export interface SquadUnitDefinition {
     attack: AttackKind;
     weapon: WeaponId;
     stats: CombatStats;
+    items: Partial<Record<UnitPerk, string>>;
     perks: UnitPerk[];
     unique: UniqueUpgrade;
 }
 
 type SquadUnitInput = UnitCombat &
-    Pick<SquadUnitDefinition, 'perks' | 'unique'> & {
+    Pick<SquadUnitDefinition, 'items' | 'unique'> & {
         unit: Pick<SquadUnitDefinition, 'name' | 'model' | 'line' | 'perPick'> &
             Partial<Pick<SquadUnitDefinition, 'scale'>>;
     };
 
-function squadUnit({ unit, perks, unique, ...combat }: SquadUnitInput): SquadUnitDefinition {
-    return { scale: 1, ...unit, perks, unique, ...resolveCombat(combat) };
+function squadUnit({ unit, items, unique, ...combat }: SquadUnitInput): SquadUnitDefinition {
+    const perks = Object.keys(items) as UnitPerk[];
+
+    return { scale: 1, ...unit, items, perks, unique, ...resolveCombat(combat) };
 }
 
 const squadUnits = {
@@ -42,7 +45,12 @@ const squadUnits = {
         body: { hp: 270, armorType: 'medium', armor: 2, radius: 0.35 },
         weapon: { attack: 'melee', id: 'blade' },
         hit: { damageType: 'normal', damage: 11, cooldown: 1 },
-        perks: ['damage', 'attackSpeed', 'hp', 'armor'],
+        items: {
+            damage: 'Iron Forged Swords',
+            attackSpeed: 'Gloves of Haste',
+            hp: 'Periapt of Vitality',
+            armor: 'Iron Plating',
+        },
         unique: { name: 'Defend', effect: '-20% damage from ranged attacks', add: { defend: 0.2 }, scale: {} },
     }),
     knights: squadUnit({
@@ -50,7 +58,13 @@ const squadUnits = {
         body: { hp: 660, armorType: 'heavy', armor: 5, radius: 0.45 },
         weapon: { attack: 'melee', id: 'blade' },
         hit: { damageType: 'normal', damage: 24, cooldown: 1.4, splash: 0.9, splashRatio: 0.5 },
-        perks: ['damage', 'attackSpeed', 'hp', 'armor', 'splash'],
+        items: {
+            damage: 'Mithril Forged Swords',
+            attackSpeed: 'Medallion of Courage',
+            hp: 'Helm of Valor',
+            armor: 'Mithril Plating',
+            splash: 'Cleaving Attack',
+        },
         unique: { name: 'Animal War Training', effect: '+30% health, +1 armor', add: { armor: 1 }, scale: { hp: 0.3 } },
     }),
     taurens: squadUnit({
@@ -58,7 +72,12 @@ const squadUnits = {
         body: { hp: 780, armorType: 'medium', armor: 2, radius: 0.55 },
         weapon: { attack: 'melee', id: 'club', range: 0.7 },
         hit: { damageType: 'normal', damage: 30, cooldown: 1.8, splash: 1.3, splashRatio: 0.6 },
-        perks: ['damage', 'attackSpeed', 'hp', 'splash'],
+        items: {
+            damage: 'Thorium Melee Weapons',
+            attackSpeed: 'Bloodlust',
+            hp: 'Belt of Giant Strength',
+            splash: 'War Stomp',
+        },
         unique: {
             name: 'Pulverize',
             effect: '+30% splash radius, +15% splash damage',
@@ -71,7 +90,7 @@ const squadUnits = {
         body: { hp: 720, armorType: 'heavy', armor: 3, radius: 0.55 },
         weapon: { attack: 'melee', id: 'club' },
         hit: { damageType: 'siege', damage: 34, cooldown: 1.7 },
-        perks: ['damage', 'attackSpeed', 'hp', 'armor'],
+        items: { damage: 'Strength of the Wild', attackSpeed: 'Roar', hp: 'Barkskin', armor: 'Reinforced Hides' },
         unique: {
             name: "Nature's Blessing",
             effect: '+1% health regen per second, +1 armor',
@@ -84,7 +103,7 @@ const squadUnits = {
         body: { hp: 135, armorType: 'light', radius: 0.33 },
         weapon: { attack: 'ranged', id: 'arrow', range: 7, projectileSpeed: 16 },
         hit: { damageType: 'pierce', damage: 13, cooldown: 1 },
-        perks: ['damage', 'attackSpeed', 'range'],
+        items: { damage: 'Strength of the Moon', attackSpeed: 'Slippers of Agility', range: 'Goblin Night Scope' },
         unique: { name: 'Marksmanship', effect: '+12% crit chance', add: { critChance: 0.12 }, scale: {} },
     }),
     huntresses: squadUnit({
@@ -92,7 +111,7 @@ const squadUnits = {
         body: { hp: 240, armorType: 'medium', armor: 1, radius: 0.45 },
         weapon: { attack: 'ranged', id: 'glaive', range: 5, projectileSpeed: 12 },
         hit: { damageType: 'normal', damage: 15, cooldown: 1.3, bounces: 2 },
-        perks: ['damage', 'attackSpeed', 'range'],
+        items: { damage: 'Improved Strength of the Moon', attackSpeed: "Boots of Quel'Thalas", range: 'Sentinel' },
         unique: { name: 'Moon Glaive', effect: '+1 bounce, +10% damage', add: { bounces: 1 }, scale: { damage: 0.1 } },
     }),
     griffins: squadUnit({
@@ -100,7 +119,12 @@ const squadUnits = {
         body: { hp: 390, armorType: 'heavy', armor: 1, radius: 0.6, flying: true },
         weapon: { attack: 'ranged', id: 'hammer', range: 5, projectileSpeed: 12 },
         hit: { damageType: 'magic', damage: 30, cooldown: 1.6, swing: 1 },
-        perks: ['damage', 'attackSpeed', 'range', 'hp'],
+        items: {
+            damage: 'Claws of Attack',
+            attackSpeed: 'Scroll of Haste',
+            range: 'Dwarven Long Rifles',
+            hp: 'Healthstone',
+        },
         unique: { name: 'Storm Hammers', effect: 'Attacks bounce to 1 more enemy', add: { bounces: 1 }, scale: {} },
     }),
     giants: squadUnit({
@@ -108,7 +132,12 @@ const squadUnits = {
         body: { hp: 900, armorType: 'fortified', armor: 2, radius: 0.8 },
         weapon: { attack: 'ranged', id: 'boulder', range: 6.5, projectileSpeed: 9 },
         hit: { damageType: 'siege', damage: 95, cooldown: 2.4, swing: 1, splash: 1.3, splashRatio: 1 },
-        perks: ['damage', 'attackSpeed', 'splash', 'hp'],
+        items: {
+            damage: 'Gauntlets of Ogre Strength',
+            attackSpeed: 'Berserk',
+            splash: 'Earthquake',
+            hp: 'Hardened Skin',
+        },
         unique: {
             name: 'War Club',
             effect: '+25% damage, +20% splash radius',

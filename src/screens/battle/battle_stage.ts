@@ -4,6 +4,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScreenContext } from '@/engine/screen';
+import { createBlobShadows } from '@/render/blob_shadows';
 import { createDamageNumbers } from '@/render/damage_numbers';
 import { createParticles } from '@/render/particles';
 import { instantiateUnit } from '@/render/unit_views';
@@ -22,11 +23,14 @@ export async function createBattleStage({ scene, loadUnit }: ScreenContext) {
     const containers = new Map(await Promise.all([...models].map(async (id) => [id, await loadUnit(id)] as const)));
     const battlefield = createBattlefield(scene);
     const markers = createMarkers(scene);
+    const shadows = createBlobShadows(scene);
     const particles = createParticles(scene, CAMERA_PITCH);
     const numbers = createDamageNumbers(scene, CAMERA_PITCH);
     const samples = [...containers.values()].map((container) => createSample(scene, container));
 
     markers.prime(PRIME_Y, PRIME_Z);
+    shadows.add(0, PRIME_Z, 1, 0, 1);
+    shadows.flush();
     particles.sync(0);
     particles.glow(0, PRIME_Y, PRIME_Z, 1, PRIME_COLOR);
     particles.flush();
@@ -47,12 +51,14 @@ export async function createBattleStage({ scene, loadUnit }: ScreenContext) {
 
     function park() {
         markers.clear();
+        shadows.clear();
+        shadows.flush();
         particles.clear();
         numbers.clear();
         battlefield.setEnabled(false);
     }
 
-    return { containers, battlefield, markers, particles, numbers, enter, park };
+    return { containers, battlefield, markers, shadows, particles, numbers, enter, park };
 }
 
 export type BattleStage = Awaited<ReturnType<typeof createBattleStage>>;

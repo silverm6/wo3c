@@ -29,6 +29,6 @@ export function preloadIcons() {
 
 export const unitIcon = (id: SquadUnitId) => icon('units', id);
 export const uniqueIcon = (id: SquadUnitId) => icon('uniques', id);
-export const perkIcon = (id: UnitPerk) => icon('perks', id);
+export const itemIcon = (unit: SquadUnitId, perk: UnitPerk) => icon('items', `${unit}_${perk}`);
 export const globalIcon = (id: GlobalId) => icon('globals', id);
 export const HEAL_ICON = icon('cards', 'heal');

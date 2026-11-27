@@ -2,8 +2,8 @@ import './card_picker.css';
 import { For, Show } from 'solid-js';
 import { SQUAD_UNITS } from '@/rulebook/squad';
 import { describeStat } from '@/rulebook/stats';
-import { GLOBALS, PERKS, type GlobalId, type Rarity } from '@/rulebook/upgrades';
-import { globalIcon, HEAL_ICON, perkIcon, uniqueIcon, unitIcon } from '@/screens/battle/icons';
+import { GLOBALS, type GlobalId, type Rarity } from '@/rulebook/upgrades';
+import { globalIcon, HEAL_ICON, itemIcon, uniqueIcon, unitIcon } from '@/screens/battle/icons';
 import { StatIcon, type GlyphId } from '@/screens/battle/stat_icon';
 import type { Card } from '@/sim/progression';
 
@@ -51,10 +51,10 @@ function describe(card: Card): CardFace {
         case 'train':
             return {
                 kind: SQUAD_UNITS[card.unit].name,
-                title: PERKS[card.perk].name,
+                title: SQUAD_UNITS[card.unit].items[card.perk]!,
                 effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
-                icon: perkIcon(card.perk),
+                icon: itemIcon(card.unit, card.perk),
                 glyph: card.perk,
             };
         case 'unique':

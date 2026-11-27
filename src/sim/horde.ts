@@ -29,6 +29,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
         };
         const enemy: Enemy = {
             kind: 'enemy',
+            id,
             definition,
             stats,
             x,
@@ -94,7 +95,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
         let nearest: SquadMember | undefined;
         let nearestDistance = Infinity;
         for (const member of squad) {
-            if (member.hp <= 0 || (frontRowOnly && !member.frontRow)) {
+            if (!member.alive || (frontRowOnly && !member.frontRow)) {
                 continue;
             }
 

@@ -37,6 +37,8 @@ const BOTTOM_RIGHT = 1;
 const QUAD_CORNERS = [0, 2, 1, 0, 3, 2];
 const ANISOTROPY = 8;
 
+export const TERRAIN_ALPHA_INDEX = 0;
+
 export function hashNoise(x: number, z: number, seed: number) {
     let hash = Math.imul(x, 0x27d4eb2d) ^ Math.imul(z, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1);
     hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
@@ -166,7 +168,7 @@ export function createTerrain(scene: Scene, options: TerrainOptions) {
     const mesh = new Mesh(name, scene);
     data.applyToMesh(mesh);
     mesh.material = material;
-    mesh.alphaIndex = 0;
+    mesh.alphaIndex = TERRAIN_ALPHA_INDEX;
     mesh.isPickable = false;
     mesh.freezeWorldMatrix();
 

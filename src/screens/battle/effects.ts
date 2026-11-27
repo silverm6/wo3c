@@ -1,5 +1,6 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Sfx } from '@/audio/sfx';
+import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '@/audio/death_sounds';
 import { WEAPON_SOUNDS } from '@/audio/weapon_sounds';
 import type { DamageNumbers, NumberStyle } from '@/render/damage_numbers';
 import type { Particles } from '@/render/particles';
@@ -95,7 +96,7 @@ export function createEffects({ particles, numbers, sfx, shake, squadX }: Effect
                 color: SQUAD_BURST,
             });
             shake(SHAKE_SQUAD_DEATH);
-            sfx.play('squadDeath');
+            sfx.play(SQUAD_DEATH_SOUNDS[unit.owned.id]);
             return;
         }
 
@@ -115,7 +116,7 @@ export function createEffects({ particles, numbers, sfx, shake, squadX }: Effect
             ring(unit.x, unit.z, 48, 10, 1, BOSS_BURST);
         }
         shake(boss ? SHAKE_BOSS_DEATH : SHAKE_DEATH);
-        sfx.play(boss ? 'bossDeath' : 'death');
+        sfx.play(ENEMY_DEATH_SOUNDS[unit.id]);
     }
 
     function ring(x: number, z: number, count: number, speed: number, life: number, color: Color3) {

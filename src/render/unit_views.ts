@@ -8,6 +8,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
 import type { Moving } from '@/sim/entities';
+import type { BlobShadows } from '@/render/blob_shadows';
 import { removeAt } from '@/util/remove_at';
 
 interface Clips {
@@ -22,6 +23,7 @@ interface UnitView {
     entry: InstantiatedEntries;
     meshes: AbstractMesh[];
     clips: Clips;
+    footprint: number;
     flashFor: number;
     playing: AnimationGroup | undefined;
     busyFor: number;
@@ -31,6 +33,7 @@ interface UnitView {
 interface Corpse {
     view: UnitView;
     timeLeft: number;
+    life: number;
 }
 
 export interface UnitViewOptions {
@@ -44,12 +47,14 @@ const CORPSE_TIME = 2.5;
 const FLASH_TIME = 0.14;
 const FLASH_ALPHA = 0.75;
 const DISPOSED_PER_FRAME = 2;
+const FOOTPRINT_SHARE = 0.32;
+const footprints = new WeakMap<AssetContainer, number>();
 
 // Every unit is a full model copy with its own skeleton and animation groups. That costs several
 // draw calls and a skeleton update per unit, so it stops scaling somewhere around 100-200 units.
 // If crowds get slower than that, bake each unit type's clips into a vertex animation texture
 // and draw each type as thin instances (BakedVertexAnimationManager). Only this file changes.
-export function createUnitViews<T extends Moving>(scene: Scene) {
+export function createUnitViews<T extends Moving>(scene: Scene, shadows: BlobShadows) {
     const views = new Map<T, UnitView>();
     const corpses: Corpse[] = [];
 
@@ -67,6 +72,7 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
             entry,
             meshes,
             clips,
+            footprint: footprintOf(container, meshes, scale),
             flashFor: 0,
             playing: undefined,
             busyFor: 0,
@@ -124,14 +130,17 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
         view.playing?.stop();
         death.start(false);
         view.playing = death;
-        corpses.push({ view, timeLeft: Math.min(death.getLength(), CORPSE_TIME) });
+        const life = Math.min(death.getLength(), CORPSE_TIME);
+        corpses.push({ view, timeLeft: life, life });
     }
 
     function sync(alpha: number, deltaTime: number) {
+        shadows.clear();
         for (const [unit, view] of views) {
             const { position, rotation } = view.holder;
             position.x = unit.previousX + (unit.x - unit.previousX) * alpha;
             position.z = unit.previousZ + (unit.z - unit.previousZ) * alpha;
+            shadows.add(position.x, position.z, view.footprint, position.y, 1);
             fadeFlash(view, deltaTime);
 
             view.busyFor = Math.max(0, view.busyFor - deltaTime);
@@ -155,14 +164,21 @@ export function createUnitViews<T extends Moving>(scene: Scene) {
             if (corpse.timeLeft <= 0) {
                 disposeView(corpse.view);
                 removeAt(corpses, index);
+                continue;
             }
+
+            const { position } = corpse.view.holder;
+            shadows.add(position.x, position.z, corpse.view.footprint, position.y, corpse.timeLeft / corpse.life);
         }
+        shadows.flush();
     }
 
     function dispose() {
         const retired = [...views.values(), ...corpses.map((corpse) => corpse.view)];
         views.clear();
         corpses.length = 0;
+        shadows.clear();
+        shadows.flush();
         for (const view of retired) {
             view.playing?.stop();
             view.holder.setEnabled(false);
@@ -202,6 +218,33 @@ function fadeFlash(view: UnitView, deltaTime: number) {
         mesh.overlayAlpha = (FLASH_ALPHA * view.flashFor) / FLASH_TIME;
         mesh.renderOverlay = view.flashFor > 0;
     }
+}
+
+function footprintOf(container: AssetContainer, meshes: AbstractMesh[], scale: number) {
+    let footprint = footprints.get(container);
+    if (footprint === undefined) {
+        footprint = measureFootprint(meshes) / scale;
+        footprints.set(container, footprint);
+    }
+
+    return footprint * scale;
+}
+
+function measureFootprint(meshes: AbstractMesh[]) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const mesh of meshes) {
+        mesh.computeWorldMatrix(true);
+        const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
+        minX = Math.min(minX, minimumWorld.x);
+        maxX = Math.max(maxX, maximumWorld.x);
+        minZ = Math.min(minZ, minimumWorld.z);
+        maxZ = Math.max(maxZ, maximumWorld.z);
+    }
+
+    return ((maxX - minX + maxZ - minZ) / 2) * FOOTPRINT_SHARE;
 }
 
 function disposeView(view: UnitView) {

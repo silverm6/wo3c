@@ -1,12 +1,13 @@
 import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '@/rulebook/rules';
 import { SQUAD_UNIT_IDS } from '@/rulebook/squad';
 import type { Combat } from '@/sim/combat';
-import type { Emit, SquadMember } from '@/sim/entities';
+import { groupMaxHp, livingIn, type Emit, type SquadGroup, type SquadMember } from '@/sim/entities';
 import { layoutFormation } from '@/sim/formation';
 import type { Progression } from '@/sim/progression';
 
 export function createSquad(progression: Progression, emit: Emit) {
     const members: SquadMember[] = [];
+    const groups: SquadGroup[] = [];
     let x = 0;
     let direction = 0;
     let halfWidth = 0;
@@ -17,19 +18,18 @@ export function createSquad(progression: Progression, emit: Emit) {
     function sync() {
         for (const owned of progression.units) {
             const stats = progression.unitStats(owned);
-            let bodies = 0;
-            for (const member of members) {
-                if (member.owned === owned) {
-                    bodies++;
-                    member.hp *= stats.hp / member.stats.hp;
-                    member.stats = stats;
-                }
+            const group = groupOf(owned, stats.hp);
+            group.hp *= stats.hp / group.bodyHp;
+            group.bodyHp = stats.hp;
+            for (const member of group.members) {
+                member.stats = stats;
             }
 
-            for (; bodies < owned.bodies; bodies++) {
+            for (let bodies = group.members.length; bodies < owned.bodies; bodies++) {
                 const member: SquadMember = {
                     kind: 'squad',
                     owned,
+                    group,
                     stats,
                     x,
                     z: SQUAD_Z,
@@ -37,7 +37,7 @@ export function createSquad(progression: Progression, emit: Emit) {
                     previousZ: SQUAD_Z,
                     velocityX: 0,
                     velocityZ: 0,
-                    hp: stats.hp,
+                    alive: true,
                     cooldown: 0,
                     strike: undefined,
                     slotX: 0,
@@ -45,10 +45,22 @@ export function createSquad(progression: Progression, emit: Emit) {
                     frontRow: false,
                 };
                 members.push(member);
+                group.members.push(member);
+                group.hp += stats.hp;
                 emit({ kind: 'spawned', unit: member });
             }
         }
         layout();
+    }
+
+    function groupOf(owned: SquadGroup['owned'], bodyHp: number) {
+        let group = groups.find((candidate) => candidate.owned === owned);
+        if (!group) {
+            group = { owned, members: [], bodyHp, hp: 0 };
+            groups.push(group);
+        }
+
+        return group;
     }
 
     function layout() {
@@ -74,10 +86,14 @@ export function createSquad(progression: Progression, emit: Emit) {
         const target = Math.min(limit, Math.max(-limit, x + direction * step));
         x += Math.min(step, Math.max(-step, target - x));
 
+        for (const group of groups) {
+            const regen = group.members[0]?.stats.regen ?? 0;
+            const max = groupMaxHp(group);
+            group.hp = Math.min(max, group.hp + max * regen * deltaTime);
+        }
+
         const follow = SQUAD_SPEED * FOLLOW_SPEED_RATIO;
         for (const member of members) {
-            const { hp, regen } = member.stats;
-            member.hp = Math.min(hp, member.hp + hp * regen * deltaTime);
             const deltaX = x + member.slotX - member.x;
             const deltaZ = SQUAD_Z + member.slotZ - member.z;
             const distance = Math.hypot(deltaX, deltaZ);
@@ -90,7 +106,7 @@ export function createSquad(progression: Progression, emit: Emit) {
     function attack(deltaTime: number, combat: Combat) {
         for (const member of members) {
             member.cooldown = Math.max(0, member.cooldown - deltaTime);
-            if (member.hp <= 0 || member.cooldown > 0) {
+            if (!member.alive || member.cooldown > 0) {
                 continue;
             }
 
@@ -105,8 +121,9 @@ export function createSquad(progression: Progression, emit: Emit) {
         let fallen = 0;
         for (let index = members.length - 1; index >= 0; index--) {
             const member = members[index]!;
-            if (member.hp <= 0) {
+            if (!member.alive) {
                 members.splice(index, 1);
+                member.group.members.splice(member.group.members.indexOf(member), 1);
                 member.owned.bodies--;
                 fallen++;
                 emit({ kind: 'died', unit: member });
@@ -119,13 +136,14 @@ export function createSquad(progression: Progression, emit: Emit) {
     }
 
     function heal() {
-        for (const member of members) {
-            member.hp = member.stats.hp;
+        for (const group of groups) {
+            group.hp = livingIn(group) * group.bodyHp;
         }
     }
 
     return {
         members,
+        groups,
         get x() {
             return x;
         },

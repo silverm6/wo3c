@@ -141,6 +141,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
 
     return {
         squad: squad.members,
+        squadGroups: squad.groups,
         enemies: horde.enemies,
         projectiles: combat.projectiles,
         orbs,

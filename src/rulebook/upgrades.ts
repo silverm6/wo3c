@@ -15,17 +15,16 @@ export const RARITIES: [Rarity, ...Rarity[]] = [
 ];
 
 export interface UnitPerkDefinition {
-    name: string;
     amount: number;
 }
 
 const perks = {
-    damage: { name: 'Claws of Attack', amount: 0.15 },
-    attackSpeed: { name: 'Gloves of Haste', amount: 0.15 },
-    hp: { name: 'Periapt of Vitality', amount: 0.2 },
-    armor: { name: 'Ring of Protection', amount: 1 },
-    range: { name: 'Goblin Night Scope', amount: 0.1 },
-    splash: { name: 'Orb of Fire', amount: 0.15 },
+    damage: { amount: 0.15 },
+    attackSpeed: { amount: 0.15 },
+    hp: { amount: 0.2 },
+    armor: { amount: 1 },
+    range: { amount: 0.1 },
+    splash: { amount: 0.15 },
 } satisfies Partial<Record<StatId, UnitPerkDefinition>>;
 
 export type UnitPerk = keyof typeof perks;

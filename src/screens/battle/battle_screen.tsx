@@ -33,9 +33,9 @@ export function createBattleScreen(
     stage: BattleStage,
     { onRestart, onExit }: BattleScreenOptions,
 ) {
-    const { battlefield, markers, particles, numbers, containers } = stage;
+    const { battlefield, markers, shadows, particles, numbers, containers } = stage;
     stage.enter();
-    const views = createUnitViews<Unit>(scene);
+    const views = createUnitViews<Unit>(scene, shadows);
     const effects = createEffects({ particles, numbers, sfx, shake: battlefield.shake, squadX: () => game.squadX });
     const game = createGame({ seed: Date.now(), startingUnit: STARTING_UNIT, onEvent });
     const { status, sync: syncStatus } = createBattleStatus(game);

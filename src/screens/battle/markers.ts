@@ -9,15 +9,16 @@ import { SIM_DT } from '@/engine/loop';
 import { createInstanceBatch } from '@/render/instance_batch';
 import { createMissiles } from '@/render/missiles';
 import { FLY_HEIGHT, ORB_POP_TIME } from '@/rulebook/rules';
-import { definitionOf, type Unit } from '@/sim/entities';
+import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '@/sim/entities';
 import type { Game } from '@/sim/game';
 
 const WHITE = Color3.White();
-const BAR_BORDER = Color3.Black();
-const BAR_BACK = new Color3(0.16, 0.05, 0.04);
-const BAR_BORDER_SIZE = 0.03;
-const BAR_HEIGHT = 0.12;
-const BAR_MIN_WIDTH = 0.7;
+const BAR_BACK = Color3.Black();
+const BAR_BORDER_SIZE = 0.012;
+const BAR_HEIGHT = 0.1;
+const BAR_MIN_WIDTH = 0.5;
+const BAR_WIDTH_PER_RADIUS = 1.4;
+const GROUP_BAR_WIDTH = 0.9;
 const BAR_BASE_Y = 0.8;
 const BAR_Y_PER_RADIUS = 2.2;
 const BAR_FILL_LIFT = 0.03;
@@ -27,6 +28,10 @@ export const ORB_COLORS = { xp: new Color3(0.35, 0.85, 1), chest: new Color3(1, 
 export const ORB_Y = 0.35;
 const ORB_SIZES = { xp: 0.28, chest: 0.6 };
 const ORB_POP_HEIGHT = 1.2;
+
+function barHeight(radius: number, flying: boolean) {
+    return (flying ? FLY_HEIGHT : 0) + BAR_BASE_Y + radius * BAR_Y_PER_RADIUS;
+}
 
 export function createMarkers(scene: Scene) {
     const flat = new StandardMaterial('marker-flat', scene);
@@ -50,16 +55,40 @@ export function createMarkers(scene: Scene) {
 
     const fillColor = new Color3();
 
-    function addBar(unit: Unit, x: number, z: number) {
-        const { hp, radius, flying } = unit.stats;
-        const width = Math.max(BAR_MIN_WIDTH, radius * 2);
-        const health = Math.max(0, unit.hp / hp);
+    function addEnemyBar(enemy: Enemy, alpha: number) {
+        const { hp, radius, flying } = enemy.stats;
+        const x = enemy.previousX + (enemy.x - enemy.previousX) * alpha;
+        const z = enemy.previousZ + (enemy.z - enemy.previousZ) * alpha;
+        addBar(x, barHeight(radius, flying), z, Math.max(BAR_MIN_WIDTH, radius * BAR_WIDTH_PER_RADIUS), enemy.hp / hp);
+    }
+
+    function addGroupBar(group: SquadGroup, alpha: number) {
+        let living = 0;
+        let x = 0;
+        let z = 0;
+        for (const member of group.members) {
+            if (member.alive) {
+                living++;
+                x += member.previousX + (member.x - member.previousX) * alpha;
+                z += member.previousZ + (member.z - member.previousZ) * alpha;
+            }
+        }
+
+        const max = groupMaxHp(group);
+        if (living === 0 || group.hp >= max) {
+            return;
+        }
+
+        const { radius, flying } = group.members[0]!.stats;
+        addBar(x / living, barHeight(radius, flying), z / living, GROUP_BAR_WIDTH, group.hp / max);
+    }
+
+    function addBar(x: number, y: number, z: number, width: number, fraction: number) {
+        const health = Math.max(0, fraction);
         const filled = health * width;
-        const y = (flying ? FLY_HEIGHT : 0) + BAR_BASE_Y + radius * BAR_Y_PER_RADIUS;
         fillColor.set(Math.min(1, 2 - 2 * health), Math.min(1, 2 * health), 0);
-        bars.add(x, y, z, width + BAR_BORDER_SIZE * 2, BAR_HEIGHT + BAR_BORDER_SIZE * 2, 1, BAR_BORDER);
-        bars.add(x, y + fillLiftY, z + fillLiftZ, width, BAR_HEIGHT, 1, BAR_BACK);
-        bars.add(x - (width - filled) / 2, y + fillLiftY * 2, z + fillLiftZ * 2, filled, BAR_HEIGHT, 1, fillColor);
+        bars.add(x, y, z, width + BAR_BORDER_SIZE * 2, BAR_HEIGHT + BAR_BORDER_SIZE * 2, 1, BAR_BACK);
+        bars.add(x - (width - filled) / 2, y + fillLiftY, z + fillLiftZ, filled, BAR_HEIGHT, 1, fillColor);
     }
 
     function sync(game: Game, alpha: number) {
@@ -67,18 +96,13 @@ export function createMarkers(scene: Scene) {
         orbs.clear();
         missiles.clear();
 
-        for (const group of [game.squad, game.enemies]) {
-            for (const unit of group) {
-                if (unit.hp <= 0) {
-                    continue;
-                }
-
-                const x = unit.previousX + (unit.x - unit.previousX) * alpha;
-                const z = unit.previousZ + (unit.z - unit.previousZ) * alpha;
-                if (unit.hp < unit.stats.hp) {
-                    addBar(unit, x, z);
-                }
+        for (const enemy of game.enemies) {
+            if (enemy.hp > 0 && enemy.hp < enemy.stats.hp) {
+                addEnemyBar(enemy, alpha);
             }
+        }
+        for (const group of game.squadGroups) {
+            addGroupBar(group, alpha);
         }
 
         const time = game.time + alpha * SIM_DT;

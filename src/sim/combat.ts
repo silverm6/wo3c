@@ -1,7 +1,17 @@
 import { CRIT_MULTIPLIER, MAX_DEFEND, STRIKE_POINT, swingTime } from '@/rulebook/combat';
 import { BOUNCE_FALLOFF, BOUNCE_RANGE, SLOW_TIME } from '@/rulebook/rules';
 import { damageAgainst } from '@/sim/damage';
-import { MAX_RADIUS, type Emit, type Enemy, type SquadMember, type Strike, type Unit } from '@/sim/entities';
+import {
+    isAlive,
+    MAX_RADIUS,
+    mend,
+    wound,
+    type Emit,
+    type Enemy,
+    type SquadMember,
+    type Strike,
+    type Unit,
+} from '@/sim/entities';
 import { removeAt } from '@/util/remove_at';
 import { createGrid } from '@/sim/grid';
 import type { Rng } from '@/sim/rng';
@@ -161,9 +171,9 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const blocked = source.stats.projectileSpeed > 0 ? Math.min(MAX_DEFEND, target.stats.defend) : 0;
         const amount = damageAgainst(raw, source.stats, target.stats) * (1 - blocked);
         const { lifesteal, slowOnHit } = source.stats;
-        target.hp -= amount;
+        wound(target, amount);
         if (lifesteal > 0 && isAlive(source)) {
-            source.hp = Math.min(source.stats.hp, source.hp + amount * lifesteal);
+            mend(source, amount * lifesteal);
         }
         if (slowOnHit > 0 && target.kind === 'enemy') {
             target.slowBy = Math.min(MAX_SLOW, slowOnHit);
@@ -266,7 +276,3 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 }
 
 export type Combat = ReturnType<typeof createCombat>;
-
-function isAlive(target: Unit) {
-    return target.hp > 0;
-}
