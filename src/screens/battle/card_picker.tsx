@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js';
 import { SQUAD_UNITS } from '@/rulebook/squad';
 import { describeStat } from '@/rulebook/stats';
 import { GLOBALS, type GlobalId, type Rarity } from '@/rulebook/upgrades';
-import { globalIcon, HEAL_ICON, itemIcon, uniqueIcon, unitIcon } from '@/screens/battle/icons';
+import { globalIcon, HEAL_ICON, itemIcon, uniqueIcon } from '@/screens/battle/icons';
 import { StatIcon, type GlyphId } from '@/screens/battle/stat_icon';
 import type { Card } from '@/sim/progression';
 
@@ -30,24 +30,6 @@ function describeGlobal(id: GlobalId, amount: number) {
 
 function describe(card: Card): CardFace {
     switch (card.kind) {
-        case 'recruit':
-            return {
-                kind: 'New unit',
-                title: SQUAD_UNITS[card.unit].name,
-                effect: 'Joins the squad',
-                rarity: 'common',
-                icon: unitIcon(card.unit),
-                glyph: undefined,
-            };
-        case 'reinforce':
-            return {
-                kind: 'Reinforce',
-                title: SQUAD_UNITS[card.unit].name,
-                effect: `+${card.amount} in squad`,
-                rarity: 'common',
-                icon: unitIcon(card.unit),
-                glyph: undefined,
-            };
         case 'train':
             return {
                 kind: SQUAD_UNITS[card.unit].name,

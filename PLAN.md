@@ -8,18 +8,30 @@ along the bottom. Survive as long as you can and chase a high score. The run end
 - **Squad:** sits near the bottom in formation, melee in front and ranged behind. Melee units only ever stand in
   the first row, which may be as wide as the field; any that do not fit wait in reserve behind the ranged rows
   and step forward when a front unit dies. The keyboard slides it left and
-  right. Units attack whatever is in range on their own. Each unit type shares one health pool, the sum of its
+  right. Units attack whatever is in range on their own. A ranged unit's range counts from the squad's
+  front line, not from its own row, so rows deep in a big squad still reach the enemies at the line. Each unit type shares one health pool, the sum of its
   living bodies, with one health bar over the group: a hit on any body comes off the pool, and every time the pool
   loses one body's worth, the body that took the hit dies and the bar rescales to the bodies left (three archers
-  lose one at 66% and the next at 50% of the rescaled bar). A unit that dies is gone for good; only Recruit and
-  Reinforce cards add bodies. Nothing revives a unit. When the last unit dies the run ends with your score.
+  lose one at 66% and the next at 50% of the rescaled bar). A unit that dies is gone for good; only gates add bodies.
+  Nothing revives a unit. When the last unit dies the run ends with your score.
 - **The line:** enemies can never cross the line in front of the squad's first row. Melee enemies fight only the
   first row, so the front line tanks and the rows behind are safe from melee until it falls. Ranged enemies stop at
   85% of their range and shoot any unit. There are no lives and nothing walks past.
+- **Gates:** the squad gets new units the mobile-game way. Every `GATE_INTERVAL` seconds a gate spawns at the top
+  and scrolls down the lane at `GATE_SPEED`, through the enemies. It is split into a left and a right half, each with
+  a different offer, picked uniformly at random from every offer that applies: **+N** bodies of an owned unit type, **×2** an owned type (once it has at least
+  `MULTIPLY_MIN_BODIES`), or **+N** of a new unit type while a unit slot is free. N is the type's
+  `perPick` and grows with time played (`gateBodies`). When the gate reaches the squad's line, the half the squad
+  is standing in (by its center, or the way it last steered when dead center) is applied, so picking a gate means
+  sliding the squad out of the fight's best spot. The squad never grows past `MAX_SQUAD_BODIES`; no gates spawn
+  while it is full. All the knobs are in `src/rulebook/gates.ts`, the sim in `src/sim/gates.ts`, the panels in
+  `src/screens/battle/gate_views.ts`: each half lies flat on the ground and the two fill the
+  squad's movement lane with a small gap between them. Gates play the Warcraft III rescue sound.
 - **XP orbs:** a dying enemy pops out an orb that flies straight into the squad a moment later. Nothing is ever
   lost and there is nothing to steer for (`ORB_POP_TIME`, `ORB_PULL_SPEED`).
 - **Level-ups:** the game pauses and offers 3 cards.
-- **Spawning:** packs, back to back. A pack is one enemy type, at least 6 bodies and up to 40, spawned together at
+- **Spawning:** packs, back to back. From `DOUBLE_PACKS_AT` (30 s, around when the second gate lands) every wave is
+  two packs side by side, each in its own half of the lane. A pack is one enemy type, at least 6 bodies and up to 40, spawned together at
   the top. The next pack spawns as soon as the current one has marched `PACK_GAP` down the field or is wiped out,
   so packs follow each other in a steady stream and several are on the field at once. Difficulty rises with time played: packs get
   bigger, enemy health and damage grow, and heavier types only appear once a full pack of them is affordable. Mob
@@ -28,11 +40,11 @@ along the bottom. Survive as long as you can and chase a high score. The run end
 
 ## Upgrades
 
-- **Slots:** up to 5 unit types and 5 global upgrades. Once they fill, cards only upgrade what you own, so a build has
-  to commit.
-- **Card kinds:**
-    - **Recruit** a new unit type (rare).
-    - **Reinforce** a unit type with one more batch of bodies.
+- **Slots:** up to 5 unit types and 5 global upgrades. Once the unit slots fill, gates only offer types you own, and
+  once the global slots fill, cards only upgrade what you own, so a build has to commit.
+- **Offers:** every card that applies is equally likely; there are no offer weights.
+- **Card kinds:** cards never add units; that is the gates' job. Cards only train unit types that have bodies on
+  the field.
     - **Item for one unit type**: every unit type has its own item per stat it can train, named after the
       fitting Warcraft III item, research or ability and never shared with another unit type or a squad item
       (`items` in `src/rulebook/squad.ts`). For example Footmen get Iron Forged Swords, Gloves of Haste, Periapt of
@@ -97,7 +109,9 @@ Every one-sided squad has a wave that beats it:
    `src/screens/battle/icons.ts`, which carries the TODO to replace them with original art.
    The ground in the battle and the menu is Warcraft III tile terrain (`src/render/terrain.ts`): a grid of tiles,
    each corner picks a tile type, and the tileset's corner-blend cells are layered so types meet along ragged edges,
-   with random variation cells mixed in. The battle lane is dirt and the sides are grass with rock patches. The
+   with random variation cells mixed in. The battle lane is dirt and the sides are grass with rock patches. The dirt
+   lane is exactly the walkable zone (`FIELD_HALF_WIDTH`): it is 7 tiles wide, so its edge falls mid-tile and the
+   ragged blend between dirt and grass is centered on the walkable edge. The
    placeholder Lordaeron Summer tiles are packed into `assets/terrain/` by `pnpm terrain`
    (`scripts/import_terrain.ts`), and `terrain.ts` carries the TODO to replace them.
    The battle's render stage (`battle_stage.ts`: field, markers, particles, numbers and one hidden sample of every
@@ -123,7 +137,11 @@ Every one-sided squad has a wave that beats it:
    and shared through the screen context. Volume and mute (`src/audio/audio_settings.ts`) are saved in
    `localStorage` and set from the sound control in the bottom right corner (`src/ui/sound_control.tsx`), which
    shows on every screen.
-6. **Crowd rendering** (optional, only if swarms run slow): bake each unit type's animations into a vertex
+6. **Crowd rendering** (started): unit models are recycled through one `UnitPool` (`src/render/unit_views.ts`)
+   shared by the menu and the battle. A dead unit's model goes back to the pool and the next spawn of that model
+   reuses it, so a pack spawning or dying never clones or tears down models in one frame, and the battle stage
+   pre-fills 8 per model, one per frame, while the menu runs. Mouse picking is off (the game is keyboard only)
+   and unit meshes are not pickable. Next, only if swarms still run slow: bake each unit type's animations into a vertex
    animation texture and draw every copy of a type at once. Only `src/render/unit_views.ts` changes.
 7. **Polish** (not started).
 

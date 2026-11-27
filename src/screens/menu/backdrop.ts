@@ -11,7 +11,7 @@ import type { ScreenContext } from '@/engine/screen';
 import { createBlobShadows } from '@/render/blob_shadows';
 import { createLighting } from '@/render/lighting';
 import { createTerrain, patchNoise, type TileId } from '@/render/terrain';
-import { createUnitViews, headingOf, type UnitViews } from '@/render/unit_views';
+import { createUnitViews, headingOf, type UnitPool, type UnitViews } from '@/render/unit_views';
 import { advance, type Moving } from '@/sim/entities';
 import { createRng } from '@/sim/rng';
 
@@ -100,7 +100,7 @@ const TILE_BRIGHTNESS = {
     grassDark: GROUND_BRIGHTNESS,
 };
 
-export async function loadMenuBackdrop({ scene, loadUnit }: ScreenContext) {
+export async function loadMenuBackdrop({ scene, loadUnit, unitPool }: ScreenContext) {
     const armies = await Promise.all(
         ARMIES.map(async (army) => ({
             army,
@@ -110,14 +110,14 @@ export async function loadMenuBackdrop({ scene, loadUnit }: ScreenContext) {
         })),
     );
 
-    return () => createMenuBackdrop(scene, armies);
+    return () => createMenuBackdrop(scene, unitPool, armies);
 }
 
-function createMenuBackdrop(scene: Scene, armies: LoadedArmy[]) {
+function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy[]) {
     const environment = createEnvironment(scene);
     const embers = createEmbers(scene);
     const shadows = createBlobShadows(scene);
-    const views = createUnitViews<Moving>(scene, shadows);
+    const views = createUnitViews<Moving>(unitPool, shadows);
     const marchers = spawnArmies(views, armies);
 
     function tick(deltaTime: number) {

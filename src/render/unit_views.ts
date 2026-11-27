@@ -19,6 +19,7 @@ interface Clips {
 }
 
 interface UnitView {
+    container: AssetContainer;
     holder: TransformNode;
     entry: InstantiatedEntries;
     meshes: AbstractMesh[];
@@ -28,6 +29,7 @@ interface UnitView {
     playing: AnimationGroup | undefined;
     busyFor: number;
     lockedHeading: number | undefined;
+    marching: boolean;
 }
 
 interface Corpse {
@@ -41,12 +43,12 @@ export interface UnitViewOptions {
     scale?: number;
     heading?: number;
     lockHeading?: boolean;
+    marching?: boolean;
 }
 
 const CORPSE_TIME = 2.5;
 const FLASH_TIME = 0.14;
 const FLASH_ALPHA = 0.75;
-const DISPOSED_PER_FRAME = 2;
 const FOOTPRINT_SHARE = 0.32;
 const footprints = new WeakMap<AssetContainer, number>();
 
@@ -54,31 +56,83 @@ const footprints = new WeakMap<AssetContainer, number>();
 // draw calls and a skeleton update per unit, so it stops scaling somewhere around 100-200 units.
 // If crowds get slower than that, bake each unit type's clips into a vertex animation texture
 // and draw each type as thin instances (BakedVertexAnimationManager). Only this file changes.
-export function createUnitViews<T extends Moving>(scene: Scene, shadows: BlobShadows) {
-    const views = new Map<T, UnitView>();
-    const corpses: Corpse[] = [];
+export function createUnitPool(scene: Scene) {
+    const free = new Map<AssetContainer, UnitView[]>();
 
-    function add(unit: T, container: AssetContainer, options: UnitViewOptions = {}) {
-        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false } = options;
+    function create(container: AssetContainer): UnitView {
         const holder = new TransformNode('unit', scene);
-        holder.position.set(unit.x, flyHeight, unit.z);
-        holder.rotation.y = heading;
-        holder.scaling.setAll(scale);
-
         const { entry, meshes, clips } = instantiateUnit(container, holder);
+        holder.setEnabled(false);
 
-        const view: UnitView = {
+        return {
+            container,
             holder,
             entry,
             meshes,
             clips,
-            footprint: footprintOf(container, meshes, scale),
+            footprint: 0,
             flashFor: 0,
             playing: undefined,
             busyFor: 0,
-            lockedHeading: lockHeading ? heading : undefined,
+            lockedHeading: undefined,
+            marching: false,
         };
-        loop(view, isMoving(unit));
+    }
+
+    function take(container: AssetContainer) {
+        return free.get(container)?.pop() ?? create(container);
+    }
+
+    function give(view: UnitView) {
+        view.playing?.stop();
+        view.playing = undefined;
+        view.flashFor = 0;
+        for (const mesh of view.meshes) {
+            mesh.renderOverlay = false;
+        }
+        view.holder.setEnabled(false);
+
+        const views = free.get(view.container);
+        if (views) {
+            views.push(view);
+        } else {
+            free.set(view.container, [view]);
+        }
+    }
+
+    function reserve(containers: AssetContainer[], count: number) {
+        const observer = scene.onBeforeRenderObservable.add(() => {
+            const short = containers.find((container) => (free.get(container)?.length ?? 0) < count);
+            if (short) {
+                give(create(short));
+            } else {
+                scene.onBeforeRenderObservable.remove(observer);
+            }
+        });
+    }
+
+    return { take, give, reserve };
+}
+
+export type UnitPool = ReturnType<typeof createUnitPool>;
+
+export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobShadows) {
+    const views = new Map<T, UnitView>();
+    const corpses: Corpse[] = [];
+
+    function add(unit: T, container: AssetContainer, options: UnitViewOptions = {}) {
+        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false, marching = false } = options;
+        const view = pool.take(container);
+        const { holder } = view;
+        holder.position.set(unit.x, flyHeight, unit.z);
+        holder.rotation.y = heading;
+        holder.scaling.setAll(scale);
+        holder.setEnabled(true);
+        view.footprint = footprintOf(container, view.meshes, scale);
+        view.lockedHeading = lockHeading ? heading : undefined;
+        view.marching = marching;
+        view.busyFor = 0;
+        loop(view, marching || isMoving(unit));
         views.set(unit, view);
     }
 
@@ -123,7 +177,7 @@ export function createUnitViews<T extends Moving>(scene: Scene, shadows: BlobSha
         views.delete(unit);
         const { death } = view.clips;
         if (!death) {
-            disposeView(view);
+            pool.give(view);
             return;
         }
 
@@ -154,7 +208,7 @@ export function createUnitViews<T extends Moving>(scene: Scene, shadows: BlobSha
             } else if (moving) {
                 rotation.y = headingOf(unit.velocityX, unit.velocityZ);
             }
-            loop(view, moving);
+            loop(view, view.marching || moving);
         }
 
         for (let index = corpses.length - 1; index >= 0; index--) {
@@ -162,7 +216,7 @@ export function createUnitViews<T extends Moving>(scene: Scene, shadows: BlobSha
             fadeFlash(corpse.view, deltaTime);
             corpse.timeLeft -= deltaTime;
             if (corpse.timeLeft <= 0) {
-                disposeView(corpse.view);
+                pool.give(corpse.view);
                 removeAt(corpses, index);
                 continue;
             }
@@ -174,24 +228,16 @@ export function createUnitViews<T extends Moving>(scene: Scene, shadows: BlobSha
     }
 
     function dispose() {
-        const retired = [...views.values(), ...corpses.map((corpse) => corpse.view)];
+        for (const view of views.values()) {
+            pool.give(view);
+        }
+        for (const corpse of corpses) {
+            pool.give(corpse.view);
+        }
         views.clear();
         corpses.length = 0;
         shadows.clear();
         shadows.flush();
-        for (const view of retired) {
-            view.playing?.stop();
-            view.holder.setEnabled(false);
-        }
-
-        const observer = scene.onBeforeRenderObservable.add(() => {
-            for (let count = 0; count < DISPOSED_PER_FRAME && retired.length > 0; count++) {
-                disposeView(retired.pop()!);
-            }
-            if (retired.length === 0) {
-                scene.onBeforeRenderObservable.remove(observer);
-            }
-        });
     }
 
     return { add, attack, flash, die, sync, dispose };
@@ -247,11 +293,6 @@ function measureFootprint(meshes: AbstractMesh[]) {
     return ((maxX - minX + maxZ - minZ) / 2) * FOOTPRINT_SHARE;
 }
 
-function disposeView(view: UnitView) {
-    view.entry.dispose();
-    view.holder.dispose();
-}
-
 export function instantiateUnit(container: AssetContainer, parent: TransformNode) {
     const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
     for (const root of entry.rootNodes) {
@@ -259,6 +300,9 @@ export function instantiateUnit(container: AssetContainer, parent: TransformNode
         hideHeroGlow(root);
     }
     const meshes = entry.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
+    for (const mesh of meshes) {
+        mesh.isPickable = false;
+    }
     for (const { morphTargetManager } of meshes) {
         if (morphTargetManager) {
             morphTargetManager.numMaxInfluencers = morphTargetManager.numTargets;

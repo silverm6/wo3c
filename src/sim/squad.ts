@@ -1,7 +1,7 @@
 import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '@/rulebook/rules';
 import { SQUAD_UNIT_IDS } from '@/rulebook/squad';
 import type { Combat } from '@/sim/combat';
-import { groupMaxHp, livingIn, type Emit, type SquadGroup, type SquadMember } from '@/sim/entities';
+import { groupMaxHp, livingIn, type Emit, type GateSide, type SquadGroup, type SquadMember } from '@/sim/entities';
 import { layoutFormation } from '@/sim/formation';
 import type { Progression } from '@/sim/progression';
 
@@ -10,6 +10,7 @@ export function createSquad(progression: Progression, emit: Emit) {
     const groups: SquadGroup[] = [];
     let x = 0;
     let direction = 0;
+    let lean = 1;
     let halfWidth = 0;
     let depth = 0;
 
@@ -110,7 +111,7 @@ export function createSquad(progression: Progression, emit: Emit) {
                 continue;
             }
 
-            const target = combat.findTarget(member, member.stats.range);
+            const target = combat.findTarget(member, reachOf(member));
             if (target) {
                 combat.attack(member, target);
             }
@@ -153,8 +154,14 @@ export function createSquad(progression: Progression, emit: Emit) {
         get depth() {
             return depth;
         },
+        get side(): GateSide {
+            return x < 0 || (x === 0 && lean < 0) ? 0 : 1;
+        },
         steer(next: number) {
             direction = next;
+            if (next !== 0) {
+                lean = next;
+            }
         },
         sync,
         move,
@@ -162,6 +169,12 @@ export function createSquad(progression: Progression, emit: Emit) {
         resolveDeaths,
         heal,
     };
+}
+
+function reachOf(member: SquadMember) {
+    const { range } = member.stats;
+
+    return member.owned.definition.attack === 'ranged' ? range - member.slotZ : range;
 }
 
 function rank(member: SquadMember) {

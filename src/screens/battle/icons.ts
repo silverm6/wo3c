@@ -13,14 +13,18 @@ function icon(group: string, id: string) {
     return files[`../../../assets/icons/${group}/${id}.png`]!;
 }
 
-const preloaded: HTMLImageElement[] = [];
+const preloaded = new Map<string, HTMLImageElement>();
+
+export function iconImage(url: string) {
+    return preloaded.get(url);
+}
 
 export function preloadIcons() {
     return Promise.all(
         Object.values(files).map((url) => {
             const image = new Image();
             image.src = url;
-            preloaded.push(image);
+            preloaded.set(url, image);
 
             return image.decode().catch(() => undefined);
         }),

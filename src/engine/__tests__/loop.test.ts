@@ -27,13 +27,32 @@ function createFakeLoop() {
     function step(ms: number) {
         deltaMs = ms;
         frame!();
-        return { ticks: ticks.splice(0), alpha: alphas.at(-1)! };
+        return { ticks: ticks.splice(0), alpha: alphas.at(-1)!, renders: alphas.length };
     }
 
     return step;
 }
 
 describe('startLoop', () => {
+    it('renders at most 60 frames a second on a faster display', () => {
+        const step = createFakeLoop();
+        let renders = 0;
+        for (let frame = 0; frame < 144; frame++) {
+            renders = step(1000 / 144).renders;
+        }
+        expect(renders).toBeGreaterThanOrEqual(59);
+        expect(renders).toBeLessThanOrEqual(61);
+    });
+
+    it('renders every frame on a 60 Hz display with jitter', () => {
+        const step = createFakeLoop();
+        let renders = 0;
+        for (let frame = 0; frame < 60; frame++) {
+            renders = step(1000 / 60 + (frame % 2 === 0 ? -0.4 : 0.4)).renders;
+        }
+        expect(renders).toBe(60);
+    });
+
     it('runs one tick for a frame of one and a half steps and carries the remainder into alpha', () => {
         const step = createFakeLoop();
         const frame = step(STEP_MS * 1.5);
@@ -67,10 +86,17 @@ describe('startLoop', () => {
 
     it('keeps alpha between 0 and 1 for irregular frame times', () => {
         const step = createFakeLoop();
+        let rendered = 0;
         for (const ms of [3, 50, 17, 120, 8, 33, 260, 1, 70, 16]) {
-            const { alpha } = step(ms);
+            const { alpha, renders } = step(ms);
+            if (renders === rendered) {
+                continue;
+            }
+
+            rendered = renders;
             expect(alpha).toBeGreaterThanOrEqual(0);
             expect(alpha).toBeLessThan(1);
         }
+        expect(rendered).toBeGreaterThan(5);
     });
 });

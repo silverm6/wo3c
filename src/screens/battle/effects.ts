@@ -5,8 +5,9 @@ import { WEAPON_SOUNDS } from '@/audio/weapon_sounds';
 import type { DamageNumbers, NumberStyle } from '@/render/damage_numbers';
 import type { Particles } from '@/render/particles';
 import { FLY_HEIGHT, SQUAD_Z } from '@/rulebook/rules';
+import { GATE_COLORS, gateX } from '@/screens/battle/gate_views';
 import { ORB_COLORS, ORB_Y } from '@/screens/battle/markers';
-import { definitionOf, type Orb, type SimEvent, type Unit } from '@/sim/entities';
+import { definitionOf, type Gate, type GateSide, type Orb, type SimEvent, type Unit } from '@/sim/entities';
 import { removeAt } from '@/util/remove_at';
 
 interface Pickup {
@@ -130,6 +131,18 @@ export function createEffects({ particles, numbers, sfx, shake, squadX }: Effect
         sfx.play('levelUp');
     }
 
+    function onGate(gate: Gate, side: GateSide, added: number) {
+        if (added === 0) {
+            return;
+        }
+
+        const color = GATE_COLORS[gate.sides[side].kind];
+        const x = gateX(side);
+        particles.burst({ x, y: 0.8, z: SQUAD_Z, count: 50, speed: 6, lift: 7, size: 0.45, life: 0.8, color });
+        ring(squadX(), SQUAD_Z, 36, 8, 0.7, color);
+        sfx.play('gate');
+    }
+
     function onEvent(event: SimEvent) {
         switch (event.kind) {
             case 'hit':
@@ -144,6 +157,9 @@ export function createEffects({ particles, numbers, sfx, shake, squadX }: Effect
                 break;
             case 'leveled':
                 onLevelUp();
+                break;
+            case 'gated':
+                onGate(event.gate, event.side, event.added);
                 break;
             case 'defeated':
                 sfx.play('defeat');

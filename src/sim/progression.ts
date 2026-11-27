@@ -1,11 +1,5 @@
 import { attackRate, type CombatStats } from '@/rulebook/combat';
-import {
-    SQUAD_UNIT_IDS,
-    SQUAD_UNITS,
-    type NumericStat,
-    type SquadUnitDefinition,
-    type SquadUnitId,
-} from '@/rulebook/squad';
+import { SQUAD_UNITS, type NumericStat, type SquadUnitDefinition, type SquadUnitId } from '@/rulebook/squad';
 import type { StatId } from '@/rulebook/stats';
 import {
     CHOICE_SIZE,
@@ -13,10 +7,8 @@ import {
     GLOBAL_MAX_LEVEL,
     GLOBAL_SLOTS,
     GLOBALS,
-    OFFER_WEIGHTS,
     PERKS,
     RARITIES,
-    REINFORCE_CHANCE,
     UNIQUE_MAX_LEVEL,
     UNIT_MAX_LEVEL,
     UNIT_SLOTS,
@@ -29,8 +21,6 @@ import {
 import type { Rng } from '@/sim/rng';
 
 export type Card =
-    | { kind: 'recruit'; unit: SquadUnitId }
-    | { kind: 'reinforce'; unit: SquadUnitId; amount: number }
     | { kind: 'train'; unit: SquadUnitId; perk: UnitPerk; amount: number; rarity: Rarity }
     | { kind: 'unique'; unit: SquadUnitId }
     | { kind: 'global'; global: GlobalId; amount: number; rarity: Rarity }
@@ -52,10 +42,7 @@ export interface OwnedGlobal {
     total: number;
 }
 
-interface Candidate {
-    weight: number;
-    make: () => Card;
-}
+type Offer = () => Card;
 
 export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
     const units: OwnedUnit[] = [];
@@ -65,7 +52,7 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
     let pendingPicks = 0;
     let choice: Card[] | undefined;
 
-    apply({ kind: 'recruit', unit: startingUnit });
+    enlist(startingUnit, SQUAD_UNITS[startingUnit].perPick);
 
     function ownedUnit(id: SquadUnitId) {
         return units.find((owned) => owned.id === id);
@@ -119,11 +106,7 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         return rng.weighted(RARITIES, (rarity) => rarity.weight);
     }
 
-    function trainCard({ id: unit, definition, bodies }: OwnedUnit): Card {
-        if (bodies === 0 || rng.next() < REINFORCE_CHANCE) {
-            return { kind: 'reinforce', unit, amount: definition.perPick };
-        }
-
+    function trainCard({ id: unit, definition }: OwnedUnit): Card {
         const perk = rng.pick(definition.perks);
         const rarity = rollRarity();
 
@@ -137,22 +120,18 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
     }
 
     function candidates() {
-        const list: Candidate[] = [];
-        for (const unit of SQUAD_UNIT_IDS) {
-            const owned = ownedUnit(unit);
-            if (!owned) {
-                if (units.length < UNIT_SLOTS) {
-                    list.push({ weight: OFFER_WEIGHTS.recruit, make: () => ({ kind: 'recruit', unit }) });
-                }
-            } else if (owned.level < UNIT_MAX_LEVEL) {
-                list.push({ weight: OFFER_WEIGHTS.train, make: () => trainCard(owned) });
-            } else if (owned.bodies > 0 && owned.uniqueLevel < UNIQUE_MAX_LEVEL) {
-                list.push({ weight: OFFER_WEIGHTS.unique, make: () => ({ kind: 'unique', unit }) });
+        const list: Offer[] = [];
+        const fielded = units.filter((owned) => owned.bodies > 0);
+        for (const owned of fielded) {
+            if (owned.level < UNIT_MAX_LEVEL) {
+                list.push(() => trainCard(owned));
+            } else if (owned.uniqueLevel < UNIQUE_MAX_LEVEL) {
+                list.push(() => ({ kind: 'unique', unit: owned.id }));
             }
         }
 
-        const hasSplash = units.some((owned) => owned.definition.stats.splash > 0);
-        const hasRanged = units.some((owned) => owned.definition.attack === 'ranged');
+        const hasSplash = fielded.some((owned) => owned.definition.stats.splash > 0);
+        const hasRanged = fielded.some((owned) => owned.definition.attack === 'ranged');
         for (const global of GLOBAL_IDS) {
             const { stat, only } = GLOBALS[global];
             if ((stat === 'splash' && !hasSplash) || (only === 'ranged' && !hasRanged)) {
@@ -162,10 +141,10 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
             const owned = ownedGlobal(global);
             if (!owned) {
                 if (globals.length < GLOBAL_SLOTS) {
-                    list.push({ weight: OFFER_WEIGHTS.newGlobal, make: () => globalCard(global) });
+                    list.push(() => globalCard(global));
                 }
             } else if (owned.level < GLOBAL_MAX_LEVEL) {
-                list.push({ weight: OFFER_WEIGHTS.globalLevel, make: () => globalCard(global) });
+                list.push(() => globalCard(global));
             }
         }
 
@@ -176,9 +155,9 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         const pool = candidates();
         const cards: Card[] = [];
         while (cards.length < CHOICE_SIZE && pool.length > 0) {
-            const pick = rng.weighted(pool, (candidate) => candidate.weight);
+            const pick = rng.pick(pool);
             pool.splice(pool.indexOf(pick), 1);
-            cards.push(pick.make());
+            cards.push(pick());
         }
         return cards.length > 0 ? cards : [{ kind: 'heal' }];
     }
@@ -189,26 +168,34 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         }
     }
 
+    function enlist(id: SquadUnitId, count: number) {
+        const owned = ownedUnit(id);
+        if (owned) {
+            owned.bodies += count;
+            return;
+        }
+
+        units.push({
+            id,
+            definition: SQUAD_UNITS[id],
+            level: 1,
+            bodies: count,
+            uniqueLevel: 0,
+            bonus: { damage: 0, attackSpeed: 0, hp: 0, armor: 0, range: 0, splash: 0 },
+        });
+    }
+
+    function totalBodies() {
+        let total = 0;
+        for (const owned of units) {
+            total += owned.bodies;
+        }
+
+        return total;
+    }
+
     function apply(card: Card) {
         switch (card.kind) {
-            case 'recruit': {
-                const definition = SQUAD_UNITS[card.unit];
-                units.push({
-                    id: card.unit,
-                    definition,
-                    level: 1,
-                    bodies: definition.perPick,
-                    uniqueLevel: 0,
-                    bonus: { damage: 0, attackSpeed: 0, hp: 0, armor: 0, range: 0, splash: 0 },
-                });
-                break;
-            }
-            case 'reinforce': {
-                const owned = ownedUnit(card.unit)!;
-                owned.level++;
-                owned.bodies += card.amount;
-                break;
-            }
             case 'train': {
                 const owned = ownedUnit(card.unit)!;
                 owned.level++;
@@ -277,7 +264,15 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
         get choice() {
             return choice;
         },
+        get bodies() {
+            return totalBodies();
+        },
+        get hasFreeSlot() {
+            return units.length < UNIT_SLOTS;
+        },
+        ownedUnit,
         unitStats,
+        enlist,
         addXp,
         grantPicks,
         choose,

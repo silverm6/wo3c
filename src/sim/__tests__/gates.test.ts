@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { GATE_FIRST_AT, GATE_SPEED, MAX_SQUAD_BODIES } from '@/rulebook/gates';
+import { SPAWN_Z, SQUAD_Z } from '@/rulebook/rules';
+import type { GateOffer, GateSide, SimEvent } from '@/sim/entities';
+import { createGates } from '@/sim/gates';
+import { createProgression } from '@/sim/progression';
+import { createRng } from '@/sim/rng';
+
+const DT = 1 / 30;
+const TRAVEL = (SPAWN_Z - SQUAD_Z) / GATE_SPEED;
+
+function setup(seed = 1) {
+    const rng = createRng(seed);
+    const progression = createProgression(rng, 'archers');
+    const events: SimEvent[] = [];
+    const gates = createGates(rng, progression, (event) => events.push(event));
+
+    function run(seconds: number, side: GateSide) {
+        for (let n = 0; n < seconds / DT; n++) {
+            gates.tick(DT, side);
+        }
+    }
+
+    return { progression, gates, events, run };
+}
+
+function bodiesFrom(offer: GateOffer, before: number) {
+    return offer.kind === 'multiply' ? before * (offer.factor - 1) : offer.amount;
+}
+
+describe('createGates', () => {
+    it('spawns a pair of different offers at the top and scrolls it down', () => {
+        const { gates, run } = setup();
+        run(GATE_FIRST_AT + DT, 0);
+        expect(gates.gates).toHaveLength(1);
+
+        const [gate] = gates.gates;
+        const [left, right] = gate!.sides;
+        expect(left).not.toEqual(right);
+        expect(gate!.z).toBeLessThan(SPAWN_Z);
+    });
+
+    it('gives the squad the offer on the side it stands on', () => {
+        for (const side of [0, 1] as const) {
+            const { progression, gates, events, run } = setup(side + 4);
+            run(GATE_FIRST_AT + DT, side);
+            const offer = gates.gates[0]!.sides[side];
+            const before = progression.ownedUnit(offer.unit)?.bodies ?? 0;
+            const total = progression.bodies;
+            run(TRAVEL, side);
+
+            const gated = events.find((event) => event.kind === 'gated');
+            expect(gated).toMatchObject({ side, added: bodiesFrom(offer, before) });
+            expect(progression.ownedUnit(offer.unit)!.bodies).toBe(before + bodiesFrom(offer, before));
+            expect(progression.bodies).toBe(total + bodiesFrom(offer, before));
+            expect(gates.gates).toHaveLength(0);
+        }
+    });
+
+    it('never grows the squad past its body limit', () => {
+        const { progression, run } = setup();
+        run(60 * 20, 1);
+        expect(progression.bodies).toBeLessThanOrEqual(MAX_SQUAD_BODIES);
+        expect(progression.bodies).toBeGreaterThan(MAX_SQUAD_BODIES / 2);
+    });
+});
+
+describe('level-up cards', () => {
+    it('never add units, which only come from gates', () => {
+        const progression = createProgression(createRng(9), 'footmen');
+        for (let n = 0; n < 60; n++) {
+            progression.grantPicks(1);
+            expect(progression.choice!.every((card) => card.kind !== ('recruit' as string))).toBe(true);
+            progression.choose(0);
+        }
+        expect(progression.units).toHaveLength(1);
+        expect(progression.bodies).toBe(2);
+    });
+});

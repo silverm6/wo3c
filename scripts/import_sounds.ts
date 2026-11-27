@@ -44,6 +44,7 @@ const SOUNDS: Record<string, string[]> = {
     pickup: ['Abilities/Spells/Items/ResourceItems/ReceiveGold.wav'],
     chest: ['Sound/Interface/ItemReceived.wav'],
     levelUp: ['Abilities/Spells/Other/Levelup/Levelupcaster.wav'],
+    gate: ['Sound/Interface/Rescue.wav'],
     defeat: ['Sound/Interface/QuestFailed.wav'],
 };
 

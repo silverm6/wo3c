@@ -3,6 +3,7 @@ import {
     BOSS_INTERVAL,
     difficulty,
     enemyScaling,
+    packsAt,
     PACK_SIZE,
     PACK_THREAT,
     type EnemyScaling,
@@ -26,7 +27,17 @@ export function createDirector(rng: Rng) {
     let nextBossAt = BOSS_INTERVAL;
     let packNumber = BOSS_PACK;
 
-    function spawnPack(spawn: SpawnEnemy) {
+    function spawnWave(spawn: SpawnEnemy) {
+        const packs = packsAt(time);
+        const limit = FIELD_HALF_WIDTH - EDGE;
+        const lane = (2 * limit) / packs;
+        for (let pack = 0; pack < packs; pack++) {
+            const left = -limit + lane * pack;
+            spawnPack(spawn, left, left + lane);
+        }
+    }
+
+    function spawnPack(spawn: SpawnEnemy, laneLeft: number, laneRight: number) {
         const budget = rng.range(PACK_THREAT.min, PACK_THREAT.max) * difficulty(time);
         const affordable = REGULARS.filter((id) => budget / ENEMIES[id].threat >= PACK_SIZE.min);
         const enemy = affordable.length > 0 ? rng.pick(affordable) : CHEAPEST;
@@ -34,7 +45,7 @@ export function createDirector(rng: Rng) {
         const { threat, stats } = ENEMIES[enemy];
         const size = Math.min(PACK_SIZE.max, Math.max(PACK_SIZE.min, Math.floor(budget / threat)));
         const limit = FIELD_HALF_WIDTH - EDGE;
-        const center = rng.range(-limit, limit);
+        const center = rng.range(laneLeft, laneRight);
         const spread = Math.max(PACK_SPREAD, stats.radius * Math.sqrt(size) * PACK_LOOSENESS);
         const scaling = enemyScaling(time);
         packNumber++;
@@ -53,7 +64,7 @@ export function createDirector(rng: Rng) {
         }
 
         if (hasAdvanced(packNumber)) {
-            spawnPack(spawn);
+            spawnWave(spawn);
         }
     }
 

@@ -38,6 +38,7 @@ const sounds = {
     pickup: { volume: 0.3, minGap: 0.04, pitchSpread: 0 },
     chest: { volume: 2.5, minGap: 0, pitchSpread: 0 },
     levelUp: { volume: 0.8, minGap: 0, pitchSpread: 0 },
+    gate: { volume: 0.8, minGap: 0, pitchSpread: 0 },
     defeat: { volume: 1, minGap: 0, pitchSpread: 0 },
     start: { volume: 0.8, minGap: 0, pitchSpread: 0 },
 } satisfies Record<string, Sound>;

@@ -11,24 +11,28 @@ import { instantiateUnit } from '@/render/unit_views';
 import { ENEMIES } from '@/rulebook/enemies';
 import { SQUAD_UNITS } from '@/rulebook/squad';
 import { CAMERA_PITCH, createBattlefield } from '@/screens/battle/battlefield';
+import { createGateViews } from '@/screens/battle/gate_views';
 import { createMarkers } from '@/screens/battle/markers';
 
 const PRIME_Y = 1;
 const PRIME_Z = 6;
 const PRIME_FRAMES = 3;
+const RESERVED_PER_MODEL = 8;
 const PRIME_COLOR = Color3.White();
 
-export async function createBattleStage({ scene, loadUnit }: ScreenContext) {
+export async function createBattleStage({ scene, loadUnit, unitPool }: ScreenContext) {
     const models = new Set([...Object.values(SQUAD_UNITS), ...Object.values(ENEMIES)].map(({ model }) => model));
     const containers = new Map(await Promise.all([...models].map(async (id) => [id, await loadUnit(id)] as const)));
     const battlefield = createBattlefield(scene);
     const markers = createMarkers(scene);
+    const gates = createGateViews(scene);
     const shadows = createBlobShadows(scene);
     const particles = createParticles(scene, CAMERA_PITCH);
     const numbers = createDamageNumbers(scene, CAMERA_PITCH);
     const samples = [...containers.values()].map((container) => createSample(scene, container));
 
     markers.prime(PRIME_Y, PRIME_Z);
+    gates.prime(PRIME_Z);
     shadows.add(0, PRIME_Z, 1, 0, 1);
     shadows.flush();
     particles.sync(0);
@@ -40,6 +44,7 @@ export async function createBattleStage({ scene, loadUnit }: ScreenContext) {
 
     await scene.whenReadyAsync();
     renderFrames(scene);
+    unitPool.reserve([...containers.values()], RESERVED_PER_MODEL);
     for (const sample of samples) {
         sample.setEnabled(false);
     }
@@ -51,6 +56,7 @@ export async function createBattleStage({ scene, loadUnit }: ScreenContext) {
 
     function park() {
         markers.clear();
+        gates.clear();
         shadows.clear();
         shadows.flush();
         particles.clear();
@@ -58,7 +64,7 @@ export async function createBattleStage({ scene, loadUnit }: ScreenContext) {
         battlefield.setEnabled(false);
     }
 
-    return { containers, battlefield, markers, shadows, particles, numbers, enter, park };
+    return { containers, battlefield, markers, gates, shadows, particles, numbers, enter, park };
 }
 
 export type BattleStage = Awaited<ReturnType<typeof createBattleStage>>;

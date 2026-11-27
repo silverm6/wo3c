@@ -18,8 +18,6 @@
         "sounds": "tsx scripts/import_sounds.ts",
         "missiles": "tsx scripts/import_missiles.ts",
         "terrain": "tsx scripts/import_terrain.ts",
-        "perf": "tsx scripts/perf.ts",
-        "browsers": "tsx scripts/install_browsers.ts",
         "test": "vitest run"
     },
     "dependencies": {
@@ -38,7 +36,6 @@
         "mdx-m3-viewer": "^5.12.0",
         "oxfmt": "^0.76.0",
         "oxlint": "^1.91.0",
-        "playwright": "^1.65.0",
         "sharp": "^0.35.5",
         "tsx": "^4.23.15",
         "typescript": "^7.0.2",

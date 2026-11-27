@@ -1,6 +1,7 @@
 export const PACK_THREAT = { min: 6, max: 11 };
 export const PACK_SIZE = { min: 6, max: 40 };
 export const PACK_GAP = 7;
+export const DOUBLE_PACKS_AT = 30;
 export const START_DIFFICULTY = 0.7;
 export const DIFFICULTY_PER_MINUTE = 0.6;
 export const BOSS_INTERVAL = 150;
@@ -14,6 +15,10 @@ export const MINUTES_PER_ARMOR = 3;
 
 export function difficulty(time: number) {
     return START_DIFFICULTY + DIFFICULTY_PER_MINUTE * (time / 60);
+}
+
+export function packsAt(time: number) {
+    return time >= DOUBLE_PACKS_AT ? 2 : 1;
 }
 
 export function enemyScaling(time: number, boss = false) {

@@ -5,6 +5,7 @@ import { mountLoadingScreen } from '@/ui/loading_screen';
 import { createBattleScreen } from '@/screens/battle/battle_screen';
 import { createBattleStage } from '@/screens/battle/battle_stage';
 import { createUnitLoader } from '@/render/unit_loader';
+import { createUnitPool } from '@/render/unit_views';
 import { createEngine } from '@/engine/create_engine';
 import { startLoop } from '@/engine/loop';
 import type { Screen, ScreenContext } from '@/engine/screen';
@@ -17,6 +18,9 @@ import { createSfx } from '@/audio/sfx';
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const engine = createEngine(canvas);
 const scene = new Scene(engine);
+scene.skipPointerMovePicking = true;
+scene.skipPointerDownPicking = true;
+scene.skipPointerUpPicking = true;
 const sfx = createSfx();
 const [modelsLoaded, setModelsLoaded] = createSignal(0);
 const [modelsTotal, setModelsTotal] = createSignal(0);
@@ -24,10 +28,16 @@ const loadUnit = createUnitLoader(scene, (loaded, total) => {
     setModelsLoaded(loaded);
     setModelsTotal(total);
 });
-const context: ScreenContext = { scene, ui: document.getElementById('ui')!, loadUnit, sfx };
+const context: ScreenContext = {
+    scene,
+    ui: document.getElementById('ui')!,
+    loadUnit,
+    unitPool: createUnitPool(scene),
+    sfx,
+};
 const hud = document.getElementById('hud')!;
 const finishLoading = mountLoadingScreen(hud, { loaded: modelsLoaded, total: modelsTotal });
-const updateFps = mountFpsDisplay(hud, engine);
+const updateFps = mountFpsDisplay(hud);
 mountSoundControl(hud, createAudioSettings(sfx));
 
 let screen: Screen | undefined;

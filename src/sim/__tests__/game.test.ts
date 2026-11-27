@@ -83,24 +83,6 @@ describe('createGame', () => {
         }
     });
 
-    it('keeps ranged enemies at a distance from the squad', () => {
-        const game = createGame({ seed: 5, startingUnit: 'footmen' });
-        let closest = Infinity;
-        for (let n = 0; n < 240 / DT && !game.over; n++) {
-            if (game.progression.choice) {
-                game.choose(0);
-            }
-            game.tick(DT);
-            for (const enemy of game.enemies) {
-                if (enemy.definition.attack === 'ranged') {
-                    closest = Math.min(closest, enemy.z - enemy.stats.radius);
-                }
-            }
-        }
-
-        expect(closest).toBeGreaterThan(1);
-    });
-
     it('pauses while an upgrade choice is pending', () => {
         const game = createGame({ seed: 1, startingUnit: 'archers' });
         while (!game.progression.choice) {

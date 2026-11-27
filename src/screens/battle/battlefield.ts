@@ -10,11 +10,11 @@ export const CAMERA_PITCH = 0.8;
 const CAMERA_FOV = 0.5;
 const NEAR_EDGE_Z = -5;
 const FAR_EDGE_Z = SPAWN_Z;
-const SIDE_MARGIN = 0.8;
-const LANE_HALF_WIDTH = FIELD_HALF_WIDTH + SIDE_MARGIN;
-const LANE_TILES = 8;
-const TILE_SIZE = (2 * LANE_HALF_WIDTH) / LANE_TILES;
-const GROUND_TILES = 134;
+const VIEW_MARGIN = 0.8;
+const VIEW_HALF_WIDTH = FIELD_HALF_WIDTH + VIEW_MARGIN;
+const LANE_TILES = 7;
+const TILE_SIZE = (2 * FIELD_HALF_WIDTH) / LANE_TILES;
+const GROUND_TILES = 140;
 const PATCH_SIZE = 6;
 const TERRAIN_SEED = 7;
 const ROUGH_DIRT_ABOVE = 0.57;
@@ -38,7 +38,7 @@ const SHAKE_RATE_Z = 53;
 
 function tileAt(x: number, z: number): TileId {
     const patch = patchNoise(x / PATCH_SIZE, z / PATCH_SIZE, TERRAIN_SEED);
-    if (Math.abs(x) < LANE_HALF_WIDTH) {
+    if (Math.abs(x) < FIELD_HALF_WIDTH) {
         return patch > ROUGH_DIRT_ABOVE ? 'dirtRough' : 'dirt';
     }
 
@@ -89,7 +89,7 @@ export function createBattlefield(scene: Scene) {
         const cos = Math.cos(CAMERA_PITCH);
         const tanVertical = Math.tan(CAMERA_FOV / 2);
         const tanHorizontal = tanVertical * aspect;
-        const depthForWidth = LANE_HALF_WIDTH / tanHorizontal;
+        const depthForWidth = VIEW_HALF_WIDTH / tanHorizontal;
         const depthForLength = ((FAR_EDGE_Z - NEAR_EDGE_Z) * (sin - tanVertical * cos)) / (2 * tanVertical);
         const nearDepth = Math.max(depthForWidth, depthForLength);
 

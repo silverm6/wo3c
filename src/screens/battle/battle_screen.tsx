@@ -29,13 +29,13 @@ export interface BattleScreenOptions {
 }
 
 export function createBattleScreen(
-    { scene, ui, sfx }: ScreenContext,
+    { scene, ui, sfx, unitPool }: ScreenContext,
     stage: BattleStage,
     { onRestart, onExit }: BattleScreenOptions,
 ) {
-    const { battlefield, markers, shadows, particles, numbers, containers } = stage;
+    const { battlefield, markers, gates, shadows, particles, numbers, containers } = stage;
     stage.enter();
-    const views = createUnitViews<Unit>(scene, shadows);
+    const views = createUnitViews<Unit>(unitPool, shadows);
     const effects = createEffects({ particles, numbers, sfx, shake: battlefield.shake, squadX: () => game.squadX });
     const game = createGame({ seed: Date.now(), startingUnit: STARTING_UNIT, onEvent });
     const { status, sync: syncStatus } = createBattleStatus(game);
@@ -100,6 +100,7 @@ export function createBattleScreen(
                     flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
                     heading: squad ? SQUAD_HEADING : ENEMY_HEADING,
                     lockHeading: squad,
+                    marching: squad,
                 });
                 break;
             }
@@ -115,6 +116,7 @@ export function createBattleScreen(
             case 'fired':
             case 'collected':
             case 'leveled':
+            case 'gated':
             case 'defeated':
                 break;
         }
@@ -137,6 +139,7 @@ export function createBattleScreen(
         battlefield.sync(elapsed);
         views.sync(paused ? 1 : alpha, elapsed);
         markers.sync(game, paused ? 1 : alpha);
+        gates.sync(game, paused ? 1 : alpha);
         effects.sync(elapsed);
     }
 

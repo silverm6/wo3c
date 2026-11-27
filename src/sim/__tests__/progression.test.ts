@@ -39,9 +39,7 @@ describe('createProgression', () => {
         progression.grantPicks(200);
         while (progression.choice) {
             const train = progression.choice.findIndex(
-                (card) =>
-                    (card.kind === 'train' || card.kind === 'reinforce' || card.kind === 'unique') &&
-                    card.unit === 'archers',
+                (card) => (card.kind === 'train' || card.kind === 'unique') && card.unit === 'archers',
             );
             progression.choose(Math.max(0, train));
         }

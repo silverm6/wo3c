@@ -4,6 +4,7 @@ import { CHEST_PICKS } from '@/rulebook/upgrades';
 import { createCombat } from '@/sim/combat';
 import { createDirector } from '@/sim/director';
 import { advance, type Emit, type Orb } from '@/sim/entities';
+import { createGates } from '@/sim/gates';
 import { createHorde } from '@/sim/horde';
 import { createProgression, type Progression } from '@/sim/progression';
 import { createRng } from '@/sim/rng';
@@ -23,6 +24,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
     const progression = createProgression(rng, startingUnit);
     const director = createDirector(rng);
     const squad = createSquad(progression, onEvent);
+    const gates = createGates(rng, progression, onEvent);
     const horde = createHorde(squad.members, onEvent);
     const combat = createCombat(rng, squad.members, horde.enemies, onEvent);
     const orbs: Orb[] = [];
@@ -50,6 +52,9 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         director.tick(deltaTime, horde.hasAdvanced, horde.spawn);
 
         squad.move(deltaTime);
+        if (gates.tick(deltaTime, squad.side)) {
+            squad.sync();
+        }
         combat.rebuild();
         combat.tickStrikes(deltaTime);
         squad.attack(deltaTime, combat);
@@ -145,6 +150,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         enemies: horde.enemies,
         projectiles: combat.projectiles,
         orbs,
+        gates: gates.gates,
         progression: progression as ProgressionView,
         get over() {
             return over;
@@ -163,6 +169,9 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         },
         get squadX() {
             return squad.x;
+        },
+        get gateSide() {
+            return squad.side;
         },
         steer: squad.steer,
         choose,

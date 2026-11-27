@@ -1,6 +1,6 @@
 import type { CombatStats } from '@/rulebook/combat';
 import { ENEMIES, type EnemyDefinition, type EnemyId } from '@/rulebook/enemies';
-import { SQUAD_UNITS } from '@/rulebook/squad';
+import { SQUAD_UNITS, type SquadUnitId } from '@/rulebook/squad';
 import type { OwnedUnit } from '@/sim/progression';
 
 export interface Moving {
@@ -78,6 +78,18 @@ export interface Orb {
     previousZ: number;
 }
 
+export type GateOffer =
+    | { kind: 'recruit' | 'add'; unit: SquadUnitId; amount: number }
+    | { kind: 'multiply'; unit: SquadUnitId; factor: number };
+
+export type GateSide = 0 | 1;
+
+export interface Gate {
+    sides: [GateOffer, GateOffer];
+    z: number;
+    previousZ: number;
+}
+
 export type SimEvent =
     | { kind: 'spawned' | 'died'; unit: Unit }
     | { kind: 'attacked'; unit: Unit; target: Unit; swing: number }
@@ -85,6 +97,7 @@ export type SimEvent =
     | { kind: 'hit'; unit: Unit; source: Unit; amount: number; crit: boolean }
     | { kind: 'collected'; orb: Orb }
     | { kind: 'leveled'; level: number }
+    | { kind: 'gated'; gate: Gate; side: GateSide; added: number }
     | { kind: 'defeated' };
 
 export type Emit = (event: SimEvent) => void;
