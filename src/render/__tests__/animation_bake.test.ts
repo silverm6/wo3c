@@ -1,0 +1,111 @@
+import { readFileSync } from 'node:fs';
+import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { Scene } from '@babylonjs/core/scene';
+import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
+import { describe, expect, it } from 'vitest';
+import { BAKE_FPS, bakeAnimations } from '@/render/animation_bake';
+
+registerBuiltInLoaders();
+
+const FLOATS_PER_FRAME_PER_BONE = 16;
+
+async function loadModel(id: string) {
+    const engine = new NullEngine();
+    const scene = new Scene(engine);
+    const bytes = readFileSync(`public/units/${id}.glb`);
+    const container = await LoadAssetContainerAsync(new Uint8Array(bytes), scene, { pluginExtension: '.glb' });
+    const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
+    const meshes = entry.rootNodes.flatMap((root) => root.getChildMeshes(false));
+    const skinned = meshes.find((mesh) => mesh.skeleton)!;
+    const groups = entry.animationGroups;
+    for (const group of groups) {
+        group.stop();
+    }
+
+    function clip(name: string) {
+        return groups.find((group) => group.name.toLowerCase().replaceAll(/[\s-]/g, '') === name)!;
+    }
+
+    return { scene, skeleton: skinned.skeleton!, skinned, meshes, clip };
+}
+
+function liveFrame(group: AnimationGroup, frame: number, read: () => Float32Array) {
+    const keysPerSecond = group.targetedAnimations[0]!.animation.framePerSecond;
+    group.start(false, 1, group.from, group.to);
+    group.pause();
+    group.goToFrame(Math.min(group.to, group.from + (frame / BAKE_FPS) * keysPerSecond));
+    const matrices = read();
+    group.stop();
+
+    return matrices;
+}
+
+describe('bakeAnimations', () => {
+    it('bakes every used clip of a model into one texture, frame by frame', async () => {
+        const { scene, skeleton, skinned, meshes, clip } = await loadModel('ghoul');
+        const groups = { walk: clip('walk'), stand: clip('stand'), death: clip('death'), attacks: [clip('attack1')] };
+        const bake = bakeAnimations(scene, skeleton, skinned, meshes, groups);
+        const floatsPerFrame = (skeleton.bones.length + 1) * FLOATS_PER_FRAME_PER_BONE;
+
+        const { walk, stand, death, attacks } = bake.clips;
+        expect(walk!.start).toBe(0);
+        expect(stand!.start).toBe(walk!.frames);
+        expect(death!.start).toBe(stand!.start + stand!.frames);
+        expect(attacks[0]!.start).toBe(death!.start + death!.frames);
+        expect(death!.frames).toBe(Math.round(groups.death.getLength() * BAKE_FPS) + 1);
+        expect(bake.texture.getSize()).toEqual({
+            width: floatsPerFrame / 4,
+            height: attacks[0]!.start + attacks[0]!.frames,
+        });
+    });
+
+    it('stores the same bone matrices the live animation produces', async () => {
+        const { scene, skeleton, skinned, meshes, clip } = await loadModel('ghoul');
+        const death = clip('death');
+        const attack = clip('attack1');
+        const captured: Float32Array[] = [];
+        const original = skeleton.getTransformMatrices.bind(skeleton);
+        skeleton.getTransformMatrices = (mesh) => {
+            const matrices = original(mesh);
+            captured.push(matrices.slice());
+            return matrices;
+        };
+        const bake = bakeAnimations(scene, skeleton, skinned, meshes, {
+            walk: undefined,
+            stand: undefined,
+            death,
+            attacks: [attack],
+        });
+        skeleton.getTransformMatrices = original;
+
+        function read() {
+            skeleton.prepare(true);
+            return original(skinned).slice();
+        }
+
+        const deathClip = bake.clips.death!;
+        const attackClip = bake.clips.attacks[0]!;
+        const lastDeath = deathClip.frames - 1;
+        expect(captured[deathClip.start + lastDeath]).toEqual(liveFrame(death, lastDeath, read));
+        expect(captured[attackClip.start + 5]).toEqual(liveFrame(attack, 5, read));
+        expect(captured[deathClip.start]).not.toEqual(captured[deathClip.start + lastDeath]);
+        expect(captured[attackClip.start]).not.toEqual(captured[attackClip.start + 5]);
+    });
+
+    it('records the geoset visibility weights of every frame', async () => {
+        const { scene, skeleton, skinned, meshes, clip } = await loadModel('elf_archer');
+        const bake = bakeAnimations(scene, skeleton, skinned, meshes, {
+            walk: clip('walk'),
+            stand: undefined,
+            death: undefined,
+            attacks: [],
+        });
+        const walk = bake.clips.walk!;
+        const targets = meshes.reduce((total, mesh) => total + (mesh.morphTargetManager?.numTargets ?? 0), 0);
+        expect(targets).toBeGreaterThan(0);
+        expect(walk.weights).toHaveLength(walk.frames * targets);
+        expect([...walk.weights].some((weight) => weight === 1)).toBe(true);
+    });
+});

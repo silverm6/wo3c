@@ -1,13 +1,10 @@
-import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScreenContext } from '@/engine/screen';
 import { createBlobShadows } from '@/render/blob_shadows';
 import { createDamageNumbers } from '@/render/damage_numbers';
 import { createParticles } from '@/render/particles';
-import { instantiateUnit } from '@/render/unit_views';
 import { ENEMIES } from '@/rulebook/enemies';
 import { SQUAD_UNITS } from '@/rulebook/squad';
 import { CAMERA_PITCH, createBattlefield } from '@/screens/battle/battlefield';
@@ -29,7 +26,7 @@ export async function createBattleStage({ scene, loadUnit, unitPool }: ScreenCon
     const shadows = createBlobShadows(scene);
     const particles = createParticles(scene, CAMERA_PITCH);
     const numbers = createDamageNumbers(scene, CAMERA_PITCH);
-    const samples = [...containers.values()].map((container) => createSample(scene, container));
+    const releaseSamples = unitPool.prime([...containers.values()], PRIME_Z, PRIME_COLOR);
 
     markers.prime(PRIME_Y, PRIME_Z);
     gates.prime(PRIME_Z);
@@ -45,9 +42,7 @@ export async function createBattleStage({ scene, loadUnit, unitPool }: ScreenCon
     await scene.whenReadyAsync();
     renderFrames(scene);
     unitPool.reserve([...containers.values()], RESERVED_PER_MODEL);
-    for (const sample of samples) {
-        sample.setEnabled(false);
-    }
+    releaseSamples();
     park();
 
     function enter() {
@@ -68,17 +63,6 @@ export async function createBattleStage({ scene, loadUnit, unitPool }: ScreenCon
 }
 
 export type BattleStage = Awaited<ReturnType<typeof createBattleStage>>;
-
-function createSample(scene: Scene, container: AssetContainer) {
-    const holder = new TransformNode('sample', scene);
-    holder.position.z = PRIME_Z;
-    for (const mesh of instantiateUnit(container, holder).meshes) {
-        mesh.overlayColor = PRIME_COLOR;
-        mesh.renderOverlay = true;
-    }
-
-    return holder;
-}
 
 function renderFrames(scene: Scene) {
     for (let frame = 0; frame < PRIME_FRAMES; frame++) {

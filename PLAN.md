@@ -141,8 +141,13 @@ Every one-sided squad has a wave that beats it:
    shared by the menu and the battle. A dead unit's model goes back to the pool and the next spawn of that model
    reuses it, so a pack spawning or dying never clones or tears down models in one frame, and the battle stage
    pre-fills 8 per model, one per frame, while the menu runs. Mouse picking is off (the game is keyboard only)
-   and unit meshes are not pickable. Next, only if swarms still run slow: bake each unit type's animations into a vertex
-   animation texture and draw every copy of a type at once. Only `src/render/unit_views.ts` changes.
+   and unit meshes are not pickable. Animations are baked (`src/render/animation_bake.ts`): the first time a
+   model is used, its walk, stand, death and attack clips are sampled at `BAKE_FPS` into one float texture of
+   bone matrices per frame, plus the per-frame geoset visibility weights (morph target influences). Each unit
+   then plays its clip on the GPU through its own `BakedVertexAnimationManager`; the CPU only sets the clip
+   time and the visibility weights. Bones are unlinked from their transform nodes and the cloned animation
+   groups are disposed, so no skeleton is animated on the CPU any more. Next, only if swarms still run slow:
+   draw every copy of a unit type as thin instances of one mesh, so a type costs one draw call.
 7. **Polish** (not started).
 
 Update the statuses here when a step moves.

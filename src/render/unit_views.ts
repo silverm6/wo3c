@@ -1,32 +1,39 @@
 import '@babylonjs/core/Animations/animatable';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer';
+import { BakedVertexAnimationManager } from '@babylonjs/core/BakedVertexAnimation/bakedVertexAnimationManager';
 import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { MorphTarget } from '@babylonjs/core/Morph/morphTarget';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
-import type { Moving } from '@/sim/entities';
+import {
+    BAKE_FPS,
+    bakeAnimations,
+    morphTargetsOf,
+    type AnimationBake,
+    type BakedClip,
+    type ClipSet,
+} from '@/render/animation_bake';
 import type { BlobShadows } from '@/render/blob_shadows';
+import type { Moving } from '@/sim/entities';
 import { removeAt } from '@/util/remove_at';
-
-interface Clips {
-    walk: AnimationGroup | undefined;
-    stand: AnimationGroup | undefined;
-    death: AnimationGroup | undefined;
-    attacks: AnimationGroup[];
-}
 
 interface UnitView {
     container: AssetContainer;
     holder: TransformNode;
-    entry: InstantiatedEntries;
     meshes: AbstractMesh[];
-    clips: Clips;
+    morphTargets: MorphTarget[];
+    manager: BakedVertexAnimationManager;
+    clips: ClipSet<BakedClip>;
+    clip: BakedClip | undefined;
+    clipTime: number;
+    clipSpeed: number;
+    looping: boolean;
     footprint: number;
     flashFor: number;
-    playing: AnimationGroup | undefined;
     busyFor: number;
     lockedHeading: number | undefined;
     marching: boolean;
@@ -52,27 +59,55 @@ const FLASH_ALPHA = 0.75;
 const FOOTPRINT_SHARE = 0.32;
 const footprints = new WeakMap<AssetContainer, number>();
 
-// Every unit is a full model copy with its own skeleton and animation groups. That costs several
-// draw calls and a skeleton update per unit, so it stops scaling somewhere around 100-200 units.
-// If crowds get slower than that, bake each unit type's clips into a vertex animation texture
-// and draw each type as thin instances (BakedVertexAnimationManager). Only this file changes.
 export function createUnitPool(scene: Scene) {
     const free = new Map<AssetContainer, UnitView[]>();
+    const bakes = new Map<AssetContainer, AnimationBake>();
+
+    function bakeOf(container: AssetContainer, entry: InstantiatedEntries, meshes: AbstractMesh[]) {
+        let bake = bakes.get(container);
+        if (!bake) {
+            const skinned = meshes.find((mesh) => mesh.skeleton)!;
+            bake = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, findClips(entry));
+            bakes.set(container, bake);
+        }
+
+        return bake;
+    }
 
     function create(container: AssetContainer): UnitView {
         const holder = new TransformNode('unit', scene);
-        const { entry, meshes, clips } = instantiateUnit(container, holder);
+        const { entry, meshes } = instantiateUnit(container, holder);
+        const bake = bakeOf(container, entry, meshes);
+        const manager = new BakedVertexAnimationManager(scene);
+        manager.texture = bake.texture;
+        for (const mesh of meshes) {
+            if (mesh.skeleton) {
+                mesh.bakedVertexAnimationManager = manager;
+            }
+        }
+        for (const skeleton of entry.skeletons) {
+            for (const bone of skeleton.bones) {
+                bone.linkTransformNode(null);
+            }
+        }
+        for (const group of entry.animationGroups) {
+            group.dispose();
+        }
         holder.setEnabled(false);
 
         return {
             container,
             holder,
-            entry,
             meshes,
-            clips,
+            morphTargets: morphTargetsOf(meshes),
+            manager,
+            clips: bake.clips,
+            clip: undefined,
+            clipTime: 0,
+            clipSpeed: 1,
+            looping: false,
             footprint: 0,
             flashFor: 0,
-            playing: undefined,
             busyFor: 0,
             lockedHeading: undefined,
             marching: false,
@@ -84,8 +119,7 @@ export function createUnitPool(scene: Scene) {
     }
 
     function give(view: UnitView) {
-        view.playing?.stop();
-        view.playing = undefined;
+        view.clip = undefined;
         view.flashFor = 0;
         for (const mesh of view.meshes) {
             mesh.renderOverlay = false;
@@ -111,7 +145,28 @@ export function createUnitPool(scene: Scene) {
         });
     }
 
-    return { take, give, reserve };
+    function prime(containers: AssetContainer[], z: number, overlay: Color3) {
+        const primed = containers.map((container) => {
+            const view = take(container);
+            view.holder.position.set(0, 0, z);
+            view.holder.setEnabled(true);
+            play(view, view.clips.walk ?? view.clips.stand ?? view.clips.attacks[0], true, 1, false);
+            for (const mesh of view.meshes) {
+                mesh.overlayColor = overlay;
+                mesh.renderOverlay = true;
+            }
+
+            return view;
+        });
+
+        return () => {
+            for (const view of primed) {
+                give(view);
+            }
+        };
+    }
+
+    return { take, give, reserve, prime };
 }
 
 export type UnitPool = ReturnType<typeof createUnitPool>;
@@ -148,9 +203,7 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
             return;
         }
 
-        view.playing?.stop();
-        clip.start(false, clip.getLength() / swing);
-        view.playing = clip;
+        play(view, clip, false, clip.duration / swing, false);
         view.busyFor = swing;
     }
 
@@ -181,10 +234,8 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
             return;
         }
 
-        view.playing?.stop();
-        death.start(false);
-        view.playing = death;
-        const life = Math.min(death.getLength(), CORPSE_TIME);
+        play(view, death, false, 1, false);
+        const life = Math.min(death.duration, CORPSE_TIME);
         corpses.push({ view, timeLeft: life, life });
     }
 
@@ -198,17 +249,16 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
             fadeFlash(view, deltaTime);
 
             view.busyFor = Math.max(0, view.busyFor - deltaTime);
-            if (view.busyFor > 0) {
-                continue;
+            if (view.busyFor === 0) {
+                const moving = isMoving(unit);
+                if (view.lockedHeading !== undefined) {
+                    rotation.y = view.lockedHeading;
+                } else if (moving) {
+                    rotation.y = headingOf(unit.velocityX, unit.velocityZ);
+                }
+                loop(view, view.marching || moving);
             }
-
-            const moving = isMoving(unit);
-            if (view.lockedHeading !== undefined) {
-                rotation.y = view.lockedHeading;
-            } else if (moving) {
-                rotation.y = headingOf(unit.velocityX, unit.velocityZ);
-            }
-            loop(view, view.marching || moving);
+            advanceClip(view, deltaTime);
         }
 
         for (let index = corpses.length - 1; index >= 0; index--) {
@@ -221,6 +271,7 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
                 continue;
             }
 
+            advanceClip(corpse.view, deltaTime);
             const { position } = corpse.view.holder;
             shadows.add(position.x, position.z, corpse.view.footprint, position.y, corpse.timeLeft / corpse.life);
         }
@@ -252,6 +303,67 @@ export function headingOf(directionX: number, directionZ: number) {
 
 function isMoving(unit: Moving) {
     return unit.velocityX !== 0 || unit.velocityZ !== 0;
+}
+
+function play(view: UnitView, clip: BakedClip | undefined, looping: boolean, speed: number, randomStart: boolean) {
+    view.clip = clip;
+    if (!clip) {
+        return;
+    }
+
+    view.clipTime = randomStart ? Math.random() * clip.duration : 0;
+    view.clipSpeed = speed;
+    view.looping = looping;
+    view.manager.setAnimationParameters(clip.start, clip.start + clip.frames - 1, 0, BAKE_FPS);
+    pose(view);
+}
+
+function loop(view: UnitView, moving: boolean) {
+    const clip = (moving ? view.clips.walk : view.clips.stand) ?? view.clips.walk;
+    if (!clip || (view.clip === clip && view.looping)) {
+        return;
+    }
+
+    play(view, clip, true, 1, true);
+}
+
+function advanceClip(view: UnitView, deltaTime: number) {
+    if (!view.clip) {
+        return;
+    }
+
+    view.clipTime += deltaTime * view.clipSpeed;
+    pose(view);
+}
+
+function pose(view: UnitView) {
+    const clip = view.clip!;
+    const time = clipTimeOf(view, clip);
+    view.manager.time = time;
+
+    const { morphTargets } = view;
+    if (morphTargets.length === 0) {
+        return;
+    }
+
+    const frame = Math.min(clip.frames - 1, Math.floor(time * BAKE_FPS));
+    const weights = frame * morphTargets.length;
+    morphTargets.forEach((target, index) => {
+        const weight = clip.weights[weights + index]!;
+        if (target.influence !== weight) {
+            target.influence = weight;
+        }
+    });
+}
+
+function clipTimeOf(view: UnitView, clip: BakedClip) {
+    if (!view.looping) {
+        return Math.min(view.clipTime, (clip.frames - 0.5) / BAKE_FPS);
+    }
+
+    const span = (clip.frames - 1) / BAKE_FPS;
+
+    return span > 0 ? view.clipTime % span : 0;
 }
 
 function fadeFlash(view: UnitView, deltaTime: number) {
@@ -293,7 +405,7 @@ function measureFootprint(meshes: AbstractMesh[]) {
     return ((maxX - minX + maxZ - minZ) / 2) * FOOTPRINT_SHARE;
 }
 
-export function instantiateUnit(container: AssetContainer, parent: TransformNode) {
+function instantiateUnit(container: AssetContainer, parent: TransformNode) {
     const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
     for (const root of entry.rootNodes) {
         root.parent = parent;
@@ -312,7 +424,7 @@ export function instantiateUnit(container: AssetContainer, parent: TransformNode
         group.stop();
     }
 
-    return { entry, meshes, clips: findClips(entry) };
+    return { entry, meshes };
 }
 
 function hideHeroGlow(root: Node) {
@@ -321,7 +433,7 @@ function hideHeroGlow(root: Node) {
     }
 }
 
-function findClips(entry: InstantiatedEntries): Clips {
+function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
     const named = entry.animationGroups.map((group) => ({
         group,
         name: group.name.toLowerCase().replaceAll(/[\s-]/g, ''),
@@ -337,16 +449,4 @@ function findClips(entry: InstantiatedEntries): Clips {
         death: find(/^death$/)[0],
         attacks: find(/^attack\d*$/),
     };
-}
-
-function loop(view: UnitView, moving: boolean) {
-    const clip = (moving ? view.clips.walk : view.clips.stand) ?? view.clips.walk;
-    if (!clip || view.playing === clip) {
-        return;
-    }
-
-    view.playing?.stop();
-    clip.start(true);
-    clip.goToFrame(clip.from + Math.random() * (clip.to - clip.from));
-    view.playing = clip;
 }
