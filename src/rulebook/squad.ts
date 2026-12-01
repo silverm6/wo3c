@@ -80,7 +80,7 @@ const squadUnits = {
         unit: { name: 'Taurens', model: 'bull_warrior', line: 'front', perPick: 1 },
         body: { hp: 780, armorType: 'medium', armor: 2, radius: 0.55 },
         weapon: { attack: 'melee', id: 'club', range: 0.7 },
-        hit: { damageType: 'normal', damage: 30, cooldown: 1.8, splash: 1.3, splashRatio: 0.6 },
+        hit: { damageType: 'normal', damage: 30, cooldown: 1.8, splash: 1.13, splashRatio: 0.6 },
         items: {
             damage: 'Thorium Melee Weapons',
             attackSpeed: 'Bloodlust',
