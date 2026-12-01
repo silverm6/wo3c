@@ -57,6 +57,23 @@ describe('createGates', () => {
         }
     });
 
+    it('offers Rock Giants one at a time and never doubles them', () => {
+        const events: SimEvent[] = [];
+        for (const seed of [1, 2, 3, 4, 5]) {
+            const rng = createRng(seed);
+            const gates = createGates(rng, createProgression(rng, 'giants'), (event) => events.push(event));
+            for (let n = 0; n < (60 * 20) / DT; n++) {
+                gates.tick(DT, n % 2 === 0 ? 0 : 1);
+            }
+        }
+
+        const offers = events.flatMap((event) => (event.kind === 'gated' ? event.gate.sides : []));
+        const giants = offers.filter((offer) => offer.unit === 'giants');
+        expect(giants.length).toBeGreaterThan(0);
+        expect(giants.every((offer) => offer.kind !== 'multiply' && offer.amount === 1)).toBe(true);
+        expect(offers.some((offer) => offer.kind !== 'multiply' && offer.amount > 1)).toBe(true);
+    });
+
     it('never grows the squad past its body limit', () => {
         const { progression, run } = setup();
         run(60 * 20, 1);
@@ -66,6 +83,23 @@ describe('createGates', () => {
 });
 
 describe('level-up cards', () => {
+    it('keep training a recruited unit type after all its bodies died', () => {
+        const progression = createProgression(createRng(2), 'footmen');
+        progression.ownedUnit('footmen')!.bodies = 0;
+        progression.enlist('archers', 3);
+        const trained = new Set<string>();
+        for (let n = 0; n < 40; n++) {
+            progression.grantPicks(1);
+            for (const card of progression.choice!) {
+                if (card.kind === 'train') {
+                    trained.add(card.unit);
+                }
+            }
+            progression.choose(0);
+        }
+        expect(trained).toContain('footmen');
+    });
+
     it('never add units, which only come from gates', () => {
         const progression = createProgression(createRng(9), 'footmen');
         for (let n = 0; n < 60; n++) {

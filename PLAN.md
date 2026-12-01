@@ -19,32 +19,43 @@ along the bottom. Survive as long as you can and chase a high score. The run end
   85% of their range and shoot any unit. There are no lives and nothing walks past.
 - **Gates:** the squad gets new units the mobile-game way. Every `GATE_INTERVAL` seconds a gate spawns at the top
   and scrolls down the lane at `GATE_SPEED`, through the enemies. It is split into a left and a right half, each with
-  a different offer, picked uniformly at random from every offer that applies: **+N** bodies of an owned unit type, **×2** an owned type (once it has at least
+  a different offer, picked at random from every offer that applies, weighted by the unit type's gate `weight` (1, Rock Giants 0.7): **+N** bodies of an owned unit type, **×2** an owned type (once it has at least
   `MULTIPLY_MIN_BODIES`), or **+N** of a new unit type while a unit slot is free. N is the type's
-  `perPick` and grows with time played (`gateBodies`). When the gate reaches the squad's line, the half the squad
+  `perPick` and grows with time played (`gateBodies`). A unit type's `gate` rules can cap N and rule out ×2:
+  Rock Giants always come one at a time and never get a ×2 gate. When the gate reaches the squad's line, the half the squad
   is standing in (by its center, or the way it last steered when dead center) is applied, so picking a gate means
   sliding the squad out of the fight's best spot. The squad never grows past `MAX_SQUAD_BODIES`; no gates spawn
   while it is full. All the knobs are in `src/rulebook/gates.ts`, the sim in `src/sim/gates.ts`, the panels in
   `src/screens/battle/gate_views.ts`: each half lies flat on the ground and the two fill the
   squad's movement lane with a small gap between them. Gates play the Warcraft III rescue sound.
+- **Test battle:** the main menu's second button. It starts with 2 Archers and, instead of the director, sends a
+  pack of 3 opening enemies every 10 s with no bosses; gates, XP and cards work as usual. Battles are defined in
+  `src/rulebook/battles.ts` (`endless` is the normal run), and `createFixedWaves` in `src/sim/director.ts` runs the
+  test waves.
 - **XP orbs:** a dying enemy pops out an orb that flies straight into the squad a moment later. Nothing is ever
   lost and there is nothing to steer for (`ORB_POP_TIME`, `ORB_PULL_SPEED`).
 - **Level-ups:** the game pauses and offers 3 cards.
 - **Spawning:** packs, back to back. From `DOUBLE_PACKS_AT` (30 s, around when the second gate lands) every wave is
   two packs side by side, each in its own half of the lane. A pack is one enemy type, at least 6 bodies and up to 40, spawned together at
   the top. The next pack spawns as soon as the current one has marched `PACK_GAP` down the field or is wiped out,
-  so packs follow each other in a steady stream and several are on the field at once. Difficulty rises with time played: packs get
+  so packs follow each other in a steady stream and several are on the field at once. Difficulty rises with time played, by `DIFFICULTY_PER_MINUTE` for the first 2 minutes and 1.3× that after (`LATE_RAMP`): packs get
   bigger, enemy health and damage grow, and heavier types only appear once a full pack of them is affordable. Mob
   enemies have reduced health (`ENEMY_HP_SCALE`); bosses have their own scales. A random boss arrives every 2.5
   minutes and drops a chest of 1–3 free picks. All the knobs are in `src/rulebook/difficulty.ts`.
+- **Enemy roster:** 27 regular types in `src/rulebook/enemies.ts`, from murlocs (threat 0.8) to doom guards
+  (threat 13), each pack picking uniformly among the types it can afford. For the first `OPENING_TIME` (60 s) packs
+  only pick from `OPENING_ENEMIES` (ghouls and orc peons), so a run always opens on orcs and ghouls. Their models are Warcraft III units
+  converted by `pnpm units` (`scripts/import_units.ts`): it reads each MDX model from a local install's MPQs and writes
+  a GLB with the conventions in `assets/units/models.md` (bone hierarchy, one visibility morph target per geoset,
+  team colour baked red, clips renamed Stand, Walk, Death and Attack N). `pnpm models <ids>` then optimizes them.
 
 ## Upgrades
 
 - **Slots:** up to 5 unit types and 5 global upgrades. Once the unit slots fill, gates only offer types you own, and
   once the global slots fill, cards only upgrade what you own, so a build has to commit.
 - **Offers:** every card that applies is equally likely; there are no offer weights.
-- **Card kinds:** cards never add units; that is the gates' job. Cards only train unit types that have bodies on
-  the field.
+- **Card kinds:** cards never add units; that is the gates' job. Cards train every unit type the squad has
+  recruited, including types whose bodies have all died, so a type can be built up before a gate refills it.
     - **Item for one unit type**: every unit type has its own item per stat it can train, named after the
       fitting Warcraft III item, research or ability and never shared with another unit type or a squad item
       (`items` in `src/rulebook/squad.ts`). For example Footmen get Iron Forged Swords, Gloves of Haste, Periapt of

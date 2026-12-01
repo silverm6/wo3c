@@ -14,6 +14,10 @@ import type { Progression } from '@/sim/progression';
 import type { Rng } from '@/sim/rng';
 import { removeAt } from '@/util/remove_at';
 
+function offerWeight(offer: GateOffer) {
+    return SQUAD_UNITS[offer.unit].gate.weight;
+}
+
 export function createGates(rng: Rng, progression: Progression, emit: Emit) {
     const gates: Gate[] = [];
     let time = 0;
@@ -23,7 +27,8 @@ export function createGates(rng: Rng, progression: Progression, emit: Emit) {
         const list: GateOffer[] = [];
         for (const unit of SQUAD_UNIT_IDS) {
             const owned = progression.ownedUnit(unit);
-            const amount = gateBodies(SQUAD_UNITS[unit].perPick, time);
+            const { perPick, gate } = SQUAD_UNITS[unit];
+            const amount = gateBodies(perPick, gate, time);
             if (!owned) {
                 if (progression.hasFreeSlot) {
                     list.push({ kind: 'recruit', unit, amount });
@@ -32,7 +37,7 @@ export function createGates(rng: Rng, progression: Progression, emit: Emit) {
             }
 
             list.push({ kind: 'add', unit, amount });
-            if (owned.bodies >= MULTIPLY_MIN_BODIES) {
+            if (gate.multiplies && owned.bodies >= MULTIPLY_MIN_BODIES) {
                 list.push({ kind: 'multiply', unit, factor: MULTIPLY_FACTOR });
             }
         }
@@ -50,9 +55,9 @@ export function createGates(rng: Rng, progression: Progression, emit: Emit) {
             return;
         }
 
-        const left = rng.pick(pool);
+        const left = rng.weighted(pool, offerWeight);
         pool.splice(pool.indexOf(left), 1);
-        const right = rng.pick(pool);
+        const right = rng.weighted(pool, offerWeight);
         gates.push({ sides: [left, right], z: SPAWN_Z, previousZ: SPAWN_Z });
     }
 

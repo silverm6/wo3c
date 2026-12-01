@@ -8,6 +8,12 @@
             "port": 5173
         },
         {
+            "name": "claude",
+            "runtimeExecutable": "pnpm",
+            "runtimeArgs": ["dev", "--port", "5174", "--strictPort", "--mode", "claude"],
+            "port": 5174
+        },
+        {
             "name": "preview",
             "runtimeExecutable": "pnpm",
             "runtimeArgs": ["preview", "--port", "4173", "--strictPort"],

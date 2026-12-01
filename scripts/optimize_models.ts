@@ -12,7 +12,8 @@ const MAX_TEXTURE = 1024;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 await mkdir(OUT, { recursive: true });
 
-const files = (await readdir(SRC)).filter((f) => f.endsWith('.glb'));
+const only = process.argv.slice(2).map((id) => `${id}.glb`);
+const files = (await readdir(SRC)).filter((f) => f.endsWith('.glb') && (only.length === 0 || only.includes(f)));
 let before = 0;
 let after = 0;
 

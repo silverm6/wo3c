@@ -17,6 +17,7 @@
         "icons": "tsx scripts/import_icons.ts",
         "sounds": "tsx scripts/import_sounds.ts",
         "missiles": "tsx scripts/import_missiles.ts",
+        "units": "tsx scripts/import_units.ts",
         "terrain": "tsx scripts/import_terrain.ts",
         "test": "vitest run"
     },

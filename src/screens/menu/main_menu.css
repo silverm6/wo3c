@@ -135,6 +135,13 @@
     transform: translate(-50%, -50%) rotate(45deg);
 }
 
+.menu-buttons {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
 .menu-button {
     --u: min(100vh / 0.6, (100vw - 32px) / 0.309);
 
@@ -146,7 +153,11 @@
     animation: rise 1s ease-out 2s both;
 }
 
-#play {
+.menu-button + .menu-button {
+    animation-delay: 2.15s;
+}
+
+.menu-button button {
     position: absolute;
     isolation: isolate;
     top: calc(var(--u) * 0.0165);
@@ -162,7 +173,7 @@
     cursor: pointer;
 }
 
-#play::before {
+.menu-button button::before {
     content: '';
     position: absolute;
     inset: calc(var(--u) * 0.004);
@@ -170,7 +181,7 @@
     background: url('../../../assets/ui/button/fill.png') 0 0 / calc(var(--u) * 0.032);
 }
 
-#play::after {
+.menu-button button::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -179,28 +190,32 @@
     opacity: 0;
 }
 
-#play:hover,
-#play:focus-visible {
+.menu-button button:disabled {
+    cursor: default;
+}
+
+.menu-button button:not(:disabled):hover,
+.menu-button button:focus-visible {
     color: #fff;
     outline: none;
 }
 
-#play:hover::after,
-#play:focus-visible::after {
+.menu-button button:not(:disabled):hover::after,
+.menu-button button:focus-visible::after {
     opacity: 1;
 }
 
-#play span {
+.menu-button button span {
     display: inline-block;
 }
 
-#play:active,
-#play:disabled {
+.menu-button button:active,
+.menu-button button.chosen {
     border-image-source: url('../../../assets/ui/button/edge_down.png');
 }
 
-#play:active span,
-#play:disabled span {
+.menu-button button:active span,
+.menu-button button.chosen span {
     transform: translate(calc(var(--u) * -0.002), calc(var(--u) * 0.003));
 }
 

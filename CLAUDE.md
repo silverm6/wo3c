@@ -18,3 +18,9 @@ even if that means reworking code the task didn't directly touch.
 
 The game is an endless top-down horde shooter. `PLAN.md` has the full design and the build plan with the status of each
 step. Update the statuses there when a step moves.
+
+## Dev server
+
+The user runs `pnpm dev` on port 5173. For the browser pane start the `claude` config in `.claude/launch.json`
+(port 5174, `--mode claude`), never `dev`: its own Vite cache (`node_modules/.vite-claude`) keeps its dependency
+re-bundling from forcing reloads on the user's page.

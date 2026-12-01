@@ -10,6 +10,7 @@ import { createEngine } from '@/engine/create_engine';
 import { startLoop } from '@/engine/loop';
 import type { Screen, ScreenContext } from '@/engine/screen';
 import { loadMenuScreen } from '@/screens/menu/menu_screen';
+import type { BattleId } from '@/rulebook/battles';
 import { mountFpsDisplay } from '@/ui/fps_display';
 import { mountSoundControl } from '@/ui/sound_control';
 import { createAudioSettings } from '@/audio/audio_settings';
@@ -52,10 +53,11 @@ function showMenu() {
     return show(loadMenuScreen(context, startBattle));
 }
 
-function startBattle() {
+function startBattle(battle: BattleId) {
     screen?.dispose();
     screen = createBattleScreen(context, stage, {
-        onRestart: startBattle,
+        battle,
+        onRestart: () => startBattle(battle),
         onExit: () => void showMenu(),
     });
 }

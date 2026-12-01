@@ -13,12 +13,19 @@ export interface UniqueUpgrade {
     scale: Partial<Record<NumericStat, number>>;
 }
 
+export interface GateRules {
+    maxAmount: number;
+    multiplies: boolean;
+    weight: number;
+}
+
 export interface SquadUnitDefinition {
     name: string;
     model: ModelId;
     scale: number;
     line: 'front' | 'back';
     perPick: number;
+    gate: GateRules;
     attack: AttackKind;
     weapon: WeaponId;
     stats: CombatStats;
@@ -31,12 +38,14 @@ type SquadUnitInput = UnitCombat &
     Pick<SquadUnitDefinition, 'items' | 'unique'> & {
         unit: Pick<SquadUnitDefinition, 'name' | 'model' | 'line' | 'perPick'> &
             Partial<Pick<SquadUnitDefinition, 'scale'>>;
+        gate?: Partial<GateRules>;
     };
 
-function squadUnit({ unit, items, unique, ...combat }: SquadUnitInput): SquadUnitDefinition {
+function squadUnit({ unit, gate, items, unique, ...combat }: SquadUnitInput): SquadUnitDefinition {
     const perks = Object.keys(items) as UnitPerk[];
+    const gateRules = { maxAmount: Infinity, multiplies: true, weight: 1, ...gate };
 
-    return { scale: 1, ...unit, items, perks, unique, ...resolveCombat(combat) };
+    return { scale: 1, ...unit, gate: gateRules, items, perks, unique, ...resolveCombat(combat) };
 }
 
 const squadUnits = {
@@ -129,14 +138,14 @@ const squadUnits = {
     }),
     giants: squadUnit({
         unit: { name: 'Rock Giants', model: 'rock_giant', line: 'back', perPick: 1 },
-        body: { hp: 900, armorType: 'fortified', armor: 2, radius: 0.8 },
+        gate: { maxAmount: 1, multiplies: false, weight: 0.7 },
+        body: { hp: 315, armorType: 'fortified', armor: 2, radius: 0.8 },
         weapon: { attack: 'ranged', id: 'boulder', range: 6.5, projectileSpeed: 9 },
         hit: { damageType: 'siege', damage: 95, cooldown: 2.4, swing: 1, splash: 1.3, splashRatio: 1 },
         items: {
             damage: 'Gauntlets of Ogre Strength',
             attackSpeed: 'Berserk',
             splash: 'Earthquake',
-            hp: 'Hardened Skin',
         },
         unique: {
             name: 'War Club',
@@ -150,4 +159,3 @@ const squadUnits = {
 export type SquadUnitId = keyof typeof squadUnits;
 export const SQUAD_UNITS: Record<SquadUnitId, SquadUnitDefinition> = squadUnits;
 export const SQUAD_UNIT_IDS = Object.keys(squadUnits) as SquadUnitId[];
-export const STARTING_UNIT: SquadUnitId = 'archers';

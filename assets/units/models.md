@@ -1,9 +1,13 @@
 # Unit models
 
-47 animated GLB models (13 units, 34 heroes). File names are snake_case and match the ids in
+65 animated GLB models (31 units, 34 heroes). File names are snake_case and match the ids in
 `src/rulebook/models.ts` (`banshee_queen.glb` is `'banshee_queen'`).
 
-These are the source files. `pnpm models` writes optimized copies to `public/units/`, which the game loads.
+These are the source files. `pnpm models` writes optimized copies to `public/units/`, which the game loads
+(`pnpm models skeleton ogre` only those). The 18 enemy models added later (`skeleton` through `naga_myrmidon` in
+`models.ts`) come from `pnpm units`, which converts MDX models from a local install
+(`scripts/import_units.ts`). It keeps only the Stand, Walk, Death and Attack N clips, and drops glow and effect
+geosets.
 
 ## Conventions
 

@@ -433,7 +433,7 @@ function hideHeroGlow(root: Node) {
     }
 }
 
-function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
+export function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
     const named = entry.animationGroups.map((group) => ({
         group,
         name: group.name.toLowerCase().replaceAll(/[\s-]/g, ''),

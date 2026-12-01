@@ -1,8 +1,8 @@
 import { ORB_POP_TIME, ORB_PULL_SPEED, SCORE_PER_SECOND, SCORE_PER_XP, SQUAD_Z } from '@/rulebook/rules';
-import type { SquadUnitId } from '@/rulebook/squad';
+import type { BattleDefinition } from '@/rulebook/battles';
 import { CHEST_PICKS } from '@/rulebook/upgrades';
 import { createCombat } from '@/sim/combat';
-import { createDirector } from '@/sim/director';
+import { createDirector, createFixedWaves } from '@/sim/director';
 import { advance, type Emit, type Orb } from '@/sim/entities';
 import { createGates } from '@/sim/gates';
 import { createHorde } from '@/sim/horde';
@@ -13,16 +13,16 @@ import { removeAt } from '@/util/remove_at';
 
 export interface GameOptions {
     seed: number;
-    startingUnit: SquadUnitId;
+    battle: BattleDefinition;
     onEvent?: Emit;
 }
 
 type ProgressionView = Pick<Progression, 'units' | 'globals' | 'level' | 'xp' | 'xpNeeded' | 'choice'>;
 
-export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptions) {
+export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
     const rng = createRng(seed);
-    const progression = createProgression(rng, startingUnit);
-    const director = createDirector(rng);
+    const progression = createProgression(rng, battle.squad.unit, battle.squad.bodies);
+    const director = battle.waves ? createFixedWaves(rng, battle.waves) : createDirector(rng);
     const squad = createSquad(progression, onEvent);
     const gates = createGates(rng, progression, onEvent);
     const horde = createHorde(squad.members, onEvent);
@@ -49,7 +49,7 @@ export function createGame({ seed, startingUnit, onEvent = () => {} }: GameOptio
         }
 
         time += deltaTime;
-        director.tick(deltaTime, horde.hasAdvanced, horde.spawn);
+        director.tick(deltaTime, horde.spawn, horde.hasAdvanced);
 
         squad.move(deltaTime);
         if (gates.tick(deltaTime, squad.side)) {

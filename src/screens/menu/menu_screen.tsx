@@ -2,8 +2,9 @@ import { mountUi } from '@/ui/mount_ui';
 import type { ScreenContext } from '@/engine/screen';
 import { loadMenuBackdrop } from '@/screens/menu/backdrop';
 import { MainMenu } from '@/screens/menu/main_menu';
+import type { BattleId } from '@/rulebook/battles';
 
-export async function loadMenuScreen(context: ScreenContext, onPlay: () => void) {
+export async function loadMenuScreen(context: ScreenContext, onPlay: (battle: BattleId) => void) {
     const startBackdrop = await loadMenuBackdrop(context);
 
     return () => {

@@ -28,7 +28,7 @@ function LoadingScreen(props: LoadingScreenProps) {
             <div class="loading-label" role="status">
                 {compiling() ? 'Compiling shaders' : `Loading models ${props.loaded} / ${props.total}`}
             </div>
-            <div class="loading-bar" classList={{ 'loading-bar-busy': compiling() }}>
+            <div class="loading-bar">
                 <div class="bar-fill" style={{ '--progress': props.total > 0 ? props.loaded / props.total : 0 }} />
             </div>
         </div>

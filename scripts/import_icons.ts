@@ -50,7 +50,6 @@ const ICONS: Record<string, Record<string, string>> = {
         giants_damage: 'BTNGauntletsOfOgrePower',
         giants_attackSpeed: 'BTNBerserk',
         giants_splash: 'BTNEarthquake',
-        giants_hp: 'BTNHardenedSkin',
     },
     globals: {
         drums: 'BTNDrum',

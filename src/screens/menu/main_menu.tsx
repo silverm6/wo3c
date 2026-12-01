@@ -2,30 +2,37 @@ import '@fontsource/marcellus/400.css';
 import '@fontsource/cinzel-decorative/700.css';
 import './main_menu.css';
 import { WarLettering } from './war_lettering';
-import { createSignal } from 'solid-js';
+import { createSignal, For } from 'solid-js';
 import type { Sfx } from '@/audio/sfx';
+import type { BattleId } from '@/rulebook/battles';
 
 interface MainMenuProps {
     sfx: Sfx;
-    onPlay: () => void;
+    onPlay: (battle: BattleId) => void;
 }
 
-export function MainMenu(props: MainMenuProps) {
-    const [leaving, setLeaving] = createSignal(false);
+const OPTIONS: { battle: BattleId; label: string }[] = [
+    { battle: 'endless', label: 'Play' },
+    { battle: 'test', label: 'Test Battle' },
+];
 
-    function play() {
+export function MainMenu(props: MainMenuProps) {
+    const [chosen, setChosen] = createSignal<BattleId>();
+
+    function play(battle: BattleId) {
         props.sfx.play('start');
-        setLeaving(true);
+        setChosen(battle);
     }
 
     function onFadeEnd(event: TransitionEvent) {
-        if (leaving() && event.target === event.currentTarget) {
-            props.onPlay();
+        const battle = chosen();
+        if (battle && event.target === event.currentTarget) {
+            props.onPlay(battle);
         }
     }
 
     return (
-        <div id="menu" classList={{ leaving: leaving() }} onTransitionEnd={onFadeEnd}>
+        <div id="menu" classList={{ leaving: chosen() !== undefined }} onTransitionEnd={onFadeEnd}>
             <div class="menu-title">
                 <div class="menu-logo">
                     <WarLettering />
@@ -38,10 +45,21 @@ export function MainMenu(props: MainMenuProps) {
                     <span />
                 </div>
             </div>
-            <div class="menu-button">
-                <button id="play" type="button" disabled={leaving()} onClick={play}>
-                    <span>Play</span>
-                </button>
+            <div class="menu-buttons">
+                <For each={OPTIONS}>
+                    {(option) => (
+                        <div class="menu-button">
+                            <button
+                                type="button"
+                                disabled={chosen() !== undefined}
+                                classList={{ chosen: chosen() === option.battle }}
+                                onClick={() => play(option.battle)}
+                            >
+                                <span>{option.label}</span>
+                            </button>
+                        </div>
+                    )}
+                </For>
             </div>
         </div>
     );

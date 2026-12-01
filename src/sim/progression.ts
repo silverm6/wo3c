@@ -44,7 +44,11 @@ export interface OwnedGlobal {
 
 type Offer = () => Card;
 
-export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
+export function createProgression(
+    rng: Rng,
+    startingUnit: SquadUnitId,
+    startingBodies = SQUAD_UNITS[startingUnit].perPick,
+) {
     const units: OwnedUnit[] = [];
     const globals: OwnedGlobal[] = [];
     let level = 1;
@@ -52,7 +56,7 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
     let pendingPicks = 0;
     let choice: Card[] | undefined;
 
-    enlist(startingUnit, SQUAD_UNITS[startingUnit].perPick);
+    enlist(startingUnit, startingBodies);
 
     function ownedUnit(id: SquadUnitId) {
         return units.find((owned) => owned.id === id);
@@ -121,8 +125,7 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
 
     function candidates() {
         const list: Offer[] = [];
-        const fielded = units.filter((owned) => owned.bodies > 0);
-        for (const owned of fielded) {
+        for (const owned of units) {
             if (owned.level < UNIT_MAX_LEVEL) {
                 list.push(() => trainCard(owned));
             } else if (owned.uniqueLevel < UNIQUE_MAX_LEVEL) {
@@ -130,8 +133,8 @@ export function createProgression(rng: Rng, startingUnit: SquadUnitId) {
             }
         }
 
-        const hasSplash = fielded.some((owned) => owned.definition.stats.splash > 0);
-        const hasRanged = fielded.some((owned) => owned.definition.attack === 'ranged');
+        const hasSplash = units.some((owned) => owned.definition.stats.splash > 0);
+        const hasRanged = units.some((owned) => owned.definition.attack === 'ranged');
         for (const global of GLOBAL_IDS) {
             const { stat, only } = GLOBALS[global];
             if ((stat === 'splash' && !hasSplash) || (only === 'ranged' && !hasRanged)) {

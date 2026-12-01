@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BATTLES } from '@/rulebook/battles';
 import { SQUAD_Z } from '@/rulebook/rules';
 import type { SimEvent } from '@/sim/entities';
 import { createGame } from '@/sim/game';
@@ -7,7 +8,7 @@ const DT = 1 / 30;
 
 function play(seed: number, seconds: number) {
     const events: SimEvent[] = [];
-    const game = createGame({ seed, startingUnit: 'archers', onEvent: (event) => events.push(event) });
+    const game = createGame({ seed, battle: BATTLES.endless, onEvent: (event) => events.push(event) });
     for (let n = 0; n < seconds / DT && !game.over; n++) {
         if (game.progression.choice) {
             game.choose(0);
@@ -71,7 +72,7 @@ describe('createGame', () => {
     });
 
     it('holds every enemy at the line in front of the squad', () => {
-        const game = createGame({ seed: 3, startingUnit: 'footmen' });
+        const game = createGame({ seed: 3, battle: { squad: { unit: 'footmen', bodies: 2 } } });
         for (let n = 0; n < 120 / DT && !game.over; n++) {
             if (game.progression.choice) {
                 game.choose(0);
@@ -84,7 +85,7 @@ describe('createGame', () => {
     });
 
     it('pauses while an upgrade choice is pending', () => {
-        const game = createGame({ seed: 1, startingUnit: 'archers' });
+        const game = createGame({ seed: 1, battle: BATTLES.endless });
         while (!game.progression.choice) {
             game.tick(DT);
         }
@@ -100,7 +101,7 @@ describe('createGame', () => {
     });
 
     it('stays still while suspended', () => {
-        const game = createGame({ seed: 1, startingUnit: 'archers' });
+        const game = createGame({ seed: 1, battle: BATTLES.endless });
         game.tick(DT);
         const time = game.time;
 
