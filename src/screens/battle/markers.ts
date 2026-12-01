@@ -6,6 +6,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { CAMERA_PITCH } from '@/screens/battle/battlefield';
 import { SIM_DT } from '@/engine/loop';
+import { createGemMesh } from '@/render/gem';
 import { createInstanceBatch } from '@/render/instance_batch';
 import { createMissiles } from '@/render/missiles';
 import { FLY_HEIGHT, ORB_POP_TIME } from '@/rulebook/rules';
@@ -26,7 +27,13 @@ const SHOT_Y = 1;
 const ENEMY_SHOT = new Color3(1, 0.6, 0.6);
 export const ORB_COLORS = { xp: new Color3(0.35, 0.85, 1), chest: new Color3(1, 0.8, 0.25) };
 export const ORB_Y = 0.35;
-const ORB_SIZES = { xp: 0.28, chest: 0.6 };
+const CHEST_SIZE = 0.6;
+const GEM_WIDTH = 0.4;
+const GEM_HEIGHT = 0.52;
+const GEM_SPIN = 2.5;
+const GEM_PHASE_PER_SECOND = 2.4;
+const GEM_BOB = 0.05;
+const GEM_BOB_SPEED = 4;
 const ORB_POP_HEIGHT = 1.2;
 
 function barHeight(radius: number, flying: boolean) {
@@ -47,9 +54,10 @@ export function createMarkers(scene: Scene) {
     }
 
     const bars = batch(CreatePlane('health-bars', { size: 1 }, scene), CAMERA_PITCH);
-    const orbs = batch(CreateSphere('orbs', { diameter: 1, segments: 8 }, scene));
+    const chests = batch(CreateSphere('chests', { diameter: 1, segments: 8 }, scene));
+    const gems = createInstanceBatch(createGemMesh('gems', ORB_COLORS.xp, scene));
     const missiles = createMissiles(scene);
-    const batches = [bars, orbs];
+    const batches = [bars, chests, gems];
     const fillLiftY = Math.sin(CAMERA_PITCH) * BAR_FILL_LIFT;
     const fillLiftZ = -Math.cos(CAMERA_PITCH) * BAR_FILL_LIFT;
 
@@ -93,7 +101,8 @@ export function createMarkers(scene: Scene) {
 
     function sync(game: Game, alpha: number) {
         bars.clear();
-        orbs.clear();
+        chests.clear();
+        gems.clear();
         missiles.clear();
 
         for (const enemy of game.enemies) {
@@ -123,15 +132,36 @@ export function createMarkers(scene: Scene) {
 
         for (const orb of game.orbs) {
             const pop = Math.min(1, orb.age / ORB_POP_TIME);
-            const size = ORB_SIZES[orb.kind] * (0.4 + 0.6 * pop);
+            const grow = 0.4 + 0.6 * pop;
             const x = orb.previousX + (orb.x - orb.previousX) * alpha;
             const y = ORB_Y + Math.sin(pop * Math.PI) * ORB_POP_HEIGHT;
             const z = orb.previousZ + (orb.z - orb.previousZ) * alpha;
-            orbs.add(x, y, z, size, size, size, ORB_COLORS[orb.kind]);
+            if (orb.kind === 'chest') {
+                const size = CHEST_SIZE * grow;
+                chests.add(x, y, z, size, size, size, ORB_COLORS.chest);
+                continue;
+            }
+
+            const phase = (game.time - orb.age) * GEM_PHASE_PER_SECOND;
+            const angle = time * GEM_SPIN + phase;
+            const bob = Math.sin(time * GEM_BOB_SPEED + phase) * GEM_BOB * pop;
+            const width = GEM_WIDTH * grow;
+            gems.addTurned(
+                x,
+                y + bob,
+                z,
+                width,
+                GEM_HEIGHT * grow,
+                width,
+                Math.cos(angle),
+                Math.sin(angle),
+                ORB_COLORS.xp,
+            );
         }
 
         bars.flush();
-        orbs.flush();
+        chests.flush();
+        gems.flush();
         missiles.flush();
     }
 
