@@ -3,3 +3,5 @@ dist/
 public/units/
 *.log
 .DS_Store
+scripts/*
+!scripts/optimize_models.ts
