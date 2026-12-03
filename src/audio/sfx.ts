@@ -68,6 +68,7 @@ const SOUND_FILE_URLS = soundFileUrlsById(
     import.meta.glob<string>('../../assets/sfx/*/*.wav', { eager: true, import: 'default', query: '?url' }),
 );
 
+const SFX_GAIN = 0.49;
 const XP_PICKUP_STREAK_WINDOW = 0.5;
 const XP_PICKUP_STREAK_MAX = 12;
 
@@ -96,7 +97,9 @@ function soundFileUrlsById(files: { [path: string]: string }) {
 }
 
 export function createSfx(output: AudioOutput) {
-    const { context, master } = output;
+    const { context } = output;
+    const bus = new GainNode(context, { gain: SFX_GAIN });
+    bus.connect(output.master);
 
     const soundBuffers = new Map<SoundId, AudioBuffer[]>();
     const lastPlayed = new Map<SoundId, number>();
@@ -149,7 +152,7 @@ export function createSfx(output: AudioOutput) {
         const playbackRate = id === 'xpPickup' ? advanceXpPickupPitch(sinceLast) : randomPitch(id);
         const source = new AudioBufferSourceNode(context, { buffer, playbackRate });
         const gain = new GainNode(context, { gain: volume });
-        source.connect(gain).connect(master);
+        source.connect(gain).connect(bus);
         source.start();
         lastPlayed.set(id, now);
     }

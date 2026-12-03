@@ -36,7 +36,6 @@ interface UnitView {
     flashTimeLeft: number;
     attackTimeLeft: number;
     lockedHeading: number | undefined;
-    alwaysWalk: boolean;
 }
 
 interface Corpse {
@@ -50,7 +49,6 @@ export interface UnitViewOptions {
     scale?: number;
     heading?: number;
     lockHeading?: boolean;
-    alwaysWalk?: boolean;
 }
 
 const MAX_CORPSE_TIME = 2.5;
@@ -110,7 +108,6 @@ export function createUnitPool(scene: Scene) {
             flashTimeLeft: 0,
             attackTimeLeft: 0,
             lockedHeading: undefined,
-            alwaysWalk: false,
         };
     }
 
@@ -179,7 +176,7 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
     const corpses: Corpse[] = [];
 
     function addUnit(unit: T, container: AssetContainer, options: UnitViewOptions = {}) {
-        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false, alwaysWalk = false } = options;
+        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false } = options;
         const view = pool.takeView(container);
         const { rootNode } = view;
         rootNode.position.set(unit.x, flyHeight, unit.z);
@@ -188,9 +185,8 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
         rootNode.setEnabled(true);
         view.shadowSize = shadowSizeOf(container, view.meshes, scale);
         view.lockedHeading = lockHeading ? heading : undefined;
-        view.alwaysWalk = alwaysWalk;
         view.attackTimeLeft = 0;
-        loopIdleOrWalk(view, alwaysWalk || isMoving(unit));
+        loopIdleOrWalk(view, isMoving(unit));
         views.set(unit, view);
     }
 
@@ -259,7 +255,7 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
                 } else if (moving) {
                     rotation.y = headingOf(unit.velocityX, unit.velocityZ);
                 }
-                loopIdleOrWalk(view, view.alwaysWalk || moving);
+                loopIdleOrWalk(view, moving);
             }
             advanceClip(view, deltaTime);
         }

@@ -107,7 +107,6 @@ export function createBattleScreen(
                     flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
                     heading: isSquad ? SQUAD_HEADING : ENEMY_HEADING,
                     lockHeading: isSquad,
-                    alwaysWalk: isSquad,
                 });
                 break;
             }

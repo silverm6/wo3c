@@ -79,7 +79,7 @@ const squadUnits = {
         unit: { name: 'Knights', model: 'knight', formationLine: 'front', bodiesPerPick: 1 },
         body: { hp: 660, armorType: 'heavy', armor: 5, radius: 0.45 },
         weapon: { attack: 'melee', id: 'blade' },
-        hit: { damageType: 'normal', damage: 24, attackCooldown: 1.4, splashRadius: 0.9, splashDamageRatio: 0.5 },
+        hit: { damageType: 'normal', damage: 24, attackCooldown: 1.4, splashRadius: 0.81, splashDamageRatio: 0.5 },
         perkItemNames: {
             damage: 'Mithril Forged Swords',
             attackSpeed: 'Medallion of Courage',
