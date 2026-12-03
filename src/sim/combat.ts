@@ -87,8 +87,11 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return closestFoe(unit, unit.x, unit.z, reach + unit.stats.radius);
     }
 
-    function retargetIfDead(source: Unit, aim: Aim, skip?: Set<Unit>) {
-        aim.target = aliveOrUndefined(aim.target) ?? closestFoe(source, aim.x, aim.z, RETARGET_RANGE, skip);
+    function updateAim(source: Unit, aim: Aim, skip?: Set<Unit>) {
+        aim.target = aliveOrUndefined(aim.target);
+        if (!aim.target && source.stats.seeksNewTarget) {
+            aim.target = closestFoe(source, aim.x, aim.z, RETARGET_RANGE, skip);
+        }
         trackTarget(aim);
     }
 
@@ -137,7 +140,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
             return;
         }
 
-        retargetIfDead(source, aim);
+        updateAim(source, aim);
         emit({ kind: 'fired', unit: source });
         const straight = stats.pierceCount > 0;
         const speed = stats.projectileSpeed;
@@ -252,7 +255,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
     function flyHoming(projectile: Projectile, deltaTime: number) {
         const { source, aim } = projectile;
-        retargetIfDead(source, aim, projectile.alreadyHit);
+        updateAim(source, aim, projectile.alreadyHit);
 
         const deltaX = aim.x - projectile.x;
         const deltaZ = aim.z - projectile.z;

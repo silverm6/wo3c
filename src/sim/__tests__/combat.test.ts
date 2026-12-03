@@ -114,8 +114,8 @@ describe('createCombat', () => {
         expect(combat.projectiles).toHaveLength(0);
     });
 
-    it('drops the hit when the target is gone and no other enemy is near it', () => {
-        const { member, horde, combat, hits, fly } = setup('archers');
+    it('drops a glaive when its target is gone and no other enemy is near it', () => {
+        const { member, horde, combat, hits, fly } = setup('huntresses');
         horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         horde.spawn('grunt', 0, 5 + RETARGET_RANGE + 2, EASY_SCALING, 1);
         combat.rebuildGrids();
@@ -128,8 +128,8 @@ describe('createCombat', () => {
         expect(combat.projectiles).toHaveLength(0);
     });
 
-    it('aims at an enemy near the target when the target falls during the windup', () => {
-        const { member, horde, combat, hits, fly } = setup('archers');
+    it('aims a glaive at an enemy near its target when the target falls during the windup', () => {
+        const { member, horde, combat, hits, fly } = setup('huntresses');
         horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
         const neighbor = horde.enemies[1]!;
@@ -144,8 +144,8 @@ describe('createCombat', () => {
         expect(combat.projectiles).toHaveLength(0);
     });
 
-    it('looks for a new target where the old one fell, not where the swing started', () => {
-        const { member, horde, combat, hits, fly } = setup('archers');
+    it('looks for a new glaive target where the old one fell, not where the swing started', () => {
+        const { member, horde, combat, hits, fly } = setup('huntresses');
         horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         horde.spawn('grunt', RETARGET_RANGE + 2, 5, EASY_SCALING, 1);
         const [target, neighbor] = horde.enemies as [Enemy, Enemy];
@@ -161,8 +161,8 @@ describe('createCombat', () => {
         expect(hitUnits).toEqual([neighbor]);
     });
 
-    it('redirects a projectile in flight to an enemy near its fallen target', () => {
-        const { member, horde, combat, hits, fly } = setup('archers');
+    it('redirects a glaive in flight to an enemy near its fallen target', () => {
+        const { member, horde, combat, hits, fly } = setup('huntresses');
         horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
         const neighbor = horde.enemies[1]!;
@@ -177,6 +177,21 @@ describe('createCombat', () => {
 
         const hitUnits = hits.map((event) => event.target);
         expect(hitUnits).toEqual([neighbor]);
+        expect(combat.projectiles).toHaveLength(0);
+    });
+
+    it('lets an arrow fall where its target died instead of switching to a neighbor', () => {
+        const { member, horde, combat, hits, fly } = setup('archers');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
+        combat.rebuildGrids();
+        combat.startAttack(member, horde.enemies[0]!);
+        fly(effectiveSwingTime(member.stats) * STRIKE_SWING_FRACTION + 2 * DT);
+        horde.enemies[0]!.hp = 0;
+        horde.removeDeadAt(0);
+        fly(1);
+
+        expect(hits).toHaveLength(0);
         expect(combat.projectiles).toHaveLength(0);
     });
 

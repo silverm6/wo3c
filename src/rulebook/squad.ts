@@ -151,7 +151,7 @@ const squadUnits = {
         unit: { name: 'Huntresses', model: 'panther_rider', formationLine: 'back', bodiesPerPick: 2 },
         body: { hp: 240, armorType: 'medium', armor: 1, radius: 0.45 },
         weapon: { attack: 'ranged', id: 'glaive', range: 5, projectileSpeed: 12 },
-        hit: { damageType: 'normal', damage: 15, attackCooldown: 1.3, bounceCount: 2 },
+        hit: { damageType: 'normal', damage: 15, attackCooldown: 1.3, bounceCount: 2, seeksNewTarget: true },
         perkItemNames: {
             damage: 'Improved Strength of the Moon',
             attackSpeed: "Boots of Quel'Thalas",

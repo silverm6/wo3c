@@ -31,6 +31,7 @@ export interface CombatStats {
     splashDamageRatio: number;
     pierceCount: number;
     bounceCount: number;
+    seeksNewTarget: boolean;
     critChance: number;
     armorPierce: number;
     lifesteal: number;
@@ -53,6 +54,7 @@ const DEFAULT_COMBAT_STATS = {
     splashDamageRatio: 0,
     pierceCount: 0,
     bounceCount: 0,
+    seeksNewTarget: false,
     critChance: 0,
     armorPierce: 0,
     lifesteal: 0,
