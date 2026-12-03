@@ -1,4 +1,5 @@
 import { ENEMIES, type EnemyId } from '../rulebook/enemies';
+import type { CombatStats } from '../rulebook/combat';
 import {
     MELEE_STANDOFF,
     ENEMY_SPEED_SCALE,
@@ -20,12 +21,12 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
 
     function spawn(id: EnemyId, x: number, z: number, scaling: EnemyScaling, packId: number) {
         const definition = ENEMIES[id];
-        const stats = {
+        const stats: CombatStats = {
             ...definition.stats,
             hp: definition.stats.hp * scaling.hp,
             damage: definition.stats.damage * scaling.damage,
             armor: definition.stats.armor + scaling.armor,
-            speed: definition.stats.moveSpeed * ENEMY_SPEED_SCALE,
+            moveSpeed: definition.stats.moveSpeed * ENEMY_SPEED_SCALE,
         };
         const enemy: Enemy = {
             kind: 'enemy',

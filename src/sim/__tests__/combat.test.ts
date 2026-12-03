@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { STRIKE_SWING_FRACTION, effectiveSwingTime } from '../../rulebook/combat';
 import { enemyScaling } from '../../rulebook/difficulty';
 import { MAX_SQUAD_BODIES } from '../../rulebook/gates';
-import { BOUNCE_FALLOFF, RANGED_STANDOFF_RATIO, RETARGET_RANGE, SPAWN_Z, SQUAD_Z } from '../../rulebook/rules';
+import { ENEMIES } from '../../rulebook/enemies';
+import {
+    BOUNCE_FALLOFF,
+    ENEMY_SPEED_SCALE,
+    RANGED_STANDOFF_RATIO,
+    RETARGET_RANGE,
+    SPAWN_Z,
+    SQUAD_Z,
+} from '../../rulebook/rules';
 import { moveByVelocity } from '../entities';
 import { SQUAD_UNITS, type SquadUnitId } from '../../rulebook/squad';
 import { createCombat } from '../combat';
@@ -75,6 +83,17 @@ describe('createCombat', () => {
         const gap = Math.hypot(ranger.x - member.x, ranger.z - member.z) - ranger.stats.radius - member.stats.radius;
         expect(gap).toBeGreaterThan(ranger.stats.range * RANGED_STANDOFF_RATIO * 0.95);
         expect(gap).toBeLessThan(ranger.stats.range);
+    });
+
+    it('moves enemies at their scaled move speed', () => {
+        const { horde, march } = setup('archers');
+        horde.spawn('grunt', 0, SPAWN_Z, EASY_SCALING, 1);
+        const enemy = horde.enemies[0]!;
+
+        march(1);
+
+        const travelled = Math.hypot(enemy.x, SPAWN_Z - enemy.z);
+        expect(travelled).toBeCloseTo(ENEMIES.grunt.stats.moveSpeed * ENEMY_SPEED_SCALE, 1);
     });
 
     it('keeps a homing projectile on its target when another enemy is removed', () => {
