@@ -1,9 +1,9 @@
 import './battle_hud.css';
 import { createEffect, For, Index, on } from 'solid-js';
-import { GLOBAL_SLOTS, GLOBALS } from '@/rulebook/upgrades';
-import type { BattleStatus } from '@/screens/battle/battle_status';
-import { formatScore, formatTime } from '@/screens/battle/format';
-import { globalIcon } from '@/screens/battle/icons';
+import { GLOBAL_UPGRADE_SLOTS, GLOBAL_UPGRADES } from '../../rulebook/upgrades';
+import type { BattleStatus } from './battle_status';
+import { formatScore, formatTime } from './format';
+import { globalUpgradeIcon } from './icons';
 
 interface BattleHudProps {
     status: BattleStatus;
@@ -77,15 +77,15 @@ export function BattleHud(props: BattleHudProps) {
                 <div class="battle-score">{formatScore(props.status.score)}</div>
                 <div class="battle-time">{formatTime(props.status.seconds)}</div>
                 <div class="battle-slots">
-                    <For each={props.status.globals}>
+                    <For each={props.status.globalUpgrades}>
                         {(owned) => (
-                            <div class="battle-slot" aria-label={GLOBALS[owned.id].name}>
-                                <img src={globalIcon(owned.id)} alt="" draggable={false} />
+                            <div class="battle-slot" aria-label={GLOBAL_UPGRADES[owned.id].name}>
+                                <img src={globalUpgradeIcon(owned.id)} alt="" draggable={false} />
                                 <span>{owned.level}</span>
                             </div>
                         )}
                     </For>
-                    <EmptySlots count={GLOBAL_SLOTS - props.status.globals.length} />
+                    <EmptySlots count={GLOBAL_UPGRADE_SLOTS - props.status.globalUpgrades.length} />
                 </div>
             </div>
         </div>

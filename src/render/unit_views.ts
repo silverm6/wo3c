@@ -16,10 +16,10 @@ import {
     type AnimationBake,
     type BakedClip,
     type ClipSet,
-} from '@/render/animation_bake';
-import type { BlobShadows } from '@/render/blob_shadows';
-import type { Moving } from '@/sim/entities';
-import { removeAt } from '@/util/remove_at';
+} from './animation_bake';
+import type { BlobShadows } from './blob_shadows';
+import type { Moving } from '../sim/entities';
+import { swapRemove } from '../util/swap_remove';
 
 interface UnitView {
     container: AssetContainer;
@@ -138,14 +138,15 @@ export function createUnitPool(scene: Scene) {
         const observer = scene.onBeforeRenderObservable.add(() => {
             const short = containers.find((container) => (free.get(container)?.length ?? 0) < count);
             if (short) {
-                give(create(short));
+                const view = create(short);
+                give(view);
             } else {
                 scene.onBeforeRenderObservable.remove(observer);
             }
         });
     }
 
-    function prime(containers: AssetContainer[], z: number, overlay: Color3) {
+    function warmUp(containers: AssetContainer[], z: number, overlay: Color3) {
         const primed = containers.map((container) => {
             const view = take(container);
             view.holder.position.set(0, 0, z);
@@ -166,7 +167,7 @@ export function createUnitPool(scene: Scene) {
         };
     }
 
-    return { take, give, reserve, prime };
+    return { take, give, reserve, warmUp };
 }
 
 export type UnitPool = ReturnType<typeof createUnitPool>;
@@ -267,7 +268,7 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
             corpse.timeLeft -= deltaTime;
             if (corpse.timeLeft <= 0) {
                 pool.give(corpse.view);
-                removeAt(corpses, index);
+                swapRemove(corpses, index);
                 continue;
             }
 

@@ -6,14 +6,14 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import '@babylonjs/core/Particles/particleSystemComponent';
 import { Scene } from '@babylonjs/core/scene';
-import type { ModelId } from '@/rulebook/models';
-import type { ScreenContext } from '@/engine/screen';
-import { createBlobShadows } from '@/render/blob_shadows';
-import { createLighting } from '@/render/lighting';
-import { createTerrain, patchNoise, type TileId } from '@/render/terrain';
-import { createUnitViews, headingOf, type UnitPool, type UnitViews } from '@/render/unit_views';
-import { advance, type Moving } from '@/sim/entities';
-import { createRng } from '@/sim/rng';
+import type { ModelId } from '../../rulebook/models';
+import type { ScreenContext } from '../../engine/screen';
+import { createBlobShadows } from '../../render/blob_shadows';
+import { createLighting } from '../../render/lighting';
+import { createTerrain, patchNoise, type TileId } from '../../render/terrain';
+import { createUnitViews, headingOf, type UnitPool, type UnitViews } from '../../render/unit_views';
+import { moveByVelocity, type Moving } from '../../sim/entities';
+import { createRng } from '../../sim/rng';
 
 interface Troop {
     id: ModelId;
@@ -101,14 +101,21 @@ const TILE_BRIGHTNESS = {
 };
 
 export async function loadMenuBackdrop({ scene, loadUnit, unitPool }: ScreenContext) {
-    const armies = await Promise.all(
-        ARMIES.map(async (army) => ({
-            army,
-            troops: await Promise.all(
-                army.troops.map(async (troop) => ({ troop, container: await loadUnit(troop.id) })),
-            ),
-        })),
-    );
+    async function loadTroop(troop: Troop) {
+        const container = await loadUnit(troop.id);
+
+        return { troop, container };
+    }
+
+    async function loadArmy(army: Army) {
+        const loading = army.troops.map(loadTroop);
+        const troops = await Promise.all(loading);
+
+        return { army, troops };
+    }
+
+    const loading = ARMIES.map(loadArmy);
+    const armies = await Promise.all(loading);
 
     return () => createMenuBackdrop(scene, unitPool, armies);
 }
@@ -121,7 +128,7 @@ function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy
     const marchers = spawnArmies(views, armies);
 
     function tick(deltaTime: number) {
-        advance(marchers, deltaTime);
+        moveByVelocity(marchers, deltaTime);
         for (const marcher of marchers) {
             if (Math.abs(marcher.x) > HALF_SPAN) {
                 const wrap = -2 * HALF_SPAN * Math.sign(marcher.x);
@@ -169,7 +176,8 @@ function createEnvironment(scene: Scene) {
     scene.fogColor = SKY;
 
     const target = new Vector3(0, TARGET_HEIGHT, 0);
-    const camera = new TargetCamera('menu-camera', new Vector3(0, CAMERA_HEIGHT, -CAMERA_DISTANCE), scene);
+    const cameraPosition = new Vector3(0, CAMERA_HEIGHT, -CAMERA_DISTANCE);
+    const camera = new TargetCamera('menu-camera', cameraPosition, scene);
     camera.lockedTarget = target;
     camera.fov = CAMERA_FOV;
     camera.minZ = 0.1;

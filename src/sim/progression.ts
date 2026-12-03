@@ -1,12 +1,19 @@
-import { attackRate, type CombatStats } from '@/rulebook/combat';
-import { SQUAD_UNITS, type NumericStat, type SquadUnitDefinition, type SquadUnitId } from '@/rulebook/squad';
-import type { StatId } from '@/rulebook/stats';
+import { attackRate, type CombatStats } from '../rulebook/combat';
+import {
+    SQUAD_UNIT_IDS,
+    SQUAD_UNITS,
+    type NumericStat,
+    type SquadUnitDefinition,
+    type SquadUnitId,
+    type StartingSquad,
+} from '../rulebook/squad';
+import type { StatId } from '../rulebook/stats';
 import {
     CHOICE_SIZE,
-    GLOBAL_IDS,
-    GLOBAL_MAX_LEVEL,
-    GLOBAL_SLOTS,
-    GLOBALS,
+    GLOBAL_UPGRADE_IDS,
+    GLOBAL_UPGRADE_MAX_LEVEL,
+    GLOBAL_UPGRADE_SLOTS,
+    GLOBAL_UPGRADES,
     PERKS,
     RARITIES,
     UNIQUE_MAX_LEVEL,
@@ -14,16 +21,16 @@ import {
     UNIT_SLOTS,
     xpToNext,
     type GlobalUpgrade,
-    type GlobalId,
+    type GlobalUpgradeId,
     type Rarity,
     type UnitPerk,
-} from '@/rulebook/upgrades';
-import type { Rng } from '@/sim/rng';
+} from '../rulebook/upgrades';
+import type { Rng } from './rng';
 
 export type Card =
     | { kind: 'train'; unit: SquadUnitId; perk: UnitPerk; amount: number; rarity: Rarity }
     | { kind: 'unique'; unit: SquadUnitId }
-    | { kind: 'global'; global: GlobalId; amount: number; rarity: Rarity }
+    | { kind: 'globalUpgrade'; upgrade: GlobalUpgradeId; amount: number; rarity: Rarity }
     | { kind: 'heal' };
 
 export interface OwnedUnit {
@@ -32,11 +39,11 @@ export interface OwnedUnit {
     level: number;
     bodies: number;
     uniqueLevel: number;
-    bonus: Record<UnitPerk, number>;
+    bonus: { [Key in UnitPerk]: number };
 }
 
-export interface OwnedGlobal {
-    id: GlobalId;
+export interface OwnedGlobalUpgrade {
+    id: GlobalUpgradeId;
     definition: GlobalUpgrade;
     level: number;
     total: number;
@@ -44,31 +51,32 @@ export interface OwnedGlobal {
 
 type Offer = () => Card;
 
-export function createProgression(
-    rng: Rng,
-    startingUnit: SquadUnitId,
-    startingBodies = SQUAD_UNITS[startingUnit].perPick,
-) {
+export function createProgression(rng: Rng, startingSquad: StartingSquad) {
     const units: OwnedUnit[] = [];
-    const globals: OwnedGlobal[] = [];
+    const globalUpgrades: OwnedGlobalUpgrade[] = [];
     let level = 1;
     let xp = 0;
     let pendingPicks = 0;
     let choice: Card[] | undefined;
 
-    enlist(startingUnit, startingBodies);
+    for (const id of SQUAD_UNIT_IDS) {
+        const bodies = startingSquad[id] ?? 0;
+        if (bodies > 0) {
+            enlist(id, bodies);
+        }
+    }
 
     function ownedUnit(id: SquadUnitId) {
         return units.find((owned) => owned.id === id);
     }
 
-    function ownedGlobal(id: GlobalId) {
-        return globals.find((owned) => owned.id === id);
+    function ownedGlobalUpgrade(id: GlobalUpgradeId) {
+        return globalUpgrades.find((owned) => owned.id === id);
     }
 
     function globalTotal(stat: StatId) {
         let total = 0;
-        for (const owned of globals) {
+        for (const owned of globalUpgrades) {
             if (owned.definition.stat === stat) {
                 total += owned.total;
             }
@@ -117,10 +125,10 @@ export function createProgression(
         return { kind: 'train', unit, perk, amount: PERKS[perk].amount * rarity.power, rarity };
     }
 
-    function globalCard(global: GlobalId): Card {
+    function globalUpgradeCard(upgrade: GlobalUpgradeId): Card {
         const rarity = rollRarity();
 
-        return { kind: 'global', global, amount: GLOBALS[global].amount * rarity.power, rarity };
+        return { kind: 'globalUpgrade', upgrade, amount: GLOBAL_UPGRADES[upgrade].amount * rarity.power, rarity };
     }
 
     function candidates() {
@@ -135,19 +143,19 @@ export function createProgression(
 
         const hasSplash = units.some((owned) => owned.definition.stats.splash > 0);
         const hasRanged = units.some((owned) => owned.definition.attack === 'ranged');
-        for (const global of GLOBAL_IDS) {
-            const { stat, only } = GLOBALS[global];
+        for (const upgrade of GLOBAL_UPGRADE_IDS) {
+            const { stat, only } = GLOBAL_UPGRADES[upgrade];
             if ((stat === 'splash' && !hasSplash) || (only === 'ranged' && !hasRanged)) {
                 continue;
             }
 
-            const owned = ownedGlobal(global);
+            const owned = ownedGlobalUpgrade(upgrade);
             if (!owned) {
-                if (globals.length < GLOBAL_SLOTS) {
-                    list.push(() => globalCard(global));
+                if (globalUpgrades.length < GLOBAL_UPGRADE_SLOTS) {
+                    list.push(() => globalUpgradeCard(upgrade));
                 }
-            } else if (owned.level < GLOBAL_MAX_LEVEL) {
-                list.push(() => globalCard(global));
+            } else if (owned.level < GLOBAL_UPGRADE_MAX_LEVEL) {
+                list.push(() => globalUpgradeCard(upgrade));
             }
         }
 
@@ -208,13 +216,18 @@ export function createProgression(
             case 'unique':
                 ownedUnit(card.unit)!.uniqueLevel++;
                 break;
-            case 'global': {
-                const owned = ownedGlobal(card.global);
+            case 'globalUpgrade': {
+                const owned = ownedGlobalUpgrade(card.upgrade);
                 if (owned) {
                     owned.level++;
                     owned.total += card.amount;
                 } else {
-                    globals.push({ id: card.global, definition: GLOBALS[card.global], level: 1, total: card.amount });
+                    globalUpgrades.push({
+                        id: card.upgrade,
+                        definition: GLOBAL_UPGRADES[card.upgrade],
+                        level: 1,
+                        total: card.amount,
+                    });
                 }
                 break;
             }
@@ -254,7 +267,7 @@ export function createProgression(
 
     return {
         units,
-        globals,
+        globalUpgrades,
         get level() {
             return level;
         },

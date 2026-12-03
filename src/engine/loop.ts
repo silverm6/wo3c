@@ -13,34 +13,34 @@ const FRAME_MS = 1000 / MAX_FPS;
 const FRAME_TOLERANCE_MS = 1;
 
 export function startLoop(engine: Engine, handlers: LoopHandlers) {
-    let accumulator = 0;
-    let credit = 0;
+    let unsimulatedTime = 0;
+    let fpsCapBudgetMs = 0;
     let unrenderedMs = 0;
 
     engine.runRenderLoop(() => {
         const deltaMs = engine.getDeltaTime();
-        credit += deltaMs;
+        fpsCapBudgetMs += deltaMs;
         unrenderedMs += deltaMs;
-        if (credit < FRAME_MS - FRAME_TOLERANCE_MS) {
+        if (fpsCapBudgetMs < FRAME_MS - FRAME_TOLERANCE_MS) {
             return;
         }
 
-        credit = Math.min(FRAME_MS, Math.max(0, credit - FRAME_MS));
+        fpsCapBudgetMs = Math.min(FRAME_MS, Math.max(0, fpsCapBudgetMs - FRAME_MS));
         const frameDeltaTime = Math.min(unrenderedMs / 1000, 0.25);
         unrenderedMs = 0;
-        accumulator += frameDeltaTime;
+        unsimulatedTime += frameDeltaTime;
 
         let ticks = 0;
-        while (accumulator >= SIM_DT && ticks < MAX_TICKS_PER_FRAME) {
+        while (unsimulatedTime >= SIM_DT && ticks < MAX_TICKS_PER_FRAME) {
             handlers.tick(SIM_DT);
-            accumulator -= SIM_DT;
+            unsimulatedTime -= SIM_DT;
             ticks++;
         }
 
-        if (accumulator >= SIM_DT) {
-            accumulator = 0;
+        if (unsimulatedTime >= SIM_DT) {
+            unsimulatedTime = 0;
         }
 
-        handlers.render(accumulator / SIM_DT, frameDeltaTime);
+        handlers.render(unsimulatedTime / SIM_DT, frameDeltaTime);
     });
 }

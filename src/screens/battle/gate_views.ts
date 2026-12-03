@@ -5,12 +5,12 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { TERRAIN_ALPHA_INDEX } from '@/render/terrain';
-import { FIELD_HALF_WIDTH, SPAWN_Z } from '@/rulebook/rules';
-import { SQUAD_UNITS } from '@/rulebook/squad';
-import { iconImage, unitIcon } from '@/screens/battle/icons';
-import type { Gate, GateOffer, GateSide } from '@/sim/entities';
-import type { Game } from '@/sim/game';
+import { TERRAIN_ALPHA_INDEX } from '../../render/terrain';
+import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
+import { SQUAD_UNITS } from '../../rulebook/squad';
+import { iconImage, unitIcon } from './icons';
+import type { Gate, GateOffer, GateSide } from '../../sim/entities';
+import type { Game } from '../../sim/game';
 
 const TEXTURE_WIDTH = 1024;
 const TEXTURE_HEIGHT = 470;
@@ -34,7 +34,7 @@ const NAME_FONT = 84;
 const GLOW_BLUR = 30;
 const FONT = "'Friz Quadrata', 'Marcellus', Georgia, serif";
 
-export const GATE_COLORS: Record<GateOffer['kind'], Color3> = {
+export const GATE_COLORS: { [Key in GateOffer['kind']]: Color3 } = {
     add: new Color3(0.25, 0.7, 1),
     multiply: new Color3(0.8, 0.45, 1),
     recruit: new Color3(0.25, 0.7, 1),
@@ -140,7 +140,7 @@ export function createGateViews(scene: Scene) {
         }
     }
 
-    function prime(z: number) {
+    function warmUp(z: number) {
         const panel = acquire();
         paint(panel, { kind: 'recruit', unit: 'footmen', amount: 2 });
         place(panel, 0, z, 1);
@@ -155,7 +155,7 @@ export function createGateViews(scene: Scene) {
         }
     }
 
-    return { sync, prime, clear };
+    return { sync, warmUp, clear };
 }
 
 function draw(texture: DynamicTexture, offer: GateOffer, icon: HTMLImageElement | undefined) {

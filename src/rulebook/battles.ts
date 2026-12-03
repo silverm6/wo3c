@@ -1,6 +1,6 @@
-import { OPENING_ENEMIES } from '@/rulebook/difficulty';
-import type { EnemyId } from '@/rulebook/enemies';
-import { SQUAD_UNITS, type SquadUnitId } from '@/rulebook/squad';
+import { OPENING_ENEMIES } from './difficulty';
+import type { EnemyId } from './enemies';
+import { SQUAD_UNITS, type StartingSquad } from './squad';
 
 export interface FixedWaves {
     interval: number;
@@ -9,17 +9,19 @@ export interface FixedWaves {
 }
 
 export interface BattleDefinition {
-    squad: { unit: SquadUnitId; bodies: number };
+    squad: StartingSquad;
+    upgrades: boolean;
     waves?: FixedWaves;
 }
 
 const battles = {
-    endless: { squad: { unit: 'archers', bodies: SQUAD_UNITS.archers.perPick } },
+    endless: { squad: { archers: SQUAD_UNITS.archers.perPick }, upgrades: true },
     test: {
-        squad: { unit: 'archers', bodies: 2 },
-        waves: { interval: 10, size: 3, enemies: OPENING_ENEMIES },
+        squad: { archers: 3, huntresses: 1 },
+        upgrades: false,
+        waves: { interval: 10 / 1.3, size: 3, enemies: OPENING_ENEMIES },
     },
-} satisfies Record<string, BattleDefinition>;
+} satisfies { [key: string]: BattleDefinition };
 
 export type BattleId = keyof typeof battles;
-export const BATTLES: Record<BattleId, BattleDefinition> = battles;
+export const BATTLES: { [Key in BattleId]: BattleDefinition } = battles;

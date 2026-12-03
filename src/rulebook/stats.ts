@@ -18,10 +18,10 @@ const stats = {
     lifesteal: { label: 'life steal', scale: 'percent' },
     regen: { label: 'health regen per second', scale: 'percent' },
     slow: { label: 'slow on hit', scale: 'percent' },
-} satisfies Record<string, StatDefinition>;
+} satisfies { [key: string]: StatDefinition };
 
 export type StatId = keyof typeof stats;
-export const STATS: Record<StatId, StatDefinition> = stats;
+export const STATS: { [Key in StatId]: StatDefinition } = stats;
 
 export function describeStat(stat: StatId, amount: number) {
     const { label, scale } = STATS[stat];

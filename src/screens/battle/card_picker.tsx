@@ -1,11 +1,11 @@
 import './card_picker.css';
 import { For, Show } from 'solid-js';
-import { SQUAD_UNITS } from '@/rulebook/squad';
-import { describeStat } from '@/rulebook/stats';
-import { GLOBALS, type GlobalId, type Rarity } from '@/rulebook/upgrades';
-import { globalIcon, HEAL_ICON, itemIcon, uniqueIcon } from '@/screens/battle/icons';
-import { StatIcon, type GlyphId } from '@/screens/battle/stat_icon';
-import type { Card } from '@/sim/progression';
+import { SQUAD_UNITS } from '../../rulebook/squad';
+import { describeStat } from '../../rulebook/stats';
+import { GLOBAL_UPGRADES, type GlobalUpgradeId, type Rarity } from '../../rulebook/upgrades';
+import { globalUpgradeIcon, HEAL_ICON, perkIcon, uniqueIcon } from './icons';
+import { StatIcon, type GlyphId } from './stat_icon';
+import type { Card } from '../../sim/progression';
 
 interface CardPickerProps {
     cards: Card[];
@@ -21,8 +21,8 @@ interface CardFace {
     glyph: GlyphId | undefined;
 }
 
-function describeGlobal(id: GlobalId, amount: number) {
-    const { stat, only } = GLOBALS[id];
+function describeGlobalUpgrade(id: GlobalUpgradeId, amount: number) {
+    const { stat, only } = GLOBAL_UPGRADES[id];
     const effect = describeStat(stat, amount);
 
     return only === 'ranged' ? `${effect} for ranged units` : effect;
@@ -36,7 +36,7 @@ function describe(card: Card): CardFace {
                 title: SQUAD_UNITS[card.unit].items[card.perk]!,
                 effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
-                icon: itemIcon(card.unit, card.perk),
+                icon: perkIcon(card.unit, card.perk),
                 glyph: card.perk,
             };
         case 'unique':
@@ -48,14 +48,14 @@ function describe(card: Card): CardFace {
                 icon: uniqueIcon(card.unit),
                 glyph: 'unique',
             };
-        case 'global':
+        case 'globalUpgrade':
             return {
                 kind: 'Global',
-                title: GLOBALS[card.global].name,
-                effect: describeGlobal(card.global, card.amount),
+                title: GLOBAL_UPGRADES[card.upgrade].name,
+                effect: describeGlobalUpgrade(card.upgrade, card.amount),
                 rarity: card.rarity.id,
-                icon: globalIcon(card.global),
-                glyph: GLOBALS[card.global].stat,
+                icon: globalUpgradeIcon(card.upgrade),
+                glyph: GLOBAL_UPGRADES[card.upgrade].stat,
             };
         case 'heal':
             return {

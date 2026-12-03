@@ -1,4 +1,4 @@
-import type { StatId } from '@/rulebook/stats';
+import type { StatId } from './stats';
 
 export interface Rarity {
     id: 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -25,10 +25,10 @@ const perks = {
     armor: { amount: 1 },
     range: { amount: 0.3 },
     splash: { amount: 0.15 },
-} satisfies Partial<Record<StatId, UnitPerkDefinition>>;
+} satisfies { [Key in StatId]?: UnitPerkDefinition };
 
 export type UnitPerk = keyof typeof perks;
-export const PERKS: Record<UnitPerk, UnitPerkDefinition> = perks;
+export const PERKS: { [Key in UnitPerk]: UnitPerkDefinition } = perks;
 
 export interface GlobalUpgrade {
     name: string;
@@ -37,7 +37,7 @@ export interface GlobalUpgrade {
     only?: 'ranged';
 }
 
-const globals = {
+const globalUpgrades = {
     drums: { name: 'Warsong Battle Drums', stat: 'damage', amount: 0.05 },
     janggo: { name: 'Ancient Janggo of Endurance', stat: 'attackSpeed', amount: 0.05 },
     horn: { name: 'Lion Horn of Stormwind', stat: 'armor', amount: 0.5 },
@@ -49,17 +49,17 @@ const globals = {
     chimes: { name: 'Scourge Bone Chimes', stat: 'lifesteal', amount: 0.03 },
     regeneration: { name: 'Ring of Regeneration', stat: 'regen', amount: 0.004 },
     frost: { name: 'Orb of Frost', stat: 'slow', amount: 0.06 },
-} satisfies Record<string, GlobalUpgrade>;
+} satisfies { [key: string]: GlobalUpgrade };
 
-export type GlobalId = keyof typeof globals;
-export const GLOBALS: Record<GlobalId, GlobalUpgrade> = globals;
-export const GLOBAL_IDS = Object.keys(globals) as GlobalId[];
+export type GlobalUpgradeId = keyof typeof globalUpgrades;
+export const GLOBAL_UPGRADES: { [Key in GlobalUpgradeId]: GlobalUpgrade } = globalUpgrades;
+export const GLOBAL_UPGRADE_IDS = Object.keys(globalUpgrades) as GlobalUpgradeId[];
 
 export const UNIT_SLOTS = 5;
-export const GLOBAL_SLOTS = 5;
+export const GLOBAL_UPGRADE_SLOTS = 5;
 export const UNIT_MAX_LEVEL = 8;
 export const UNIQUE_MAX_LEVEL = 3;
-export const GLOBAL_MAX_LEVEL = 5;
+export const GLOBAL_UPGRADE_MAX_LEVEL = 5;
 export const CHOICE_SIZE = 3;
 export const CHEST_PICKS = { min: 1, max: 3 };
 

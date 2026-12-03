@@ -5,8 +5,8 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Scene } from '@babylonjs/core/scene';
-import { createInstanceBatch } from '@/render/instance_batch';
-import { removeAt } from '@/util/remove_at';
+import { createInstanceBatch } from './instance_batch';
+import { swapRemove } from '../util/swap_remove';
 
 interface Particle {
     x: number;
@@ -84,7 +84,7 @@ export function createParticles(scene: Scene, tilt: number) {
             const particle = particles[index]!;
             particle.age += deltaTime;
             if (particle.age >= particle.life) {
-                removeAt(particles, index);
+                swapRemove(particles, index);
                 continue;
             }
 

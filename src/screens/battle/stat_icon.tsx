@@ -1,5 +1,5 @@
 import './stat_icon.css';
-import type { StatId } from '@/rulebook/stats';
+import type { StatId } from '../../rulebook/stats';
 
 export type GlyphId = StatId | 'unique';
 
@@ -9,7 +9,7 @@ interface StatIconProps {
 
 const SHIELD = 'M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z';
 
-const GLYPHS: Record<GlyphId, string> = {
+const GLYPHS: { [Key in GlyphId]: string } = {
     damage: 'M20 4 9.5 14.5M15 4h5v5M6.5 11.5l6 6M8 16l-4 4',
     attackSpeed: 'M13 2 4 14h7l-1 8 9-12h-7z',
     hp: 'M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z',

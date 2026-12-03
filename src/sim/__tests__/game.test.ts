@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BATTLES } from '@/rulebook/battles';
-import { SQUAD_Z } from '@/rulebook/rules';
-import type { SimEvent } from '@/sim/entities';
-import { createGame } from '@/sim/game';
+import { BATTLES } from '../../rulebook/battles';
+import { SQUAD_Z } from '../../rulebook/rules';
+import type { SimEvent } from '../entities';
+import { createGame } from '../game';
 
 const DT = 1 / 30;
 
@@ -33,9 +33,9 @@ describe('createGame', () => {
             first.kills,
             first.squad.length,
         ]);
-        expect(second.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp])).toEqual(
-            first.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]),
-        );
+        const firstEnemies = first.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]);
+        const secondEnemies = second.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]);
+        expect(secondEnemies).toEqual(firstEnemies);
     });
 
     it('lets the squad kill enemies, earn score and level up', () => {
@@ -55,7 +55,8 @@ describe('createGame', () => {
     it('reports every level gained and every orb collected', () => {
         const { game, events } = play(1, 3600);
         const levels = events.filter((event) => event.kind === 'leveled').map((event) => event.level);
-        expect(levels).toEqual(Array.from({ length: game.progression.level - 1 }, (_, index) => index + 2));
+        const everyLevel = Array.from({ length: game.progression.level - 1 }, (_, index) => index + 2);
+        expect(levels).toEqual(everyLevel);
         expect(events.some((event) => event.kind === 'collected')).toBe(true);
     });
 
@@ -64,7 +65,8 @@ describe('createGame', () => {
         expect(game.over).toBe(true);
         expect(game.squad).toHaveLength(0);
         expect(game.progression.units.every((owned) => owned.bodies === 0)).toBe(true);
-        expect(events.filter((event) => event.kind === 'defeated')).toHaveLength(1);
+        const defeats = events.filter((event) => event.kind === 'defeated');
+        expect(defeats).toHaveLength(1);
 
         const time = game.time;
         game.tick(DT);
@@ -72,7 +74,7 @@ describe('createGame', () => {
     });
 
     it('holds every enemy at the line in front of the squad', () => {
-        const game = createGame({ seed: 3, battle: { squad: { unit: 'footmen', bodies: 2 } } });
+        const game = createGame({ seed: 3, battle: { squad: { footmen: 2 }, upgrades: true } });
         for (let n = 0; n < 120 / DT && !game.over; n++) {
             if (game.progression.choice) {
                 game.choose(0);
@@ -82,6 +84,24 @@ describe('createGame', () => {
                 expect(enemy.z).toBeGreaterThan(SQUAD_Z + enemy.stats.radius);
             }
         }
+    });
+
+    it('keeps the test battle free of gates and upgrade choices', () => {
+        const events: SimEvent[] = [];
+        const game = createGame({ seed: 1, battle: BATTLES.test, onEvent: (event) => events.push(event) });
+        for (let n = 0; n < 120 / DT && !game.over; n++) {
+            game.tick(DT);
+            expect(game.progression.choice).toBeUndefined();
+            expect(game.gates).toHaveLength(0);
+        }
+
+        expect(events.some((event) => event.kind === 'collected')).toBe(true);
+        expect(game.progression.level).toBe(1);
+        const bodies = game.progression.units.map((owned) => [owned.id, owned.bodies]);
+        expect(bodies).toEqual([
+            ['archers', 3],
+            ['huntresses', 1],
+        ]);
     });
 
     it('pauses while an upgrade choice is pending', () => {

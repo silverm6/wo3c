@@ -2,9 +2,9 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import { createLighting } from '@/render/lighting';
-import { createTerrain, patchNoise, type TileId } from '@/render/terrain';
-import { FIELD_HALF_WIDTH, SPAWN_Z } from '@/rulebook/rules';
+import { createLighting } from '../../render/lighting';
+import { createTerrain, patchNoise, type TileId } from '../../render/terrain';
+import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
 
 export const CAMERA_PITCH = 0.8;
 const CAMERA_FOV = 0.5;
@@ -53,7 +53,8 @@ export function createBattlefield(scene: Scene) {
     const engine = scene.getEngine();
     scene.clearColor = Color4.FromColor3(SKY);
 
-    const camera = new TargetCamera('battle-camera', Vector3.Zero(), scene);
+    const cameraPosition = Vector3.Zero();
+    const camera = new TargetCamera('battle-camera', cameraPosition, scene);
     camera.rotation.x = CAMERA_PITCH;
     camera.fov = CAMERA_FOV;
     camera.minZ = 1;

@@ -1,39 +1,35 @@
-import type { Sfx } from '@/audio/sfx';
-import { persisted } from '@/util/persisted';
+import type { Sfx } from './sfx';
+import { localStorageSignal } from '../util/local_storage_signal';
 
 const DEFAULT_VOLUME = 1;
 
 export function createAudioSettings(sfx: Sfx) {
-    const [volume, setVolumeSignal] = persisted('three-crowns.volume', DEFAULT_VOLUME);
-    const [muted, setMuted] = persisted('three-crowns.muted', false);
+    const [savedVolume, setSavedVolume] = localStorageSignal('three-crowns.volume', DEFAULT_VOLUME);
+    const [muted, setMuted] = localStorageSignal('three-crowns.muted', false);
 
-    function level() {
-        return muted() ? 0 : volume();
+    function audibleVolume() {
+        return muted() ? 0 : savedVolume();
     }
 
-    function setVolume(next: number) {
-        setVolumeSignal(Math.min(1, Math.max(0, next)));
+    function setVolume(volume: number) {
+        setSavedVolume(Math.min(1, Math.max(0, volume)));
         setMuted(false);
-        sfx.setVolume(level());
+        sfx.setVolume(audibleVolume());
     }
 
     function toggleMuted() {
-        if (level() > 0) {
+        if (audibleVolume() > 0) {
             setMuted(true);
             sfx.setVolume(0);
             return;
         }
 
-        setVolume(volume() === 0 ? DEFAULT_VOLUME : volume());
+        setVolume(savedVolume() === 0 ? DEFAULT_VOLUME : savedVolume());
     }
 
-    function preview() {
-        sfx.play('pickup');
-    }
+    sfx.setVolume(audibleVolume());
 
-    sfx.setVolume(level());
-
-    return { level, setVolume, toggleMuted, preview };
+    return { audibleVolume, setVolume, toggleMuted };
 }
 
 export type AudioSettings = ReturnType<typeof createAudioSettings>;

@@ -1,3 +1,3 @@
-import { persisted } from '@/util/persisted';
+import { localStorageSignal } from '../../util/local_storage_signal';
 
-export const [highScore, setHighScore] = persisted('three-crowns.high-score', 0);
+export const [highScore, setHighScore] = localStorageSignal('three-crowns.high-score', 0);

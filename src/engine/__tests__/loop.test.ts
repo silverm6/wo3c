@@ -1,6 +1,6 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { describe, expect, it } from 'vitest';
-import { SIM_DT, startLoop } from '@/engine/loop';
+import { SIM_DT, startLoop } from '../loop';
 
 const STEP_MS = SIM_DT * 1000;
 

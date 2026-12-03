@@ -4,14 +4,14 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { CAMERA_PITCH } from '@/screens/battle/battlefield';
-import { SIM_DT } from '@/engine/loop';
-import { createGemMesh } from '@/render/gem';
-import { createInstanceBatch } from '@/render/instance_batch';
-import { createMissiles } from '@/render/missiles';
-import { FLY_HEIGHT, ORB_POP_TIME } from '@/rulebook/rules';
-import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '@/sim/entities';
-import type { Game } from '@/sim/game';
+import { CAMERA_PITCH } from './battlefield';
+import { SIM_DT } from '../../engine/loop';
+import { createGemMesh } from '../../render/gem';
+import { createInstanceBatch } from '../../render/instance_batch';
+import { createMissiles } from '../../render/missiles';
+import { FLY_HEIGHT, ORB_POP_TIME } from '../../rulebook/rules';
+import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '../../sim/entities';
+import type { Game } from '../../sim/game';
 
 const WHITE = Color3.White();
 const BAR_BACK = Color3.Black();
@@ -53,9 +53,12 @@ export function createMarkers(scene: Scene) {
         return createInstanceBatch(mesh, tilt);
     }
 
-    const bars = batch(CreatePlane('health-bars', { size: 1 }, scene), CAMERA_PITCH);
-    const chests = batch(CreateSphere('chests', { diameter: 1, segments: 8 }, scene));
-    const gems = createInstanceBatch(createGemMesh('gems', ORB_COLORS.xp, scene));
+    const barMesh = CreatePlane('health-bars', { size: 1 }, scene);
+    const bars = batch(barMesh, CAMERA_PITCH);
+    const chestMesh = CreateSphere('chests', { diameter: 1, segments: 8 }, scene);
+    const chests = batch(chestMesh);
+    const gemMesh = createGemMesh('gems', ORB_COLORS.xp, scene);
+    const gems = createInstanceBatch(gemMesh);
     const missiles = createMissiles(scene);
     const batches = [bars, chests, gems];
     const fillLiftY = Math.sin(CAMERA_PITCH) * BAR_FILL_LIFT;
@@ -165,13 +168,13 @@ export function createMarkers(scene: Scene) {
         missiles.flush();
     }
 
-    function prime(y: number, z: number) {
+    function warmUp(y: number, z: number) {
         for (const group of batches) {
             group.clear();
             group.add(0, y, z, 1, 1, 1, WHITE);
             group.flush();
         }
-        missiles.prime(y, z);
+        missiles.warmUp(y, z);
     }
 
     function clear() {
@@ -183,5 +186,5 @@ export function createMarkers(scene: Scene) {
         missiles.flush();
     }
 
-    return { sync, prime, clear };
+    return { sync, warmUp, clear };
 }

@@ -3,8 +3,8 @@ import '@fontsource/cinzel-decorative/700.css';
 import './main_menu.css';
 import { WarLettering } from './war_lettering';
 import { createSignal, For } from 'solid-js';
-import type { Sfx } from '@/audio/sfx';
-import type { BattleId } from '@/rulebook/battles';
+import type { Sfx } from '../../audio/sfx';
+import type { BattleId } from '../../rulebook/battles';
 
 interface MainMenuProps {
     sfx: Sfx;

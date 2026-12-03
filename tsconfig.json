@@ -16,8 +16,7 @@
         "verbatimModuleSyntax": true,
         "resolveJsonModule": true,
         "skipLibCheck": true,
-        "noEmit": true,
-        "paths": { "@/*": ["./src/*"] }
+        "noEmit": true
     },
     "include": ["src", "scripts", "vite.config.ts"]
 }

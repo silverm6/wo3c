@@ -1,5 +1,5 @@
 import { createStore, reconcile } from 'solid-js/store';
-import type { Game } from '@/sim/game';
+import type { Game } from '../../sim/game';
 
 function readStatus(game: Game) {
     const { progression } = game;
@@ -12,7 +12,7 @@ function readStatus(game: Game) {
         xp: progression.xp,
         xpNeeded: progression.xpNeeded,
         units: progression.units.map(({ id, level, bodies }) => ({ id, level, bodies })),
-        globals: progression.globals.map(({ id, level }) => ({ id, level })),
+        globalUpgrades: progression.globalUpgrades.map(({ id, level }) => ({ id, level })),
     };
 }
 

@@ -1,9 +1,9 @@
-import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '@/rulebook/rules';
-import { SQUAD_UNIT_IDS } from '@/rulebook/squad';
-import type { Combat } from '@/sim/combat';
-import { groupMaxHp, livingIn, type Emit, type GateSide, type SquadGroup, type SquadMember } from '@/sim/entities';
-import { layoutFormation } from '@/sim/formation';
-import type { Progression } from '@/sim/progression';
+import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '../rulebook/rules';
+import { SQUAD_UNIT_IDS } from '../rulebook/squad';
+import type { Combat } from './combat';
+import { groupMaxHp, countLiving, type Emit, type GateSide, type SquadGroup, type SquadMember } from './entities';
+import { layoutFormation } from './formation';
+import type { Progression } from './progression';
 
 export function createSquad(progression: Progression, emit: Emit) {
     const members: SquadMember[] = [];
@@ -66,11 +66,11 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     function layout() {
         const ordered = members.toSorted((first, second) => rank(first) - rank(second));
-        const formation = layoutFormation(
-            ordered.map((member) => ({ radius: member.stats.radius, front: member.owned.definition.line === 'front' })),
-            FORMATION_WIDTH,
-            FIELD_HALF_WIDTH * 2,
-        );
+        const bodies = ordered.map((member) => ({
+            radius: member.stats.radius,
+            front: member.owned.definition.line === 'front',
+        }));
+        const formation = layoutFormation(bodies, FORMATION_WIDTH, FIELD_HALF_WIDTH * 2);
         ordered.forEach((member, index) => {
             const slot = formation.slots[index]!;
             member.slotX = slot.x;
@@ -138,7 +138,7 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     function heal() {
         for (const group of groups) {
-            group.hp = livingIn(group) * group.bodyHp;
+            group.hp = countLiving(group) * group.bodyHp;
         }
     }
 

@@ -1,22 +1,22 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { createSignal, Show } from 'solid-js';
-import { mountUi } from '@/ui/mount_ui';
-import type { BattleStage } from '@/screens/battle/battle_stage';
-import { createEffects } from '@/screens/battle/effects';
-import { createKeyboardControls } from '@/screens/battle/keyboard_controls';
-import type { ScreenContext } from '@/engine/screen';
-import { createUnitViews, headingOf } from '@/render/unit_views';
-import { FLY_HEIGHT } from '@/rulebook/rules';
-import { BATTLES, type BattleId } from '@/rulebook/battles';
-import { definitionOf, type SimEvent, type Unit } from '@/sim/entities';
-import { createGame } from '@/sim/game';
-import type { Card } from '@/sim/progression';
-import { BattleHud } from '@/screens/battle/battle_hud';
-import { createBattleStatus } from '@/screens/battle/battle_status';
-import { CardPicker } from '@/screens/battle/card_picker';
-import { GameOver, type BattleResult } from '@/screens/battle/game_over';
-import { highScore, setHighScore } from '@/screens/battle/high_score';
-import { PauseMenu } from '@/screens/battle/pause_menu';
+import { mountUi } from '../../ui/mount_ui';
+import type { BattleStage } from './battle_stage';
+import { createEventEffects } from './event_effects';
+import { createKeyboardControls } from './keyboard_controls';
+import type { ScreenContext } from '../../engine/screen';
+import { createUnitViews, headingOf } from '../../render/unit_views';
+import { FLY_HEIGHT } from '../../rulebook/rules';
+import { BATTLES, type BattleId } from '../../rulebook/battles';
+import { definitionOf, type SimEvent, type Unit } from '../../sim/entities';
+import { createGame } from '../../sim/game';
+import type { Card } from '../../sim/progression';
+import { BattleHud } from './battle_hud';
+import { createBattleStatus } from './battle_status';
+import { CardPicker } from './card_picker';
+import { GameOver, type BattleResult } from './game_over';
+import { highScore, setHighScore } from './high_score';
+import { PauseMenu } from './pause_menu';
 
 const SQUAD_HEADING = headingOf(0, 1);
 const ENEMY_HEADING = headingOf(0, -1);
@@ -35,9 +35,15 @@ export function createBattleScreen(
     { battle, onRestart, onExit }: BattleScreenOptions,
 ) {
     const { battlefield, markers, gates, shadows, particles, numbers, containers } = stage;
-    stage.enter();
+    stage.show();
     const views = createUnitViews<Unit>(unitPool, shadows);
-    const effects = createEffects({ particles, numbers, sfx, shake: battlefield.shake, squadX: () => game.squadX });
+    const eventEffects = createEventEffects({
+        particles,
+        numbers,
+        sfx,
+        shake: battlefield.shake,
+        squadX: () => game.squadX,
+    });
     const game = createGame({ seed: Date.now(), battle: BATTLES[battle], onEvent });
     const { status, sync: syncStatus } = createBattleStatus(game);
     const [choice, setChoice] = createSignal<Card[]>();
@@ -90,7 +96,7 @@ export function createBattleScreen(
     }
 
     function onEvent(event: SimEvent) {
-        effects.onEvent(event);
+        eventEffects.onEvent(event);
         switch (event.kind) {
             case 'spawned': {
                 const { unit } = event;
@@ -141,14 +147,14 @@ export function createBattleScreen(
         views.sync(paused ? 1 : alpha, elapsed);
         markers.sync(game, paused ? 1 : alpha);
         gates.sync(game, paused ? 1 : alpha);
-        effects.sync(elapsed);
+        eventEffects.sync(elapsed);
     }
 
     function dispose() {
         unmount();
         keyboard.dispose();
         views.dispose();
-        stage.park();
+        stage.hide();
         scene.animationsEnabled = true;
     }
 

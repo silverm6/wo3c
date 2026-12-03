@@ -4,9 +4,9 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { Scene } from '@babylonjs/core/scene';
-import { createInstanceBatch } from '@/render/instance_batch';
-import { SUN_DIRECTION } from '@/render/lighting';
-import { TERRAIN_ALPHA_INDEX } from '@/render/terrain';
+import { createInstanceBatch } from './instance_batch';
+import { SUN_DIRECTION } from './lighting';
+import { TERRAIN_ALPHA_INDEX } from './terrain';
 
 const TEXTURE_PIXELS = 64;
 const GROUND_LIFT = 0.02;

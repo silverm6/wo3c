@@ -1,14 +1,14 @@
 import './sound_control.css';
 import { Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import type { AudioSettings } from '@/audio/audio_settings';
+import type { AudioSettings } from '../audio/audio_settings';
 
 interface SoundControlProps {
     audio: AudioSettings;
 }
 
 function SoundControl(props: SoundControlProps) {
-    const silent = () => props.audio.level() === 0;
+    const silent = () => props.audio.audibleVolume() === 0;
 
     return (
         <div class="sound-control">
@@ -19,9 +19,8 @@ function SoundControl(props: SoundControlProps) {
                 max="1"
                 step="0.05"
                 aria-label="Volume"
-                value={props.audio.level()}
+                value={props.audio.audibleVolume()}
                 onInput={(event) => props.audio.setVolume(event.currentTarget.valueAsNumber)}
-                onChange={() => props.audio.preview()}
             />
             <button
                 class="sound-mute"

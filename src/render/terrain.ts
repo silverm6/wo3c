@@ -17,7 +17,7 @@ export interface TerrainOptions {
     rows: number;
     tileSize: number;
     seed: number;
-    brightness: Partial<Record<TileId, number>>;
+    brightness: { [Key in TileId]?: number };
     tileAt: (x: number, z: number) => TileId;
 }
 

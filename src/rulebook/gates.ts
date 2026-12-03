@@ -1,4 +1,4 @@
-import type { GateRules } from '@/rulebook/squad';
+import type { GateRules } from './squad';
 
 export const GATE_FIRST_AT = 5;
 export const GATE_INTERVAL = 20;

@@ -10,12 +10,10 @@ export function createEngine(canvas: HTMLCanvasElement) {
         adaptToDeviceRatio: false,
     });
 
-    function applyRatio() {
+    const resizeObserver = new ResizeObserver(() => {
         engine.setHardwareScalingLevel(1 / Math.min(devicePixelRatio, MAX_PIXEL_RATIO));
-    }
-
-    applyRatio();
-    new ResizeObserver(applyRatio).observe(canvas);
+    });
+    resizeObserver.observe(canvas);
 
     return engine;
 }

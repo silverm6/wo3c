@@ -4,8 +4,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Scene } from '@babylonjs/core/scene';
-import { createInstanceBatch } from '@/render/instance_batch';
-import { removeAt } from '@/util/remove_at';
+import { createInstanceBatch } from './instance_batch';
+import { swapRemove } from '../util/swap_remove';
 
 interface FloatingNumber {
     x: number;
@@ -64,7 +64,7 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
 
     function add(x: number, y: number, z: number, amount: number, { size, life, color }: NumberStyle) {
         if (numbers.length >= MAX_NUMBERS) {
-            removeAt(numbers, 0);
+            swapRemove(numbers, 0);
         }
 
         numbers.push({
@@ -89,7 +89,7 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
             const number = numbers[index]!;
             number.age += deltaTime;
             if (number.age >= number.life) {
-                removeAt(numbers, index);
+                swapRemove(numbers, index);
                 continue;
             }
 

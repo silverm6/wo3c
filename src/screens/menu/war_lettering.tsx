@@ -9,10 +9,14 @@ const LETTERS = [
     { src: letterR, x: 336, y: 150, width: 134, height: 205 },
 ];
 
-const left = Math.min(...LETTERS.map((letter) => letter.x));
-const top = Math.min(...LETTERS.map((letter) => letter.y));
-const right = Math.max(...LETTERS.map((letter) => letter.x + letter.width));
-const bottom = Math.max(...LETTERS.map((letter) => letter.y + letter.height));
+const lefts = LETTERS.map((letter) => letter.x);
+const tops = LETTERS.map((letter) => letter.y);
+const rights = LETTERS.map((letter) => letter.x + letter.width);
+const bottoms = LETTERS.map((letter) => letter.y + letter.height);
+const left = Math.min(...lefts);
+const top = Math.min(...tops);
+const right = Math.max(...rights);
+const bottom = Math.max(...bottoms);
 const percent = (value: number, total: number) => `${(value / total) * 100}%`;
 
 export function WarLettering() {

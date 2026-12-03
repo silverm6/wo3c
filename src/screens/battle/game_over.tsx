@@ -1,6 +1,6 @@
 import './game_over.css';
 import { createSignal, Show } from 'solid-js';
-import { formatScore, formatTime } from '@/screens/battle/format';
+import { formatScore, formatTime } from './format';
 
 export interface BattleResult {
     score: number;

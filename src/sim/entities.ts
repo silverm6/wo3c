@@ -1,7 +1,8 @@
-import type { CombatStats } from '@/rulebook/combat';
-import { ENEMIES, type EnemyDefinition, type EnemyId } from '@/rulebook/enemies';
-import { SQUAD_UNITS, type SquadUnitId } from '@/rulebook/squad';
-import type { OwnedUnit } from '@/sim/progression';
+import type { CombatStats } from '../rulebook/combat';
+import type { EnemyDefinition, EnemyId } from '../rulebook/enemies';
+import { UNIT_DEFINITIONS } from '../rulebook/roster';
+import type { SquadUnitId } from '../rulebook/squad';
+import type { OwnedUnit } from './progression';
 
 export interface Moving {
     x: number;
@@ -12,10 +13,14 @@ export interface Moving {
     velocityZ: number;
 }
 
-export interface Strike {
+export interface Aim {
     target: Unit | undefined;
     x: number;
     z: number;
+}
+
+export interface Strike {
+    aim: Aim;
     damage: number;
     crit: boolean;
     timeLeft: number;
@@ -102,15 +107,14 @@ export type SimEvent =
 
 export type Emit = (event: SimEvent) => void;
 
-export const MAX_RADIUS = Math.max(
-    ...[...Object.values(SQUAD_UNITS), ...Object.values(ENEMIES)].map((definition) => definition.stats.radius),
-);
+const UNIT_RADII = UNIT_DEFINITIONS.map((definition) => definition.stats.radius);
+export const MAX_UNIT_RADIUS = Math.max(...UNIT_RADII);
 
 export function isAlive(unit: Unit) {
     return unit.kind === 'enemy' ? unit.hp > 0 : unit.alive;
 }
 
-export function livingIn(group: SquadGroup) {
+export function countLiving(group: SquadGroup) {
     let living = 0;
     for (const member of group.members) {
         if (member.alive) {
@@ -122,10 +126,10 @@ export function livingIn(group: SquadGroup) {
 }
 
 export function groupMaxHp(group: SquadGroup) {
-    return livingIn(group) * group.bodyHp;
+    return countLiving(group) * group.bodyHp;
 }
 
-export function wound(unit: Unit, amount: number) {
+export function damageUnit(unit: Unit, amount: number) {
     if (unit.kind === 'enemy') {
         unit.hp -= amount;
         return;
@@ -133,7 +137,7 @@ export function wound(unit: Unit, amount: number) {
 
     const { group } = unit;
     group.hp = Math.max(0, group.hp - amount);
-    let living = livingIn(group);
+    let living = countLiving(group);
     if (living > 0 && group.hp <= (living - 1) * group.bodyHp) {
         unit.alive = false;
         living--;
@@ -150,7 +154,7 @@ export function wound(unit: Unit, amount: number) {
     }
 }
 
-export function mend(unit: Unit, amount: number) {
+export function healUnit(unit: Unit, amount: number) {
     if (unit.kind === 'enemy') {
         unit.hp = Math.min(unit.stats.hp, unit.hp + amount);
         return;
@@ -164,7 +168,7 @@ export function definitionOf(unit: Unit) {
     return unit.kind === 'enemy' ? unit.definition : unit.owned.definition;
 }
 
-export function advance(items: Moving[], deltaTime: number) {
+export function moveByVelocity(items: Moving[], deltaTime: number) {
     for (const item of items) {
         item.previousX = item.x;
         item.previousZ = item.z;

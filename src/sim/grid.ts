@@ -1,4 +1,4 @@
-import { FIELD_HALF_WIDTH, FIELD_END_Z, SPAWN_Z } from '@/rulebook/rules';
+import { FIELD_HALF_WIDTH, FIELD_END_Z, SPAWN_Z } from '../rulebook/rules';
 
 const CELL = 2;
 const MARGIN = 4;

@@ -1,18 +1,18 @@
 export type DamageType = 'normal' | 'pierce' | 'siege' | 'magic';
 export type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified';
 
-export const DAMAGE_TABLE: Record<DamageType, Record<ArmorType, number>> = {
+export const DAMAGE_TABLE: { [Damage in DamageType]: { [Armor in ArmorType]: number } } = {
     normal: { light: 1, medium: 1.5, heavy: 1, fortified: 0.7 },
     pierce: { light: 2, medium: 0.75, heavy: 1, fortified: 0.35 },
     siege: { light: 1, medium: 0.5, heavy: 1, fortified: 1.5 },
     magic: { light: 1.25, medium: 0.75, heavy: 2, fortified: 0.35 },
 };
 
-export const ARMOR_FACTOR = 0.06;
+export const ARMOR_REDUCTION_PER_POINT = 0.06;
 export const CRIT_MULTIPLIER = 2;
-export const STRIKE_POINT = 0.45;
-export const ATTACK_SPEED_LIMIT = 1.5;
-export const MAX_DEFEND = 0.8;
+export const STRIKE_SWING_FRACTION = 0.45;
+export const MAX_ATTACK_SPEED_BONUS = 1.5;
+export const MAX_PROJECTILE_BLOCK = 0.8;
 
 export interface CombatStats {
     hp: number;
@@ -73,7 +73,7 @@ export interface UnitCombat {
 }
 
 export function attackRate(bonus: number) {
-    return 1 + (bonus * ATTACK_SPEED_LIMIT) / (bonus + ATTACK_SPEED_LIMIT);
+    return 1 + (bonus * MAX_ATTACK_SPEED_BONUS) / (bonus + MAX_ATTACK_SPEED_BONUS);
 }
 
 export function swingTime(stats: CombatStats) {

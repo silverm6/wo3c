@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { layoutFormation } from '@/sim/formation';
-import { createGrid } from '@/sim/grid';
+import { layoutFormation } from '../formation';
+import { createGrid } from '../grid';
 
 describe('layoutFormation', () => {
     const members = [
@@ -24,8 +24,10 @@ describe('layoutFormation', () => {
     });
 
     it('keeps every front unit in the first row', () => {
-        expect(slots.slice(0, 7).every((slot) => slot.firstRow)).toBe(true);
-        expect(slots.slice(7).some((slot) => slot.firstRow)).toBe(false);
+        const front = slots.slice(0, 7);
+        const back = slots.slice(7);
+        expect(front.every((slot) => slot.firstRow)).toBe(true);
+        expect(back.some((slot) => slot.firstRow)).toBe(false);
     });
 
     it('holds front units that do not fit the first row in reserve behind the back line', () => {
@@ -33,7 +35,9 @@ describe('layoutFormation', () => {
         const reserve = crowded.slice(0, 7).filter((slot) => !slot.firstRow);
         const back = crowded.slice(7);
         expect(reserve).toHaveLength(4);
-        expect(Math.max(...reserve.map((slot) => slot.z))).toBeLessThan(Math.min(...back.map((slot) => slot.z)));
+        const reserveZs = reserve.map((slot) => slot.z);
+        const backZs = back.map((slot) => slot.z);
+        expect(Math.max(...reserveZs)).toBeLessThan(Math.min(...backZs));
     });
 
     it('does not overlap members', () => {

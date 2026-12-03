@@ -6,13 +6,13 @@ import {
     MAX_SQUAD_BODIES,
     MULTIPLY_FACTOR,
     MULTIPLY_MIN_BODIES,
-} from '@/rulebook/gates';
-import { SPAWN_Z, SQUAD_Z } from '@/rulebook/rules';
-import { SQUAD_UNIT_IDS, SQUAD_UNITS } from '@/rulebook/squad';
-import type { Emit, Gate, GateOffer, GateSide } from '@/sim/entities';
-import type { Progression } from '@/sim/progression';
-import type { Rng } from '@/sim/rng';
-import { removeAt } from '@/util/remove_at';
+} from '../rulebook/gates';
+import { SPAWN_Z, SQUAD_Z } from '../rulebook/rules';
+import { SQUAD_UNIT_IDS, SQUAD_UNITS } from '../rulebook/squad';
+import type { Emit, Gate, GateOffer, GateSide } from './entities';
+import type { Progression } from './progression';
+import type { Rng } from './rng';
+import { swapRemove } from '../util/swap_remove';
 
 function offerWeight(offer: GateOffer) {
     return SQUAD_UNITS[offer.unit].gate.weight;
@@ -95,7 +95,7 @@ export function createGates(rng: Rng, progression: Progression, emit: Emit) {
             gate.previousZ = gate.z;
             gate.z -= GATE_SPEED * deltaTime;
             if (gate.z <= SQUAD_Z) {
-                removeAt(gates, index);
+                swapRemove(gates, index);
                 pass(gate, side);
                 passed = true;
             }

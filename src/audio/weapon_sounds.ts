@@ -1,12 +1,12 @@
-import type { SoundId } from '@/audio/sfx';
-import type { WeaponId } from '@/rulebook/combat';
+import type { SoundId } from './sfx';
+import type { WeaponId } from '../rulebook/combat';
 
 interface WeaponSounds {
     launch?: SoundId;
     impact: SoundId;
 }
 
-export const WEAPON_SOUNDS: Record<WeaponId, WeaponSounds> = {
+export const WEAPON_SOUNDS: { [Key in WeaponId]: WeaponSounds } = {
     blade: { impact: 'bladeHit' },
     axe: { impact: 'axeHit' },
     club: { impact: 'clubHit' },

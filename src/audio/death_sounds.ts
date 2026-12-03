@@ -1,8 +1,8 @@
-import type { SoundId } from '@/audio/sfx';
-import type { EnemyId } from '@/rulebook/enemies';
-import type { SquadUnitId } from '@/rulebook/squad';
+import type { SoundId } from './sfx';
+import type { EnemyId } from '../rulebook/enemies';
+import type { SquadUnitId } from '../rulebook/squad';
 
-export const ENEMY_DEATH_SOUNDS: Record<EnemyId, SoundId> = {
+export const ENEMY_DEATH_SOUNDS: { [Key in EnemyId]: SoundId } = {
     ghoul: 'ghoulDeath',
     peon: 'peonDeath',
     grunt: 'gruntDeath',
@@ -35,7 +35,7 @@ export const ENEMY_DEATH_SOUNDS: Record<EnemyId, SoundId> = {
     demon_lord: 'demonLordDeath',
 };
 
-export const SQUAD_DEATH_SOUNDS: Record<SquadUnitId, SoundId> = {
+export const SQUAD_DEATH_SOUNDS: { [Key in SquadUnitId]: SoundId } = {
     footmen: 'footmanDeath',
     knights: 'knightDeath',
     taurens: 'taurenDeath',

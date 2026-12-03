@@ -52,9 +52,9 @@ export function bakeAnimations(
     meshes: AbstractMesh[],
     groups: ClipSet<AnimationGroup>,
 ): AnimationBake {
-    const used = [...new Set([groups.walk, groups.stand, groups.death, ...groups.attacks])].filter(
-        (group) => group !== undefined,
-    );
+    const clips = [groups.walk, groups.stand, groups.death, ...groups.attacks];
+    const unique = new Set(clips);
+    const used = [...unique].filter((group) => group !== undefined);
     const targets = morphTargetsOf(meshes);
     const floatsPerFrame = (skeleton.bones.length + 1) * FLOATS_PER_MATRIX;
     const frameCounts = used.map((group) => Math.max(1, Math.round(group.getLength() * BAKE_FPS)) + 1);

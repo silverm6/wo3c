@@ -1,15 +1,15 @@
-import { ORB_POP_TIME, ORB_PULL_SPEED, SCORE_PER_SECOND, SCORE_PER_XP, SQUAD_Z } from '@/rulebook/rules';
-import type { BattleDefinition } from '@/rulebook/battles';
-import { CHEST_PICKS } from '@/rulebook/upgrades';
-import { createCombat } from '@/sim/combat';
-import { createDirector, createFixedWaves } from '@/sim/director';
-import { advance, type Emit, type Orb } from '@/sim/entities';
-import { createGates } from '@/sim/gates';
-import { createHorde } from '@/sim/horde';
-import { createProgression, type Progression } from '@/sim/progression';
-import { createRng } from '@/sim/rng';
-import { createSquad } from '@/sim/squad';
-import { removeAt } from '@/util/remove_at';
+import { ORB_POP_TIME, ORB_PULL_SPEED, SCORE_PER_SECOND, SCORE_PER_XP, SQUAD_Z } from '../rulebook/rules';
+import type { BattleDefinition } from '../rulebook/battles';
+import { CHEST_PICKS } from '../rulebook/upgrades';
+import { createCombat } from './combat';
+import { createDirector, createFixedWaves } from './director';
+import { moveByVelocity, type Emit, type Orb } from './entities';
+import { createGates } from './gates';
+import { createHorde } from './horde';
+import { createProgression, type Progression } from './progression';
+import { createRng } from './rng';
+import { createSquad } from './squad';
+import { swapRemove } from '../util/swap_remove';
 
 export interface GameOptions {
     seed: number;
@@ -17,11 +17,11 @@ export interface GameOptions {
     onEvent?: Emit;
 }
 
-type ProgressionView = Pick<Progression, 'units' | 'globals' | 'level' | 'xp' | 'xpNeeded' | 'choice'>;
+type ProgressionView = Pick<Progression, 'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpNeeded' | 'choice'>;
 
 export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
     const rng = createRng(seed);
-    const progression = createProgression(rng, battle.squad.unit, battle.squad.bodies);
+    const progression = createProgression(rng, battle.squad);
     const director = battle.waves ? createFixedWaves(rng, battle.waves) : createDirector(rng);
     const squad = createSquad(progression, onEvent);
     const gates = createGates(rng, progression, onEvent);
@@ -52,15 +52,15 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
         director.tick(deltaTime, horde.spawn, horde.hasAdvanced);
 
         squad.move(deltaTime);
-        if (gates.tick(deltaTime, squad.side)) {
+        if (battle.upgrades && gates.tick(deltaTime, squad.side)) {
             squad.sync();
         }
         combat.rebuild();
         combat.tickStrikes(deltaTime);
         squad.attack(deltaTime, combat);
         horde.act(deltaTime, combat);
-        advance(squad.members, deltaTime);
-        advance(horde.enemies, deltaTime);
+        moveByVelocity(squad.members, deltaTime);
+        moveByVelocity(horde.enemies, deltaTime);
         horde.separate(combat);
         combat.tickProjectiles(deltaTime);
         squad.resolveDeaths();
@@ -110,7 +110,7 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
             const distance = Math.hypot(deltaX, deltaZ);
             if (distance <= step) {
                 collect(orb);
-                removeAt(orbs, index);
+                swapRemove(orbs, index);
                 continue;
             }
 
@@ -120,14 +120,17 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
     }
 
     function collect(orb: Orb) {
+        onEvent({ kind: 'collected', orb });
+        if (!battle.upgrades) {
+            return;
+        }
+
         const { level } = progression;
         if (orb.kind === 'xp') {
             progression.addXp(orb.value);
         } else {
             progression.grantPicks(orb.value);
         }
-
-        onEvent({ kind: 'collected', orb });
         if (progression.level > level) {
             onEvent({ kind: 'leveled', level: progression.level });
         }

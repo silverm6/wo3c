@@ -1,5 +1,5 @@
-import { resolveCombat, type AttackKind, type CombatStats, type UnitCombat, type WeaponId } from '@/rulebook/combat';
-import type { ModelId } from '@/rulebook/models';
+import { resolveCombat, type AttackKind, type CombatStats, type UnitCombat, type WeaponId } from './combat';
+import type { ModelId } from './models';
 
 export interface EnemyDefinition {
     model: ModelId;
@@ -204,4 +204,4 @@ const enemies = {
 };
 
 export type EnemyId = keyof typeof enemies;
-export const ENEMIES: Record<EnemyId, EnemyDefinition> = enemies;
+export const ENEMIES: { [Key in EnemyId]: EnemyDefinition } = enemies;

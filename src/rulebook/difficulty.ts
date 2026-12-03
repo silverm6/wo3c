@@ -1,4 +1,4 @@
-import type { EnemyId } from '@/rulebook/enemies';
+import type { EnemyId } from './enemies';
 
 export const PACK_THREAT = { min: 6, max: 11 };
 export const PACK_SIZE = { min: 6, max: 40 };
@@ -19,7 +19,7 @@ export const HP_GROWTH_PER_MINUTE = 1.1;
 export const DAMAGE_GROWTH_PER_MINUTE = 1.08;
 export const MINUTES_PER_ARMOR = 3;
 
-export function difficulty(time: number) {
+export function difficultyAt(time: number) {
     const minutes = time / 60;
     const early = Math.min(minutes, RAMP_UP_AFTER_MINUTES);
     const late = Math.max(0, minutes - RAMP_UP_AFTER_MINUTES);

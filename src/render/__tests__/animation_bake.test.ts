@@ -5,7 +5,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import { describe, expect, it } from 'vitest';
-import { BAKE_FPS, bakeAnimations } from '@/render/animation_bake';
+import { BAKE_FPS, bakeAnimations } from '../animation_bake';
 
 registerBuiltInLoaders();
 
@@ -15,7 +15,8 @@ async function loadModel(id: string) {
     const engine = new NullEngine();
     const scene = new Scene(engine);
     const bytes = readFileSync(`public/units/${id}.glb`);
-    const container = await LoadAssetContainerAsync(new Uint8Array(bytes), scene, { pluginExtension: '.glb' });
+    const data = new Uint8Array(bytes);
+    const container = await LoadAssetContainerAsync(data, scene, { pluginExtension: '.glb' });
     const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
     const meshes = entry.rootNodes.flatMap((root) => root.getChildMeshes(false));
     const skinned = meshes.find((mesh) => mesh.skeleton)!;
@@ -69,7 +70,8 @@ describe('bakeAnimations', () => {
         const original = skeleton.getTransformMatrices.bind(skeleton);
         skeleton.getTransformMatrices = (mesh) => {
             const matrices = original(mesh);
-            captured.push(matrices.slice());
+            const copy = matrices.slice();
+            captured.push(copy);
             return matrices;
         };
         const bake = bakeAnimations(scene, skeleton, skinned, meshes, {
@@ -88,8 +90,10 @@ describe('bakeAnimations', () => {
         const deathClip = bake.clips.death!;
         const attackClip = bake.clips.attacks[0]!;
         const lastDeath = deathClip.frames - 1;
-        expect(captured[deathClip.start + lastDeath]).toEqual(liveFrame(death, lastDeath, read));
-        expect(captured[attackClip.start + 5]).toEqual(liveFrame(attack, 5, read));
+        const liveDeath = liveFrame(death, lastDeath, read);
+        const liveAttack = liveFrame(attack, 5, read);
+        expect(captured[deathClip.start + lastDeath]).toEqual(liveDeath);
+        expect(captured[attackClip.start + 5]).toEqual(liveAttack);
         expect(captured[deathClip.start]).not.toEqual(captured[deathClip.start + lastDeath]);
         expect(captured[attackClip.start]).not.toEqual(captured[attackClip.start + 5]);
     });
@@ -106,6 +110,7 @@ describe('bakeAnimations', () => {
         const targets = meshes.reduce((total, mesh) => total + (mesh.morphTargetManager?.numTargets ?? 0), 0);
         expect(targets).toBeGreaterThan(0);
         expect(walk.weights).toHaveLength(walk.frames * targets);
-        expect([...walk.weights].some((weight) => weight === 1)).toBe(true);
+        const weights = [...walk.weights];
+        expect(weights.some((weight) => weight === 1)).toBe(true);
     });
 });

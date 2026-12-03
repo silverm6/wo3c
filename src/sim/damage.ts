@@ -1,4 +1,4 @@
-import { ARMOR_FACTOR, DAMAGE_TABLE, type CombatStats } from '@/rulebook/combat';
+import { ARMOR_REDUCTION_PER_POINT, DAMAGE_TABLE, type CombatStats } from '../rulebook/combat';
 
 export function damageAgainst(
     raw: number,
@@ -7,7 +7,8 @@ export function damageAgainst(
 ) {
     const scaled = raw * DAMAGE_TABLE[attacker.damageType][defender.armorType];
     const armor = defender.armor - attacker.armorPierce;
-    const taken = armor >= 0 ? 1 / (1 + ARMOR_FACTOR * armor) : 2 - (1 - ARMOR_FACTOR) ** -armor;
+    const taken =
+        armor >= 0 ? 1 / (1 + ARMOR_REDUCTION_PER_POINT * armor) : 2 - (1 - ARMOR_REDUCTION_PER_POINT) ** -armor;
 
     return scaled * taken;
 }

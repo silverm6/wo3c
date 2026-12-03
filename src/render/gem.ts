@@ -72,7 +72,8 @@ function buildVertexData() {
 
 export function createGemMesh(name: string, color: Color3, scene: Scene) {
     const mesh = new Mesh(name, scene);
-    buildVertexData().applyToMesh(mesh);
+    const vertexData = buildVertexData();
+    vertexData.applyToMesh(mesh);
 
     const material = new StandardMaterial(name, scene);
     material.diffuseColor = Color3.White();

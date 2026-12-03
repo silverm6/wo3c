@@ -1,4 +1,4 @@
-import { FORMATION_GAP } from '@/rulebook/rules';
+import { FORMATION_GAP } from '../rulebook/rules';
 
 export interface FormationMember {
     radius: number;

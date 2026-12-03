@@ -4,8 +4,8 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { createInstanceBatch, type InstanceBatch } from '@/render/instance_batch';
-import type { WeaponId } from '@/rulebook/combat';
+import { createInstanceBatch, type InstanceBatch } from './instance_batch';
+import type { WeaponId } from '../rulebook/combat';
 
 interface MissileMesh {
     positions: number[];
@@ -28,7 +28,7 @@ const TEXTURES = import.meta.glob<string>('../../assets/missiles/*.png', {
     query: '?url',
 });
 
-const LOOKS: Partial<Record<WeaponId, MissileLook>> = {
+const LOOKS: { [Key in WeaponId]?: MissileLook } = {
     arrow: { size: 1.1, spin: 0, cutout: true },
     glaive: { size: 0.8, spin: 16, cutout: false },
     hammer: { size: 0.75, spin: 0, cutout: false },
@@ -62,7 +62,8 @@ export function createMissiles(scene: Scene) {
         material.diffuseTexture = texture;
         mesh.material = material;
         mesh.isPickable = false;
-        batches.set(weapon, createInstanceBatch(mesh));
+        const batch = createInstanceBatch(mesh);
+        batches.set(weapon, batch);
     }
 
     function add(
@@ -98,7 +99,7 @@ export function createMissiles(scene: Scene) {
         }
     }
 
-    function prime(y: number, z: number) {
+    function warmUp(y: number, z: number) {
         for (const batch of batches.values()) {
             batch.clear();
             batch.add(0, y, z, 1, 1, 1, WHITE);
@@ -106,5 +107,5 @@ export function createMissiles(scene: Scene) {
         }
     }
 
-    return { add, clear, flush, prime };
+    return { add, clear, flush, warmUp };
 }

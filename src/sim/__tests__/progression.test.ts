@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACK_SPEED_LIMIT, attackRate } from '@/rulebook/combat';
-import { UNIQUE_MAX_LEVEL, UNIT_MAX_LEVEL, xpToNext } from '@/rulebook/upgrades';
-import { createProgression, type Card } from '@/sim/progression';
-import { createRng } from '@/sim/rng';
+import { MAX_ATTACK_SPEED_BONUS, attackRate } from '../../rulebook/combat';
+import { UNIQUE_MAX_LEVEL, UNIT_MAX_LEVEL, xpToNext } from '../../rulebook/upgrades';
+import { createProgression, type Card } from '../progression';
+import { createRng } from '../rng';
 
 function subject(card: Card) {
     if (card.kind === 'heal') {
         return undefined;
     }
-    return card.kind === 'global' ? card.global : card.unit;
+    return card.kind === 'globalUpgrade' ? card.upgrade : card.unit;
 }
 
 describe('createProgression', () => {
     it('offers one choice per level gained', () => {
-        const progression = createProgression(createRng(1), 'footmen');
+        const rng = createRng(1);
+        const progression = createProgression(rng, { footmen: 2 });
         progression.addXp(xpToNext(1) + xpToNext(2));
         expect(progression.level).toBe(3);
 
@@ -23,17 +24,20 @@ describe('createProgression', () => {
     });
 
     it('never offers the same subject twice in one choice', () => {
-        const progression = createProgression(createRng(3), 'footmen');
+        const rng = createRng(3);
+        const progression = createProgression(rng, { footmen: 2 });
         for (let n = 0; n < 40; n++) {
             progression.grantPicks(1);
             const subjects = progression.choice!.map(subject);
-            expect(new Set(subjects).size).toBe(subjects.length);
+            const unique = new Set(subjects);
+            expect(unique.size).toBe(subjects.length);
             progression.choose(0);
         }
     });
 
     it('applies training to the unit stats and caps the unit level', () => {
-        const progression = createProgression(createRng(2), 'archers');
+        const rng = createRng(2);
+        const progression = createProgression(rng, { archers: 3 });
         const owned = progression.units[0]!;
         const base = progression.unitStats(owned);
         progression.grantPicks(200);
@@ -53,11 +57,12 @@ describe('createProgression', () => {
         expect(attackRate(0)).toBe(1);
         expect(attackRate(0.15)).toBeGreaterThan(1.13);
         expect(attackRate(1) - attackRate(0.5)).toBeLessThan(attackRate(0.5) - attackRate(0));
-        expect(attackRate(100)).toBeLessThan(1 + ATTACK_SPEED_LIMIT);
+        expect(attackRate(100)).toBeLessThan(1 + MAX_ATTACK_SPEED_BONUS);
     });
 
     it('offers a unit its unique upgrade and applies it to the stats', () => {
-        const progression = createProgression(createRng(2), 'archers');
+        const rng = createRng(2);
+        const progression = createProgression(rng, { archers: 3 });
         const owned = progression.units[0]!;
         const base = progression.unitStats(owned);
         progression.grantPicks(400);

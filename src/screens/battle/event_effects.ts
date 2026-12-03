@@ -1,21 +1,21 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import type { Sfx } from '@/audio/sfx';
-import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '@/audio/death_sounds';
-import { WEAPON_SOUNDS } from '@/audio/weapon_sounds';
-import type { DamageNumbers, NumberStyle } from '@/render/damage_numbers';
-import type { Particles } from '@/render/particles';
-import { FLY_HEIGHT, SQUAD_Z } from '@/rulebook/rules';
-import { GATE_COLORS, gateX } from '@/screens/battle/gate_views';
-import { ORB_COLORS, ORB_Y } from '@/screens/battle/markers';
-import { definitionOf, type Gate, type GateSide, type Orb, type SimEvent, type Unit } from '@/sim/entities';
-import { removeAt } from '@/util/remove_at';
+import type { Sfx } from '../../audio/sfx';
+import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '../../audio/death_sounds';
+import { WEAPON_SOUNDS } from '../../audio/weapon_sounds';
+import type { DamageNumbers, NumberStyle } from '../../render/damage_numbers';
+import type { Particles } from '../../render/particles';
+import { FLY_HEIGHT, SQUAD_Z } from '../../rulebook/rules';
+import { GATE_COLORS, gateX } from './gate_views';
+import { ORB_COLORS, ORB_Y } from './markers';
+import { definitionOf, type Gate, type GateSide, type Orb, type SimEvent, type Unit } from '../../sim/entities';
+import { swapRemove } from '../../util/swap_remove';
 
 interface Pickup {
     orb: Orb;
     age: number;
 }
 
-export interface EffectsOptions {
+export interface EventEffectsOptions {
     particles: Particles;
     numbers: DamageNumbers;
     sfx: Sfx;
@@ -43,7 +43,7 @@ const SHAKE_DEATH = 0.05;
 const SHAKE_SQUAD_DEATH = 0.3;
 const SHAKE_BOSS_DEATH = 0.8;
 
-export function createEffects({ particles, numbers, sfx, shake, squadX }: EffectsOptions) {
+export function createEventEffects({ particles, numbers, sfx, shake, squadX }: EventEffectsOptions) {
     const pickups: Pickup[] = [];
 
     function onFired(unit: Unit) {
@@ -153,7 +153,7 @@ export function createEffects({ particles, numbers, sfx, shake, squadX }: Effect
                 break;
             case 'collected':
                 pickups.push({ orb: event.orb, age: 0 });
-                sfx.play(event.orb.kind === 'chest' ? 'chest' : 'pickup');
+                sfx.play(event.orb.kind === 'chest' ? 'chest' : 'xpPickup');
                 break;
             case 'leveled':
                 onLevelUp();
@@ -181,7 +181,7 @@ export function createEffects({ particles, numbers, sfx, shake, squadX }: Effect
             pickup.age += deltaTime;
             const progress = pickup.age / PICKUP_TIME;
             if (progress >= 1) {
-                removeAt(pickups, index);
+                swapRemove(pickups, index);
                 continue;
             }
 

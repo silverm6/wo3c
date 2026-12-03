@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { groupMaxHp, livingIn, mend, wound } from '@/sim/entities';
-import { createProgression } from '@/sim/progression';
-import { createRng } from '@/sim/rng';
-import { createSquad } from '@/sim/squad';
+import { groupMaxHp, countLiving, healUnit, damageUnit } from '../entities';
+import { createProgression } from '../progression';
+import { createRng } from '../rng';
+import { createSquad } from '../squad';
 
 function archers() {
-    const squad = createSquad(createProgression(createRng(1), 'archers'), () => {});
+    const rng = createRng(1);
+    const progression = createProgression(rng, { archers: 3 });
+    const squad = createSquad(progression, () => {});
     const group = squad.groups[0]!;
 
     return { squad, group, body: group.bodyHp };
@@ -23,18 +25,18 @@ describe('pooled squad health', () => {
         const { squad, group, body } = archers();
         const [first, second, third] = group.members;
 
-        wound(second!, body * 0.9);
-        expect(livingIn(group)).toBe(3);
+        damageUnit(second!, body * 0.9);
+        expect(countLiving(group)).toBe(3);
 
-        wound(second!, body * 0.1);
+        damageUnit(second!, body * 0.1);
         expect(second!.alive).toBe(false);
-        expect(livingIn(group)).toBe(2);
+        expect(countLiving(group)).toBe(2);
         expect(group.hp / groupMaxHp(group)).toBeCloseTo(1);
 
         squad.resolveDeaths();
         expect(group.members).toEqual([first, third]);
 
-        wound(first!, body);
+        damageUnit(first!, body);
         expect(first!.alive).toBe(false);
         expect(third!.alive).toBe(true);
         expect(group.hp / groupMaxHp(group)).toBeCloseTo(1);
@@ -42,25 +44,25 @@ describe('pooled squad health', () => {
 
     it('kills extra bodies when one hit takes more than a body worth', () => {
         const { group, body } = archers();
-        wound(group.members[0]!, body * 2.5);
-        expect(livingIn(group)).toBe(1);
+        damageUnit(group.members[0]!, body * 2.5);
+        expect(countLiving(group)).toBe(1);
         expect(group.hp / groupMaxHp(group)).toBeCloseTo(0.5);
     });
 
     it('never heals past the living bodies or brings the dead back', () => {
         const { group, body } = archers();
-        wound(group.members[0]!, body);
-        mend(group.members[1]!, body * 5);
-        expect(livingIn(group)).toBe(2);
+        damageUnit(group.members[0]!, body);
+        healUnit(group.members[1]!, body * 5);
+        expect(countLiving(group)).toBe(2);
         expect(group.hp).toBeCloseTo(2 * body);
     });
 
     it('adds a full body of health for each reinforcement', () => {
         const { squad, group, body } = archers();
-        wound(group.members[0]!, body * 0.5);
+        damageUnit(group.members[0]!, body * 0.5);
         group.owned.bodies += 3;
         squad.sync();
-        expect(livingIn(group)).toBe(6);
+        expect(countLiving(group)).toBe(6);
         expect(group.hp).toBeCloseTo(5.5 * body);
     });
 });

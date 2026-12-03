@@ -1,6 +1,6 @@
-import { resolveCombat, type AttackKind, type CombatStats, type UnitCombat, type WeaponId } from '@/rulebook/combat';
-import type { ModelId } from '@/rulebook/models';
-import type { UnitPerk } from '@/rulebook/upgrades';
+import { resolveCombat, type AttackKind, type CombatStats, type UnitCombat, type WeaponId } from './combat';
+import type { ModelId } from './models';
+import type { UnitPerk } from './upgrades';
 
 export type NumericStat = {
     [Key in keyof CombatStats]: CombatStats[Key] extends number ? Key : never;
@@ -9,8 +9,8 @@ export type NumericStat = {
 export interface UniqueUpgrade {
     name: string;
     effect: string;
-    add: Partial<Record<NumericStat, number>>;
-    scale: Partial<Record<NumericStat, number>>;
+    add: { [Key in NumericStat]?: number };
+    scale: { [Key in NumericStat]?: number };
 }
 
 export interface GateRules {
@@ -29,7 +29,7 @@ export interface SquadUnitDefinition {
     attack: AttackKind;
     weapon: WeaponId;
     stats: CombatStats;
-    items: Partial<Record<UnitPerk, string>>;
+    items: { [Key in UnitPerk]?: string };
     perks: UnitPerk[];
     unique: UniqueUpgrade;
 }
@@ -157,5 +157,7 @@ const squadUnits = {
 };
 
 export type SquadUnitId = keyof typeof squadUnits;
-export const SQUAD_UNITS: Record<SquadUnitId, SquadUnitDefinition> = squadUnits;
+export const SQUAD_UNITS: { [Key in SquadUnitId]: SquadUnitDefinition } = squadUnits;
 export const SQUAD_UNIT_IDS = Object.keys(squadUnits) as SquadUnitId[];
+
+export type StartingSquad = { [Key in SquadUnitId]?: number };

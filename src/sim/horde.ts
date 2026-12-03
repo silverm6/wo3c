@@ -1,18 +1,18 @@
-import { ENEMIES, type EnemyId } from '@/rulebook/enemies';
+import { ENEMIES, type EnemyId } from '../rulebook/enemies';
 import {
-    CONTACT_GAP,
+    MELEE_STANDOFF,
     ENEMY_SPEED_SCALE,
     FIELD_HALF_WIDTH,
-    LINE_GAP,
-    RANGED_STANDOFF,
-    SEPARATION,
+    SQUAD_LINE_GAP,
+    RANGED_STANDOFF_RATIO,
+    OVERLAP_PUSH,
     SPAWN_Z,
     SQUAD_Z,
-} from '@/rulebook/rules';
-import { PACK_GAP, type EnemyScaling } from '@/rulebook/difficulty';
-import type { Combat } from '@/sim/combat';
-import { MAX_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from '@/sim/entities';
-import { removeAt } from '@/util/remove_at';
+} from '../rulebook/rules';
+import { PACK_GAP, type EnemyScaling } from '../rulebook/difficulty';
+import type { Combat } from './combat';
+import { MAX_UNIT_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from './entities';
+import { swapRemove } from '../util/swap_remove';
 
 export function createHorde(squad: SquadMember[], emit: Emit) {
     const enemies: Enemy[] = [];
@@ -66,7 +66,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
             const deltaZ = target.z - enemy.z;
             const distance = Math.hypot(deltaX, deltaZ);
             const gap = distance - stats.radius - target.stats.radius;
-            const standoff = ranged ? stats.range * RANGED_STANDOFF : Math.min(stats.range, CONTACT_GAP);
+            const standoff = ranged ? stats.range * RANGED_STANDOFF_RATIO : Math.min(stats.range, MELEE_STANDOFF);
             const speed = stats.speed * (enemy.slowFor > 0 ? 1 - enemy.slowBy : 1);
             const pace = gap > standoff ? speed / distance : 0;
             enemy.velocityX = deltaX * pace;
@@ -112,7 +112,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
     function separate(combat: Combat) {
         for (const enemy of enemies) {
             const { radius, flying } = enemy.stats;
-            for (const other of combat.enemyGrid.query(enemy.x, enemy.z, radius + MAX_RADIUS, nearby)) {
+            for (const other of combat.enemyGrid.query(enemy.x, enemy.z, radius + MAX_UNIT_RADIUS, nearby)) {
                 if (other === enemy || other.stats.flying !== flying) {
                     continue;
                 }
@@ -125,18 +125,18 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
                     continue;
                 }
 
-                const push = (overlap / 2) * SEPARATION;
+                const push = (overlap / 2) * OVERLAP_PUSH;
                 enemy.x += distance > 0 ? (deltaX / distance) * push : push;
                 enemy.z += distance > 0 ? (deltaZ / distance) * push : 0;
             }
             enemy.x = Math.min(FIELD_HALF_WIDTH, Math.max(-FIELD_HALF_WIDTH, enemy.x));
-            enemy.z = Math.max(SQUAD_Z + LINE_GAP + radius, enemy.z);
+            enemy.z = Math.max(SQUAD_Z + SQUAD_LINE_GAP + radius, enemy.z);
         }
     }
 
     function remove(index: number) {
         const enemy = enemies[index]!;
-        removeAt(enemies, index);
+        swapRemove(enemies, index);
         emit({ kind: 'died', unit: enemy });
     }
 

@@ -1,8 +1,8 @@
-import type { FixedWaves } from '@/rulebook/battles';
-import { ENEMIES, type EnemyId } from '@/rulebook/enemies';
+import type { FixedWaves } from '../rulebook/battles';
+import { ENEMIES, type EnemyId } from '../rulebook/enemies';
 import {
     BOSS_INTERVAL,
-    difficulty,
+    difficultyAt,
     enemyScaling,
     OPENING_ENEMIES,
     OPENING_TIME,
@@ -10,9 +10,9 @@ import {
     PACK_SIZE,
     PACK_THREAT,
     type EnemyScaling,
-} from '@/rulebook/difficulty';
-import { FIELD_HALF_WIDTH, SPAWN_Z } from '@/rulebook/rules';
-import type { Rng } from '@/sim/rng';
+} from '../rulebook/difficulty';
+import { FIELD_HALF_WIDTH, SPAWN_Z } from '../rulebook/rules';
+import type { Rng } from './rng';
 
 export type SpawnEnemy = (enemy: EnemyId, x: number, z: number, scaling: EnemyScaling, pack: number) => void;
 
@@ -66,7 +66,7 @@ export function createDirector(rng: Rng): Director {
     }
 
     function spawnPack(spawn: SpawnEnemy, laneLeft: number, laneRight: number) {
-        const budget = rng.range(PACK_THREAT.min, PACK_THREAT.max) * difficulty(time);
+        const budget = rng.range(PACK_THREAT.min, PACK_THREAT.max) * difficultyAt(time);
         const pool = time < OPENING_TIME ? OPENING_ENEMIES : REGULARS;
         const affordable = pool.filter((id) => budget / ENEMIES[id].threat >= PACK_SIZE.min);
         const enemy = affordable.length > 0 ? rng.pick(affordable) : cheapestOf(pool);

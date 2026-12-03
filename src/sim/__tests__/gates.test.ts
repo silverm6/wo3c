@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { GATE_FIRST_AT, GATE_SPEED, MAX_SQUAD_BODIES } from '@/rulebook/gates';
-import { SPAWN_Z, SQUAD_Z } from '@/rulebook/rules';
-import type { GateOffer, GateSide, SimEvent } from '@/sim/entities';
-import { createGates } from '@/sim/gates';
-import { createProgression } from '@/sim/progression';
-import { createRng } from '@/sim/rng';
+import { GATE_FIRST_AT, GATE_SPEED, MAX_SQUAD_BODIES } from '../../rulebook/gates';
+import { SPAWN_Z, SQUAD_Z } from '../../rulebook/rules';
+import type { GateOffer, GateSide, SimEvent } from '../entities';
+import { createGates } from '../gates';
+import { createProgression } from '../progression';
+import { createRng } from '../rng';
 
 const DT = 1 / 30;
 const TRAVEL = (SPAWN_Z - SQUAD_Z) / GATE_SPEED;
 
 function setup(seed = 1) {
     const rng = createRng(seed);
-    const progression = createProgression(rng, 'archers');
+    const progression = createProgression(rng, { archers: 3 });
     const events: SimEvent[] = [];
     const gates = createGates(rng, progression, (event) => events.push(event));
 
@@ -61,7 +61,8 @@ describe('createGates', () => {
         const events: SimEvent[] = [];
         for (const seed of [1, 2, 3, 4, 5]) {
             const rng = createRng(seed);
-            const gates = createGates(rng, createProgression(rng, 'giants'), (event) => events.push(event));
+            const progression = createProgression(rng, { giants: 1 });
+            const gates = createGates(rng, progression, (event) => events.push(event));
             for (let n = 0; n < (60 * 20) / DT; n++) {
                 gates.tick(DT, n % 2 === 0 ? 0 : 1);
             }
@@ -84,7 +85,8 @@ describe('createGates', () => {
 
 describe('level-up cards', () => {
     it('keep training a recruited unit type after all its bodies died', () => {
-        const progression = createProgression(createRng(2), 'footmen');
+        const rng = createRng(2);
+        const progression = createProgression(rng, { footmen: 2 });
         progression.ownedUnit('footmen')!.bodies = 0;
         progression.enlist('archers', 3);
         const trained = new Set<string>();
@@ -101,7 +103,8 @@ describe('level-up cards', () => {
     });
 
     it('never add units, which only come from gates', () => {
-        const progression = createProgression(createRng(9), 'footmen');
+        const rng = createRng(9);
+        const progression = createProgression(rng, { footmen: 2 });
         for (let n = 0; n < 60; n++) {
             progression.grantPicks(1);
             expect(progression.choice!.every((card) => card.kind !== ('recruit' as string))).toBe(true);
