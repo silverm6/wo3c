@@ -1,31 +1,32 @@
-export type StatScale = 'percent' | 'flat';
+export type StatFormat = 'percent' | 'flat';
 
 export interface StatDefinition {
     label: string;
-    scale: StatScale;
+    format: StatFormat;
 }
 
 const stats = {
-    damage: { label: 'damage', scale: 'percent' },
-    attackSpeed: { label: 'attack speed', scale: 'percent' },
-    hp: { label: 'health', scale: 'percent' },
-    armor: { label: 'armor', scale: 'flat' },
-    range: { label: 'range', scale: 'percent' },
-    splash: { label: 'splash radius', scale: 'percent' },
-    critChance: { label: 'crit chance', scale: 'percent' },
-    armorPierce: { label: 'armor penetration', scale: 'flat' },
-    xp: { label: 'XP gain', scale: 'percent' },
-    lifesteal: { label: 'life steal', scale: 'percent' },
-    regen: { label: 'health regen per second', scale: 'percent' },
-    slow: { label: 'slow on hit', scale: 'percent' },
+    damage: { label: 'damage', format: 'percent' },
+    attackSpeed: { label: 'attack speed', format: 'percent' },
+    hp: { label: 'health', format: 'percent' },
+    armor: { label: 'armor', format: 'flat' },
+    range: { label: 'range', format: 'percent' },
+    splash: { label: 'splash radius', format: 'percent' },
+    critChance: { label: 'crit chance', format: 'percent' },
+    armorPierce: { label: 'armor penetration', format: 'flat' },
+    xp: { label: 'XP gain', format: 'percent' },
+    lifesteal: { label: 'life steal', format: 'percent' },
+    regen: { label: 'health regen per second', format: 'percent' },
+    slow: { label: 'slow on hit', format: 'percent' },
 } satisfies { [key: string]: StatDefinition };
 
 export type StatId = keyof typeof stats;
 export const STATS: { [Key in StatId]: StatDefinition } = stats;
 
 export function describeStat(stat: StatId, amount: number) {
-    const { label, scale } = STATS[stat];
-    const value = scale === 'percent' ? `${Math.round(amount * 1000) / 10}%` : String(Math.round(amount * 10) / 10);
+    const { label, format } = STATS[stat];
+    const formattedAmount =
+        format === 'percent' ? `${Math.round(amount * 1000) / 10}%` : String(Math.round(amount * 10) / 10);
 
-    return `+${value} ${label}`;
+    return `+${formattedAmount} ${label}`;
 }

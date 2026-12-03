@@ -9,19 +9,19 @@ const LETTERS = [
     { src: letterR, x: 336, y: 150, width: 134, height: 205 },
 ];
 
-const lefts = LETTERS.map((letter) => letter.x);
-const tops = LETTERS.map((letter) => letter.y);
-const rights = LETTERS.map((letter) => letter.x + letter.width);
-const bottoms = LETTERS.map((letter) => letter.y + letter.height);
-const left = Math.min(...lefts);
-const top = Math.min(...tops);
-const right = Math.max(...rights);
-const bottom = Math.max(...bottoms);
-const percent = (value: number, total: number) => `${(value / total) * 100}%`;
+const letterLefts = LETTERS.map((letter) => letter.x);
+const letterTops = LETTERS.map((letter) => letter.y);
+const letterRights = LETTERS.map((letter) => letter.x + letter.width);
+const letterBottoms = LETTERS.map((letter) => letter.y + letter.height);
+const boundsLeft = Math.min(...letterLefts);
+const boundsTop = Math.min(...letterTops);
+const boundsRight = Math.max(...letterRights);
+const boundsBottom = Math.max(...letterBottoms);
+const asPercent = (value: number, total: number) => `${(value / total) * 100}%`;
 
 export function WarLettering() {
-    const width = right - left;
-    const height = bottom - top;
+    const width = boundsRight - boundsLeft;
+    const height = boundsBottom - boundsTop;
     return (
         <span class="menu-war" style={{ 'aspect-ratio': `${width} / ${height}` }} aria-hidden="true">
             <For each={LETTERS}>
@@ -31,10 +31,10 @@ export function WarLettering() {
                         alt=""
                         draggable={false}
                         style={{
-                            left: percent(letter.x - left, width),
-                            top: percent(letter.y - top, height),
-                            width: percent(letter.width, width),
-                            height: percent(letter.height, height),
+                            left: asPercent(letter.x - boundsLeft, width),
+                            top: asPercent(letter.y - boundsTop, height),
+                            width: asPercent(letter.width, width),
+                            height: asPercent(letter.height, height),
                         }}
                     />
                 )}

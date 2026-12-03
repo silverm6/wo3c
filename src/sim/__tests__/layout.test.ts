@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { layoutFormation } from '../formation';
-import { createGrid } from '../grid';
+import { createSpatialGrid } from '../grid';
 
 describe('layoutFormation', () => {
     const members = [
-        ...Array.from({ length: 7 }, () => ({ radius: 0.5, front: true })),
-        ...Array.from({ length: 5 }, () => ({ radius: 0.3, front: false })),
+        ...Array.from({ length: 7 }, () => ({ radius: 0.5, frontLine: true })),
+        ...Array.from({ length: 5 }, () => ({ radius: 0.3, frontLine: false })),
     ];
     const { slots, halfWidth, depth } = layoutFormation(members, 4, 8);
 
@@ -26,13 +26,13 @@ describe('layoutFormation', () => {
     it('keeps every front unit in the first row', () => {
         const front = slots.slice(0, 7);
         const back = slots.slice(7);
-        expect(front.every((slot) => slot.firstRow)).toBe(true);
-        expect(back.some((slot) => slot.firstRow)).toBe(false);
+        expect(front.every((slot) => slot.frontRow)).toBe(true);
+        expect(back.some((slot) => slot.frontRow)).toBe(false);
     });
 
     it('holds front units that do not fit the first row in reserve behind the back line', () => {
         const crowded = layoutFormation(members, 4, 4).slots;
-        const reserve = crowded.slice(0, 7).filter((slot) => !slot.firstRow);
+        const reserve = crowded.slice(0, 7).filter((slot) => !slot.frontRow);
         const back = crowded.slice(7);
         expect(reserve).toHaveLength(4);
         const reserveZs = reserve.map((slot) => slot.z);
@@ -55,19 +55,19 @@ describe('createGrid', () => {
         const near = { x: 1, z: 1 };
         const edge = { x: 2.9, z: 1 };
         const far = { x: -5, z: 12 };
-        const grid = createGrid<{ x: number; z: number }>();
-        grid.build([near, edge, far]);
+        const grid = createSpatialGrid<{ x: number; z: number }>();
+        grid.rebuild([near, edge, far]);
 
-        const found = grid.query(1, 1, 2, []);
+        const found = grid.findNear(1, 1, 2, []);
         expect(found).toContain(near);
         expect(found).toContain(edge);
         expect(found).not.toContain(far);
     });
 
     it('forgets items from the previous build', () => {
-        const grid = createGrid<{ x: number; z: number }>();
-        grid.build([{ x: 0, z: 0 }]);
-        grid.build([]);
-        expect(grid.query(0, 0, 3, [])).toHaveLength(0);
+        const grid = createSpatialGrid<{ x: number; z: number }>();
+        grid.rebuild([{ x: 0, z: 0 }]);
+        grid.rebuild([]);
+        expect(grid.findNear(0, 0, 3, [])).toHaveLength(0);
     });
 });

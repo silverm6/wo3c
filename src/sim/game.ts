@@ -2,7 +2,7 @@ import { ORB_POP_TIME, ORB_PULL_SPEED, SCORE_PER_SECOND, SCORE_PER_XP, SQUAD_Z }
 import type { BattleDefinition } from '../rulebook/battles';
 import { CHEST_PICKS } from '../rulebook/upgrades';
 import { createCombat } from './combat';
-import { createDirector, createFixedWaves } from './director';
+import { createEndlessWaves, createFixedWaves } from './director';
 import { moveByVelocity, type Emit, type Orb } from './entities';
 import { createGates } from './gates';
 import { createHorde } from './horde';
@@ -17,30 +17,33 @@ export interface GameOptions {
     onEvent?: Emit;
 }
 
-type ProgressionView = Pick<Progression, 'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpNeeded' | 'choice'>;
+type ProgressionView = Pick<
+    Progression,
+    'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards'
+>;
 
 export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
     const rng = createRng(seed);
     const progression = createProgression(rng, battle.squad);
-    const director = battle.waves ? createFixedWaves(rng, battle.waves) : createDirector(rng);
+    const director = battle.waves ? createFixedWaves(rng, battle.waves) : createEndlessWaves(rng);
     const squad = createSquad(progression, onEvent);
     const gates = createGates(rng, progression, onEvent);
     const horde = createHorde(squad.members, onEvent);
     const combat = createCombat(rng, squad.members, horde.enemies, onEvent);
     const orbs: Orb[] = [];
 
-    let over = false;
+    let defeated = false;
     let score = 0;
     let kills = 0;
     let time = 0;
-    let suspended = false;
+    let pausedByPlayer = false;
 
     function isPaused() {
-        return over || suspended || progression.choice !== undefined;
+        return defeated || pausedByPlayer || progression.offeredCards !== undefined;
     }
 
-    function suspend(value: boolean) {
-        suspended = value;
+    function setPausedByPlayer(paused: boolean) {
+        pausedByPlayer = paused;
     }
 
     function tick(deltaTime: number) {
@@ -49,30 +52,31 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
         }
 
         time += deltaTime;
-        director.tick(deltaTime, horde.spawn, horde.hasAdvanced);
+        director.tick(deltaTime, horde.spawn, horde.isPackClearOfSpawn);
 
-        squad.move(deltaTime);
-        if (battle.upgrades && gates.tick(deltaTime, squad.side)) {
-            squad.sync();
+        squad.moveTowardFormation(deltaTime);
+        squad.regenerate(deltaTime);
+        if (battle.upgradesEnabled && gates.tick(deltaTime, squad.gateSide)) {
+            squad.syncWithProgression();
         }
-        combat.rebuild();
+        combat.rebuildGrids();
         combat.tickStrikes(deltaTime);
-        squad.attack(deltaTime, combat);
-        horde.act(deltaTime, combat);
+        squad.attackNearestEnemies(deltaTime, combat);
+        horde.chaseAndAttack(deltaTime, combat);
         moveByVelocity(squad.members, deltaTime);
         moveByVelocity(horde.enemies, deltaTime);
-        horde.separate(combat);
+        horde.pushApartOverlaps(combat);
         combat.tickProjectiles(deltaTime);
-        squad.resolveDeaths();
-        resolveEnemies();
-        tickOrbs(deltaTime);
+        squad.removeDead();
+        removeDeadEnemies();
+        pullOrbsToSquad(deltaTime);
         if (squad.members.length === 0) {
-            over = true;
+            defeated = true;
             onEvent({ kind: 'defeated' });
         }
     }
 
-    function resolveEnemies() {
+    function removeDeadEnemies() {
         for (let index = horde.enemies.length - 1; index >= 0; index--) {
             const { hp, x, z, definition } = horde.enemies[index]!;
             if (hp > 0) {
@@ -80,22 +84,22 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
             }
 
             dropOrb('xp', definition.xp, x, z);
-            if (definition.boss) {
-                dropOrb('chest', rng.int(CHEST_PICKS.min, CHEST_PICKS.max), x, z);
+            if (definition.isBoss) {
+                dropOrb('chest', rng.intInclusive(CHEST_PICKS.min, CHEST_PICKS.max), x, z);
             }
             kills++;
             score += definition.xp * SCORE_PER_XP;
-            horde.remove(index);
+            horde.removeDeadAt(index);
         }
     }
 
-    function dropOrb(kind: Orb['kind'], value: number, x: number, z: number) {
-        orbs.push({ kind, value, age: 0, x, z, previousX: x, previousZ: z });
+    function dropOrb(kind: Orb['kind'], amount: number, x: number, z: number) {
+        orbs.push({ kind, amount, age: 0, x, z, previousX: x, previousZ: z });
     }
 
-    function tickOrbs(deltaTime: number) {
+    function pullOrbsToSquad(deltaTime: number) {
         const targetZ = SQUAD_Z - squad.depth / 2;
-        const step = ORB_PULL_SPEED * deltaTime;
+        const pullDistance = ORB_PULL_SPEED * deltaTime;
         for (let index = orbs.length - 1; index >= 0; index--) {
             const orb = orbs[index]!;
             orb.previousX = orb.x;
@@ -108,55 +112,55 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
             const deltaX = squad.x - orb.x;
             const deltaZ = targetZ - orb.z;
             const distance = Math.hypot(deltaX, deltaZ);
-            if (distance <= step) {
-                collect(orb);
+            if (distance <= pullDistance) {
+                collectOrb(orb);
                 swapRemove(orbs, index);
                 continue;
             }
 
-            orb.x += (deltaX / distance) * step;
-            orb.z += (deltaZ / distance) * step;
+            orb.x += (deltaX / distance) * pullDistance;
+            orb.z += (deltaZ / distance) * pullDistance;
         }
     }
 
-    function collect(orb: Orb) {
+    function collectOrb(orb: Orb) {
         onEvent({ kind: 'collected', orb });
-        if (!battle.upgrades) {
+        if (!battle.upgradesEnabled) {
             return;
         }
 
-        const { level } = progression;
+        const levelBefore = progression.level;
         if (orb.kind === 'xp') {
-            progression.addXp(orb.value);
+            progression.addXp(orb.amount);
         } else {
-            progression.grantPicks(orb.value);
+            progression.grantPicks(orb.amount);
         }
-        if (progression.level > level) {
+        if (progression.level > levelBefore) {
             onEvent({ kind: 'leveled', level: progression.level });
         }
     }
 
-    function choose(index: number) {
-        const card = progression.choose(index);
+    function chooseCard(index: number) {
+        const card = progression.chooseCard(index);
         if (card?.kind === 'heal') {
-            squad.heal();
+            squad.healFully();
         }
         if (card) {
-            squad.sync();
+            squad.syncWithProgression();
         }
         return card;
     }
 
     return {
-        squad: squad.members,
+        squadMembers: squad.members,
         squadGroups: squad.groups,
         enemies: horde.enemies,
         projectiles: combat.projectiles,
         orbs,
         gates: gates.gates,
         progression: progression as ProgressionView,
-        get over() {
-            return over;
+        get defeated() {
+            return defeated;
         },
         get paused() {
             return isPaused();
@@ -174,11 +178,11 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
             return squad.x;
         },
         get gateSide() {
-            return squad.side;
+            return squad.gateSide;
         },
         steer: squad.steer,
-        choose,
-        suspend,
+        chooseCard,
+        setPausedByPlayer,
         tick,
     };
 }

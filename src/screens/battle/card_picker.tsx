@@ -13,12 +13,12 @@ interface CardPickerProps {
 }
 
 interface CardFace {
-    kind: string;
+    category: string;
     title: string;
     effect: string;
     rarity: Rarity['id'];
     icon: string;
-    glyph: GlyphId | undefined;
+    statGlyph: GlyphId | undefined;
 }
 
 function describeGlobalUpgrade(id: GlobalUpgradeId, amount: number) {
@@ -28,43 +28,43 @@ function describeGlobalUpgrade(id: GlobalUpgradeId, amount: number) {
     return only === 'ranged' ? `${effect} for ranged units` : effect;
 }
 
-function describe(card: Card): CardFace {
+function cardFace(card: Card): CardFace {
     switch (card.kind) {
         case 'train':
             return {
-                kind: SQUAD_UNITS[card.unit].name,
-                title: SQUAD_UNITS[card.unit].items[card.perk]!,
+                category: SQUAD_UNITS[card.unit].name,
+                title: SQUAD_UNITS[card.unit].perkItemNames[card.perk]!,
                 effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
                 icon: perkIcon(card.unit, card.perk),
-                glyph: card.perk,
+                statGlyph: card.perk,
             };
         case 'unique':
             return {
-                kind: SQUAD_UNITS[card.unit].name,
-                title: SQUAD_UNITS[card.unit].unique.name,
-                effect: SQUAD_UNITS[card.unit].unique.effect,
+                category: SQUAD_UNITS[card.unit].name,
+                title: SQUAD_UNITS[card.unit].uniqueUpgrade.name,
+                effect: SQUAD_UNITS[card.unit].uniqueUpgrade.effect,
                 rarity: 'epic',
                 icon: uniqueIcon(card.unit),
-                glyph: 'unique',
+                statGlyph: 'unique',
             };
         case 'globalUpgrade':
             return {
-                kind: 'Global',
+                category: 'Global',
                 title: GLOBAL_UPGRADES[card.upgrade].name,
                 effect: describeGlobalUpgrade(card.upgrade, card.amount),
                 rarity: card.rarity.id,
                 icon: globalUpgradeIcon(card.upgrade),
-                glyph: GLOBAL_UPGRADES[card.upgrade].stat,
+                statGlyph: GLOBAL_UPGRADES[card.upgrade].stat,
             };
         case 'heal':
             return {
-                kind: 'Rest',
+                category: 'Rest',
                 title: 'Heal',
                 effect: 'Restores the squad',
                 rarity: 'common',
                 icon: HEAL_ICON,
-                glyph: undefined,
+                statGlyph: undefined,
             };
     }
 }
@@ -76,7 +76,7 @@ export function CardPicker(props: CardPickerProps) {
             <div class="card-row">
                 <For each={props.cards}>
                     {(card, index) => {
-                        const face = describe(card);
+                        const face = cardFace(card);
 
                         return (
                             <button
@@ -86,10 +86,10 @@ export function CardPicker(props: CardPickerProps) {
                                 style={{ '--card-order': index() }}
                                 onClick={() => props.onChoose(index())}
                             >
-                                <span class="card-kind">{face.kind}</span>
+                                <span class="card-kind">{face.category}</span>
                                 <span class="card-art">
                                     <img class="card-icon" src={face.icon} alt="" draggable={false} />
-                                    <Show when={face.glyph}>
+                                    <Show when={face.statGlyph}>
                                         {(glyph) => (
                                             <span class="card-badge">
                                                 <StatIcon glyph={glyph()} />

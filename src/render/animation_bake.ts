@@ -19,10 +19,10 @@ export interface ClipSet<T> {
 }
 
 export interface BakedClip {
-    start: number;
-    frames: number;
+    startFrame: number;
+    frameCount: number;
     duration: number;
-    weights: Float32Array;
+    morphWeights: Float32Array;
 }
 
 export interface AnimationBake {
@@ -48,42 +48,42 @@ export function morphTargetsOf(meshes: AbstractMesh[]) {
 export function bakeAnimations(
     scene: Scene,
     skeleton: Skeleton,
-    skinned: AbstractMesh,
+    skinnedMesh: AbstractMesh,
     meshes: AbstractMesh[],
-    groups: ClipSet<AnimationGroup>,
+    animationGroups: ClipSet<AnimationGroup>,
 ): AnimationBake {
-    const clips = [groups.walk, groups.stand, groups.death, ...groups.attacks];
-    const unique = new Set(clips);
-    const used = [...unique].filter((group) => group !== undefined);
+    const clipGroups = [animationGroups.walk, animationGroups.stand, animationGroups.death, ...animationGroups.attacks];
+    const uniqueGroups = new Set(clipGroups);
+    const usedGroups = [...uniqueGroups].filter((group) => group !== undefined);
     const targets = morphTargetsOf(meshes);
     const floatsPerFrame = (skeleton.bones.length + 1) * FLOATS_PER_MATRIX;
-    const frameCounts = used.map((group) => Math.max(1, Math.round(group.getLength() * BAKE_FPS)) + 1);
+    const frameCounts = usedGroups.map((group) => Math.max(1, Math.round(group.getLength() * BAKE_FPS)) + 1);
     const totalFrames = frameCounts.reduce((total, frames) => total + frames, 0);
-    const data = new Float32Array(floatsPerFrame * totalFrames);
-    const baked = new Map<AnimationGroup, BakedClip>();
+    const boneMatrices = new Float32Array(floatsPerFrame * totalFrames);
+    const bakedClips = new Map<AnimationGroup, BakedClip>();
 
-    let start = 0;
-    used.forEach((group, index) => {
-        const frames = frameCounts[index]!;
+    let startFrame = 0;
+    usedGroups.forEach((group, index) => {
+        const frameCount = frameCounts[index]!;
         const keysPerSecond = group.targetedAnimations[0]?.animation.framePerSecond ?? BAKE_FPS;
-        const weights = new Float32Array(frames * targets.length);
+        const morphWeights = new Float32Array(frameCount * targets.length);
         group.start(false, 1, group.from, group.to);
         group.pause();
-        for (let frame = 0; frame < frames; frame++) {
+        for (let frame = 0; frame < frameCount; frame++) {
             group.goToFrame(Math.min(group.to, group.from + (frame / BAKE_FPS) * keysPerSecond));
             skeleton.prepare(true);
-            data.set(skeleton.getTransformMatrices(skinned), (start + frame) * floatsPerFrame);
+            boneMatrices.set(skeleton.getTransformMatrices(skinnedMesh), (startFrame + frame) * floatsPerFrame);
             targets.forEach((target, targetIndex) => {
-                weights[frame * targets.length + targetIndex] = target.influence;
+                morphWeights[frame * targets.length + targetIndex] = target.influence;
             });
         }
         group.stop();
-        baked.set(group, { start, frames, duration: group.getLength(), weights });
-        start += frames;
+        bakedClips.set(group, { startFrame, frameCount, duration: group.getLength(), morphWeights });
+        startFrame += frameCount;
     });
 
     const texture = RawTexture.CreateRGBATexture(
-        data,
+        boneMatrices,
         floatsPerFrame / FLOATS_PER_PIXEL,
         totalFrames,
         scene,
@@ -93,17 +93,17 @@ export function bakeAnimations(
         Constants.TEXTURETYPE_FLOAT,
     );
 
-    function bakedOf(group: AnimationGroup | undefined) {
-        return group ? baked.get(group) : undefined;
+    function bakedClipFor(group: AnimationGroup | undefined) {
+        return group ? bakedClips.get(group) : undefined;
     }
 
     return {
         texture,
         clips: {
-            walk: bakedOf(groups.walk),
-            stand: bakedOf(groups.stand),
-            death: bakedOf(groups.death),
-            attacks: groups.attacks.map((group) => baked.get(group)!),
+            walk: bakedClipFor(animationGroups.walk),
+            stand: bakedClipFor(animationGroups.stand),
+            death: bakedClipFor(animationGroups.death),
+            attacks: animationGroups.attacks.map((group) => bakedClips.get(group)!),
         },
     };
 }

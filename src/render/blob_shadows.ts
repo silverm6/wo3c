@@ -10,13 +10,13 @@ import { TERRAIN_ALPHA_INDEX } from './terrain';
 
 const TEXTURE_PIXELS = 64;
 const GROUND_LIFT = 0.02;
-const OPACITY = 0.7;
+const BASE_OPACITY = 0.7;
 const SUN_STRETCH = 1.3;
 const SUN_SHIFT = 0.35;
 const HEIGHT_SHIFT = 0.3;
 const HEIGHT_SHRINK = 0.12;
 const HEIGHT_FADE = 0.25;
-const SHADOW = Color3.Black();
+const SHADOW_COLOR = Color3.Black();
 const SUN_LENGTH = Math.hypot(SUN_DIRECTION.x, SUN_DIRECTION.z);
 const SUN_X = SUN_DIRECTION.x / SUN_LENGTH;
 const SUN_Z = SUN_DIRECTION.z / SUN_LENGTH;
@@ -39,19 +39,19 @@ export function createBlobShadows(scene: Scene) {
     const batch = createInstanceBatch(mesh);
 
     function add(x: number, z: number, radius: number, height: number, opacity: number) {
-        const shift = radius * SUN_SHIFT + height * HEIGHT_SHIFT;
+        const sunOffset = radius * SUN_SHIFT + height * HEIGHT_SHIFT;
         const width = (2 * radius) / (1 + height * HEIGHT_SHRINK);
-        batch.addTurned(
-            x + SUN_X * shift,
+        batch.addFacing(
+            x + SUN_X * sunOffset,
             GROUND_LIFT,
-            z + SUN_Z * shift,
+            z + SUN_Z * sunOffset,
             width,
             1,
             width * SUN_STRETCH,
             SUN_X,
             SUN_Z,
-            SHADOW,
-            (OPACITY * opacity) / (1 + height * HEIGHT_FADE),
+            SHADOW_COLOR,
+            (BASE_OPACITY * opacity) / (1 + height * HEIGHT_FADE),
         );
     }
 

@@ -18,31 +18,31 @@ import {
     type ClipSet,
 } from './animation_bake';
 import type { BlobShadows } from './blob_shadows';
-import type { Moving } from '../sim/entities';
+import type { MovingEntity } from '../sim/entities';
 import { swapRemove } from '../util/swap_remove';
 
 interface UnitView {
     container: AssetContainer;
-    holder: TransformNode;
+    rootNode: TransformNode;
     meshes: AbstractMesh[];
     morphTargets: MorphTarget[];
-    manager: BakedVertexAnimationManager;
+    vertexAnimationManager: BakedVertexAnimationManager;
     clips: ClipSet<BakedClip>;
     clip: BakedClip | undefined;
     clipTime: number;
     clipSpeed: number;
     looping: boolean;
-    footprint: number;
-    flashFor: number;
-    busyFor: number;
+    shadowSize: number;
+    flashTimeLeft: number;
+    attackTimeLeft: number;
     lockedHeading: number | undefined;
-    marching: boolean;
+    alwaysWalk: boolean;
 }
 
 interface Corpse {
     view: UnitView;
     timeLeft: number;
-    life: number;
+    duration: number;
 }
 
 export interface UnitViewOptions {
@@ -50,110 +50,112 @@ export interface UnitViewOptions {
     scale?: number;
     heading?: number;
     lockHeading?: boolean;
-    marching?: boolean;
+    alwaysWalk?: boolean;
 }
 
-const CORPSE_TIME = 2.5;
-const FLASH_TIME = 0.14;
+const MAX_CORPSE_TIME = 2.5;
+const FLASH_DURATION = 0.14;
 const FLASH_ALPHA = 0.75;
-const FOOTPRINT_SHARE = 0.32;
-const footprints = new WeakMap<AssetContainer, number>();
+const SHADOW_SIZE_RATIO = 0.32;
+const shadowSizes = new WeakMap<AssetContainer, number>();
 
 export function createUnitPool(scene: Scene) {
-    const free = new Map<AssetContainer, UnitView[]>();
+    const freeViews = new Map<AssetContainer, UnitView[]>();
     const bakes = new Map<AssetContainer, AnimationBake>();
 
-    function bakeOf(container: AssetContainer, entry: InstantiatedEntries, meshes: AbstractMesh[]) {
+    function bakeFor(container: AssetContainer, instance: InstantiatedEntries, meshes: AbstractMesh[]) {
         let bake = bakes.get(container);
         if (!bake) {
             const skinned = meshes.find((mesh) => mesh.skeleton)!;
-            bake = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, findClips(entry));
+            bake = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, findClips(instance));
             bakes.set(container, bake);
         }
 
         return bake;
     }
 
-    function create(container: AssetContainer): UnitView {
-        const holder = new TransformNode('unit', scene);
-        const { entry, meshes } = instantiateUnit(container, holder);
-        const bake = bakeOf(container, entry, meshes);
-        const manager = new BakedVertexAnimationManager(scene);
-        manager.texture = bake.texture;
+    function createView(container: AssetContainer): UnitView {
+        const rootNode = new TransformNode('unit', scene);
+        const { instance, meshes } = instantiateUnit(container, rootNode);
+        const bake = bakeFor(container, instance, meshes);
+        const vertexAnimationManager = new BakedVertexAnimationManager(scene);
+        vertexAnimationManager.texture = bake.texture;
         for (const mesh of meshes) {
             if (mesh.skeleton) {
-                mesh.bakedVertexAnimationManager = manager;
+                mesh.bakedVertexAnimationManager = vertexAnimationManager;
             }
         }
-        for (const skeleton of entry.skeletons) {
+        for (const skeleton of instance.skeletons) {
             for (const bone of skeleton.bones) {
                 bone.linkTransformNode(null);
             }
         }
-        for (const group of entry.animationGroups) {
+        for (const group of instance.animationGroups) {
             group.dispose();
         }
-        holder.setEnabled(false);
+        rootNode.setEnabled(false);
 
         return {
             container,
-            holder,
+            rootNode,
             meshes,
             morphTargets: morphTargetsOf(meshes),
-            manager,
+            vertexAnimationManager,
             clips: bake.clips,
             clip: undefined,
             clipTime: 0,
             clipSpeed: 1,
             looping: false,
-            footprint: 0,
-            flashFor: 0,
-            busyFor: 0,
+            shadowSize: 0,
+            flashTimeLeft: 0,
+            attackTimeLeft: 0,
             lockedHeading: undefined,
-            marching: false,
+            alwaysWalk: false,
         };
     }
 
-    function take(container: AssetContainer) {
-        return free.get(container)?.pop() ?? create(container);
+    function takeView(container: AssetContainer) {
+        return freeViews.get(container)?.pop() ?? createView(container);
     }
 
-    function give(view: UnitView) {
+    function returnView(view: UnitView) {
         view.clip = undefined;
-        view.flashFor = 0;
+        view.flashTimeLeft = 0;
         for (const mesh of view.meshes) {
             mesh.renderOverlay = false;
         }
-        view.holder.setEnabled(false);
+        view.rootNode.setEnabled(false);
 
-        const views = free.get(view.container);
+        const views = freeViews.get(view.container);
         if (views) {
             views.push(view);
         } else {
-            free.set(view.container, [view]);
+            freeViews.set(view.container, [view]);
         }
     }
 
-    function reserve(containers: AssetContainer[], count: number) {
+    function prebuildViews(containers: AssetContainer[], count: number) {
         const observer = scene.onBeforeRenderObservable.add(() => {
-            const short = containers.find((container) => (free.get(container)?.length ?? 0) < count);
-            if (short) {
-                const view = create(short);
-                give(view);
+            const containerNeedingMore = containers.find(
+                (container) => (freeViews.get(container)?.length ?? 0) < count,
+            );
+            if (containerNeedingMore) {
+                const view = createView(containerNeedingMore);
+                returnView(view);
             } else {
                 scene.onBeforeRenderObservable.remove(observer);
             }
         });
     }
 
-    function warmUp(containers: AssetContainer[], z: number, overlay: Color3) {
-        const primed = containers.map((container) => {
-            const view = take(container);
-            view.holder.position.set(0, 0, z);
-            view.holder.setEnabled(true);
-            play(view, view.clips.walk ?? view.clips.stand ?? view.clips.attacks[0], true, 1, false);
+    function warmUp(containers: AssetContainer[], z: number, overlayColor: Color3) {
+        const warmUpViews = containers.map((container) => {
+            const view = takeView(container);
+            view.rootNode.position.set(0, 0, z);
+            view.rootNode.setEnabled(true);
+            playClip(view, view.clips.walk ?? view.clips.stand ?? view.clips.attacks[0], true, 1, false);
             for (const mesh of view.meshes) {
-                mesh.overlayColor = overlay;
+                mesh.overlayColor = overlayColor;
                 mesh.renderOverlay = true;
             }
 
@@ -161,51 +163,51 @@ export function createUnitPool(scene: Scene) {
         });
 
         return () => {
-            for (const view of primed) {
-                give(view);
+            for (const view of warmUpViews) {
+                returnView(view);
             }
         };
     }
 
-    return { take, give, reserve, warmUp };
+    return { takeView, returnView, prebuildViews, warmUp };
 }
 
 export type UnitPool = ReturnType<typeof createUnitPool>;
 
-export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobShadows) {
+export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows: BlobShadows) {
     const views = new Map<T, UnitView>();
     const corpses: Corpse[] = [];
 
-    function add(unit: T, container: AssetContainer, options: UnitViewOptions = {}) {
-        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false, marching = false } = options;
-        const view = pool.take(container);
-        const { holder } = view;
-        holder.position.set(unit.x, flyHeight, unit.z);
-        holder.rotation.y = heading;
-        holder.scaling.setAll(scale);
-        holder.setEnabled(true);
-        view.footprint = footprintOf(container, view.meshes, scale);
+    function addUnit(unit: T, container: AssetContainer, options: UnitViewOptions = {}) {
+        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false, alwaysWalk = false } = options;
+        const view = pool.takeView(container);
+        const { rootNode } = view;
+        rootNode.position.set(unit.x, flyHeight, unit.z);
+        rootNode.rotation.y = heading;
+        rootNode.scaling.setAll(scale);
+        rootNode.setEnabled(true);
+        view.shadowSize = shadowSizeOf(container, view.meshes, scale);
         view.lockedHeading = lockHeading ? heading : undefined;
-        view.marching = marching;
-        view.busyFor = 0;
-        loop(view, marching || isMoving(unit));
+        view.alwaysWalk = alwaysWalk;
+        view.attackTimeLeft = 0;
+        loopIdleOrWalk(view, alwaysWalk || isMoving(unit));
         views.set(unit, view);
     }
 
-    function attack(unit: T, targetX: number, targetZ: number, swing: number) {
+    function playAttack(unit: T, targetX: number, targetZ: number, swingTime: number) {
         const view = views.get(unit);
         if (!view) {
             return;
         }
 
-        view.holder.rotation.y = headingOf(targetX - unit.x, targetZ - unit.z);
+        view.rootNode.rotation.y = headingOf(targetX - unit.x, targetZ - unit.z);
         const clip = view.clips.attacks[Math.floor(Math.random() * view.clips.attacks.length)];
         if (!clip) {
             return;
         }
 
-        play(view, clip, false, clip.duration / swing, false);
-        view.busyFor = swing;
+        playClip(view, clip, false, clip.duration / swingTime, false);
+        view.attackTimeLeft = swingTime;
     }
 
     function flash(unit: T, color: Color3) {
@@ -214,7 +216,7 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
             return;
         }
 
-        view.flashFor = FLASH_TIME;
+        view.flashTimeLeft = FLASH_DURATION;
         for (const mesh of view.meshes) {
             mesh.overlayColor = color;
             mesh.overlayAlpha = FLASH_ALPHA;
@@ -222,7 +224,7 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
         }
     }
 
-    function die(unit: T) {
+    function playDeath(unit: T) {
         const view = views.get(unit);
         if (!view) {
             return;
@@ -231,33 +233,33 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
         views.delete(unit);
         const { death } = view.clips;
         if (!death) {
-            pool.give(view);
+            pool.returnView(view);
             return;
         }
 
-        play(view, death, false, 1, false);
-        const life = Math.min(death.duration, CORPSE_TIME);
-        corpses.push({ view, timeLeft: life, life });
+        playClip(view, death, false, 1, false);
+        const duration = Math.min(death.duration, MAX_CORPSE_TIME);
+        corpses.push({ view, timeLeft: duration, duration });
     }
 
-    function sync(alpha: number, deltaTime: number) {
+    function update(interpolation: number, deltaTime: number) {
         shadows.clear();
         for (const [unit, view] of views) {
-            const { position, rotation } = view.holder;
-            position.x = unit.previousX + (unit.x - unit.previousX) * alpha;
-            position.z = unit.previousZ + (unit.z - unit.previousZ) * alpha;
-            shadows.add(position.x, position.z, view.footprint, position.y, 1);
+            const { position, rotation } = view.rootNode;
+            position.x = unit.previousX + (unit.x - unit.previousX) * interpolation;
+            position.z = unit.previousZ + (unit.z - unit.previousZ) * interpolation;
+            shadows.add(position.x, position.z, view.shadowSize, position.y, 1);
             fadeFlash(view, deltaTime);
 
-            view.busyFor = Math.max(0, view.busyFor - deltaTime);
-            if (view.busyFor === 0) {
+            view.attackTimeLeft = Math.max(0, view.attackTimeLeft - deltaTime);
+            if (view.attackTimeLeft === 0) {
                 const moving = isMoving(unit);
                 if (view.lockedHeading !== undefined) {
                     rotation.y = view.lockedHeading;
                 } else if (moving) {
                     rotation.y = headingOf(unit.velocityX, unit.velocityZ);
                 }
-                loop(view, view.marching || moving);
+                loopIdleOrWalk(view, view.alwaysWalk || moving);
             }
             advanceClip(view, deltaTime);
         }
@@ -267,24 +269,24 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
             fadeFlash(corpse.view, deltaTime);
             corpse.timeLeft -= deltaTime;
             if (corpse.timeLeft <= 0) {
-                pool.give(corpse.view);
+                pool.returnView(corpse.view);
                 swapRemove(corpses, index);
                 continue;
             }
 
             advanceClip(corpse.view, deltaTime);
-            const { position } = corpse.view.holder;
-            shadows.add(position.x, position.z, corpse.view.footprint, position.y, corpse.timeLeft / corpse.life);
+            const { position } = corpse.view.rootNode;
+            shadows.add(position.x, position.z, corpse.view.shadowSize, position.y, corpse.timeLeft / corpse.duration);
         }
         shadows.flush();
     }
 
     function dispose() {
         for (const view of views.values()) {
-            pool.give(view);
+            pool.returnView(view);
         }
         for (const corpse of corpses) {
-            pool.give(corpse.view);
+            pool.returnView(corpse.view);
         }
         views.clear();
         corpses.length = 0;
@@ -292,21 +294,21 @@ export function createUnitViews<T extends Moving>(pool: UnitPool, shadows: BlobS
         shadows.flush();
     }
 
-    return { add, attack, flash, die, sync, dispose };
+    return { addUnit, playAttack, flash, playDeath, update, dispose };
 }
 
-export type UnitViews<T extends Moving> = ReturnType<typeof createUnitViews<T>>;
+export type UnitViews<T extends MovingEntity> = ReturnType<typeof createUnitViews<T>>;
 
 // Models face -X after glTF import, so the heading is measured from -X.
 export function headingOf(directionX: number, directionZ: number) {
     return Math.atan2(directionZ, -directionX);
 }
 
-function isMoving(unit: Moving) {
+function isMoving(unit: MovingEntity) {
     return unit.velocityX !== 0 || unit.velocityZ !== 0;
 }
 
-function play(view: UnitView, clip: BakedClip | undefined, looping: boolean, speed: number, randomStart: boolean) {
+function playClip(view: UnitView, clip: BakedClip | undefined, looping: boolean, speed: number, randomStart: boolean) {
     view.clip = clip;
     if (!clip) {
         return;
@@ -315,17 +317,22 @@ function play(view: UnitView, clip: BakedClip | undefined, looping: boolean, spe
     view.clipTime = randomStart ? Math.random() * clip.duration : 0;
     view.clipSpeed = speed;
     view.looping = looping;
-    view.manager.setAnimationParameters(clip.start, clip.start + clip.frames - 1, 0, BAKE_FPS);
-    pose(view);
+    view.vertexAnimationManager.setAnimationParameters(
+        clip.startFrame,
+        clip.startFrame + clip.frameCount - 1,
+        0,
+        BAKE_FPS,
+    );
+    applyClipPose(view);
 }
 
-function loop(view: UnitView, moving: boolean) {
+function loopIdleOrWalk(view: UnitView, moving: boolean) {
     const clip = (moving ? view.clips.walk : view.clips.stand) ?? view.clips.walk;
     if (!clip || (view.clip === clip && view.looping)) {
         return;
     }
 
-    play(view, clip, true, 1, true);
+    playClip(view, clip, true, 1, true);
 }
 
 function advanceClip(view: UnitView, deltaTime: number) {
@@ -334,23 +341,23 @@ function advanceClip(view: UnitView, deltaTime: number) {
     }
 
     view.clipTime += deltaTime * view.clipSpeed;
-    pose(view);
+    applyClipPose(view);
 }
 
-function pose(view: UnitView) {
+function applyClipPose(view: UnitView) {
     const clip = view.clip!;
     const time = clipTimeOf(view, clip);
-    view.manager.time = time;
+    view.vertexAnimationManager.time = time;
 
     const { morphTargets } = view;
     if (morphTargets.length === 0) {
         return;
     }
 
-    const frame = Math.min(clip.frames - 1, Math.floor(time * BAKE_FPS));
-    const weights = frame * morphTargets.length;
+    const frame = Math.min(clip.frameCount - 1, Math.floor(time * BAKE_FPS));
+    const weightOffset = frame * morphTargets.length;
     morphTargets.forEach((target, index) => {
-        const weight = clip.weights[weights + index]!;
+        const weight = clip.morphWeights[weightOffset + index]!;
         if (target.influence !== weight) {
             target.influence = weight;
         }
@@ -359,37 +366,37 @@ function pose(view: UnitView) {
 
 function clipTimeOf(view: UnitView, clip: BakedClip) {
     if (!view.looping) {
-        return Math.min(view.clipTime, (clip.frames - 0.5) / BAKE_FPS);
+        return Math.min(view.clipTime, (clip.frameCount - 0.5) / BAKE_FPS);
     }
 
-    const span = (clip.frames - 1) / BAKE_FPS;
+    const loopDuration = (clip.frameCount - 1) / BAKE_FPS;
 
-    return span > 0 ? view.clipTime % span : 0;
+    return loopDuration > 0 ? view.clipTime % loopDuration : 0;
 }
 
 function fadeFlash(view: UnitView, deltaTime: number) {
-    if (view.flashFor <= 0) {
+    if (view.flashTimeLeft <= 0) {
         return;
     }
 
-    view.flashFor = Math.max(0, view.flashFor - deltaTime);
+    view.flashTimeLeft = Math.max(0, view.flashTimeLeft - deltaTime);
     for (const mesh of view.meshes) {
-        mesh.overlayAlpha = (FLASH_ALPHA * view.flashFor) / FLASH_TIME;
-        mesh.renderOverlay = view.flashFor > 0;
+        mesh.overlayAlpha = (FLASH_ALPHA * view.flashTimeLeft) / FLASH_DURATION;
+        mesh.renderOverlay = view.flashTimeLeft > 0;
     }
 }
 
-function footprintOf(container: AssetContainer, meshes: AbstractMesh[], scale: number) {
-    let footprint = footprints.get(container);
-    if (footprint === undefined) {
-        footprint = measureFootprint(meshes) / scale;
-        footprints.set(container, footprint);
+function shadowSizeOf(container: AssetContainer, meshes: AbstractMesh[], scale: number) {
+    let shadowSize = shadowSizes.get(container);
+    if (shadowSize === undefined) {
+        shadowSize = measureShadowSize(meshes) / scale;
+        shadowSizes.set(container, shadowSize);
     }
 
-    return footprint * scale;
+    return shadowSize * scale;
 }
 
-function measureFootprint(meshes: AbstractMesh[]) {
+function measureShadowSize(meshes: AbstractMesh[]) {
     let minX = Infinity;
     let maxX = -Infinity;
     let minZ = Infinity;
@@ -403,16 +410,16 @@ function measureFootprint(meshes: AbstractMesh[]) {
         maxZ = Math.max(maxZ, maximumWorld.z);
     }
 
-    return ((maxX - minX + maxZ - minZ) / 2) * FOOTPRINT_SHARE;
+    return ((maxX - minX + maxZ - minZ) / 2) * SHADOW_SIZE_RATIO;
 }
 
 function instantiateUnit(container: AssetContainer, parent: TransformNode) {
-    const entry = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
-    for (const root of entry.rootNodes) {
+    const instance = container.instantiateModelsToScene((name) => name, false, { doNotInstantiate: true });
+    for (const root of instance.rootNodes) {
         root.parent = parent;
         hideHeroGlow(root);
     }
-    const meshes = entry.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
+    const meshes = instance.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
     for (const mesh of meshes) {
         mesh.isPickable = false;
     }
@@ -421,11 +428,11 @@ function instantiateUnit(container: AssetContainer, parent: TransformNode) {
             morphTargetManager.numMaxInfluencers = morphTargetManager.numTargets;
         }
     }
-    for (const group of entry.animationGroups) {
+    for (const group of instance.animationGroups) {
         group.stop();
     }
 
-    return { entry, meshes };
+    return { instance, meshes };
 }
 
 function hideHeroGlow(root: Node) {
@@ -435,19 +442,19 @@ function hideHeroGlow(root: Node) {
 }
 
 export function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
-    const named = entry.animationGroups.map((group) => ({
+    const normalizedClips = entry.animationGroups.map((group) => ({
         group,
         name: group.name.toLowerCase().replaceAll(/[\s-]/g, ''),
     }));
 
-    function find(pattern: RegExp) {
-        return named.filter((clip) => pattern.test(clip.name)).map((clip) => clip.group);
+    function matching(pattern: RegExp) {
+        return normalizedClips.filter((clip) => pattern.test(clip.name)).map((clip) => clip.group);
     }
 
     return {
-        walk: find(/^walk$/)[0],
-        stand: find(/^stand1?$/)[0],
-        death: find(/^death$/)[0],
-        attacks: find(/^attack\d*$/),
+        walk: matching(/^walk$/)[0],
+        stand: matching(/^stand1?$/)[0],
+        death: matching(/^death$/)[0],
+        attacks: matching(/^attack\d*$/),
     };
 }

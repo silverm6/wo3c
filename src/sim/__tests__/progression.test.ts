@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_ATTACK_SPEED_BONUS, attackRate } from '../../rulebook/combat';
-import { UNIQUE_MAX_LEVEL, UNIT_MAX_LEVEL, xpToNext } from '../../rulebook/upgrades';
+import { MAX_ATTACK_SPEED_BONUS, attackRateMultiplier } from '../../rulebook/combat';
+import { UNIQUE_MAX_LEVEL, UNIT_MAX_LEVEL, xpToLevelUp } from '../../rulebook/upgrades';
 import { createProgression, type Card } from '../progression';
 import { createRng } from '../rng';
 
@@ -15,12 +15,12 @@ describe('createProgression', () => {
     it('offers one choice per level gained', () => {
         const rng = createRng(1);
         const progression = createProgression(rng, { footmen: 2 });
-        progression.addXp(xpToNext(1) + xpToNext(2));
+        progression.addXp(xpToLevelUp(1) + xpToLevelUp(2));
         expect(progression.level).toBe(3);
 
-        expect(progression.choose(0)).toBeDefined();
-        expect(progression.choose(0)).toBeDefined();
-        expect(progression.choice).toBeUndefined();
+        expect(progression.chooseCard(0)).toBeDefined();
+        expect(progression.chooseCard(0)).toBeDefined();
+        expect(progression.offeredCards).toBeUndefined();
     });
 
     it('never offers the same subject twice in one choice', () => {
@@ -28,10 +28,10 @@ describe('createProgression', () => {
         const progression = createProgression(rng, { footmen: 2 });
         for (let n = 0; n < 40; n++) {
             progression.grantPicks(1);
-            const subjects = progression.choice!.map(subject);
+            const subjects = progression.offeredCards!.map(subject);
             const unique = new Set(subjects);
             expect(unique.size).toBe(subjects.length);
-            progression.choose(0);
+            progression.chooseCard(0);
         }
     });
 
@@ -41,11 +41,11 @@ describe('createProgression', () => {
         const owned = progression.units[0]!;
         const base = progression.unitStats(owned);
         progression.grantPicks(200);
-        while (progression.choice) {
-            const train = progression.choice.findIndex(
+        while (progression.offeredCards) {
+            const train = progression.offeredCards.findIndex(
                 (card) => (card.kind === 'train' || card.kind === 'unique') && card.unit === 'archers',
             );
-            progression.choose(Math.max(0, train));
+            progression.chooseCard(Math.max(0, train));
         }
 
         const trained = progression.unitStats(owned);
@@ -54,10 +54,12 @@ describe('createProgression', () => {
     });
 
     it('gives less for each extra point of attack speed', () => {
-        expect(attackRate(0)).toBe(1);
-        expect(attackRate(0.15)).toBeGreaterThan(1.13);
-        expect(attackRate(1) - attackRate(0.5)).toBeLessThan(attackRate(0.5) - attackRate(0));
-        expect(attackRate(100)).toBeLessThan(1 + MAX_ATTACK_SPEED_BONUS);
+        expect(attackRateMultiplier(0)).toBe(1);
+        expect(attackRateMultiplier(0.15)).toBeGreaterThan(1.13);
+        expect(attackRateMultiplier(1) - attackRateMultiplier(0.5)).toBeLessThan(
+            attackRateMultiplier(0.5) - attackRateMultiplier(0),
+        );
+        expect(attackRateMultiplier(100)).toBeLessThan(1 + MAX_ATTACK_SPEED_BONUS);
     });
 
     it('offers a unit its unique upgrade and applies it to the stats', () => {
@@ -66,9 +68,9 @@ describe('createProgression', () => {
         const owned = progression.units[0]!;
         const base = progression.unitStats(owned);
         progression.grantPicks(400);
-        while (progression.choice) {
-            const mine = progression.choice.findIndex((card) => 'unit' in card && card.unit === 'archers');
-            progression.choose(Math.max(0, mine));
+        while (progression.offeredCards) {
+            const mine = progression.offeredCards.findIndex((card) => 'unit' in card && card.unit === 'archers');
+            progression.chooseCard(Math.max(0, mine));
         }
 
         expect(owned.uniqueLevel).toBe(UNIQUE_MAX_LEVEL);

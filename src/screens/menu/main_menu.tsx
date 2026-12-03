@@ -11,28 +11,28 @@ interface MainMenuProps {
     onPlay: (battle: BattleId) => void;
 }
 
-const OPTIONS: { battle: BattleId; label: string }[] = [
+const MENU_BATTLES: { battle: BattleId; label: string }[] = [
     { battle: 'endless', label: 'Play' },
     { battle: 'test', label: 'Test Battle' },
 ];
 
 export function MainMenu(props: MainMenuProps) {
-    const [chosen, setChosen] = createSignal<BattleId>();
+    const [chosenBattle, setChosen] = createSignal<BattleId>();
 
-    function play(battle: BattleId) {
+    function startBattle(battle: BattleId) {
         props.sfx.play('start');
         setChosen(battle);
     }
 
     function onFadeEnd(event: TransitionEvent) {
-        const battle = chosen();
+        const battle = chosenBattle();
         if (battle && event.target === event.currentTarget) {
             props.onPlay(battle);
         }
     }
 
     return (
-        <div id="menu" classList={{ leaving: chosen() !== undefined }} onTransitionEnd={onFadeEnd}>
+        <div id="menu" classList={{ leaving: chosenBattle() !== undefined }} onTransitionEnd={onFadeEnd}>
             <div class="menu-title">
                 <div class="menu-logo">
                     <WarLettering />
@@ -46,14 +46,14 @@ export function MainMenu(props: MainMenuProps) {
                 </div>
             </div>
             <div class="menu-buttons">
-                <For each={OPTIONS}>
+                <For each={MENU_BATTLES}>
                     {(option) => (
                         <div class="menu-button">
                             <button
                                 type="button"
-                                disabled={chosen() !== undefined}
-                                classList={{ chosen: chosen() === option.battle }}
-                                onClick={() => play(option.battle)}
+                                disabled={chosenBattle() !== undefined}
+                                classList={{ chosen: chosenBattle() === option.battle }}
+                                onClick={() => startBattle(option.battle)}
                             >
                                 <span>{option.label}</span>
                             </button>

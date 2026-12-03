@@ -9,19 +9,19 @@ export function createRng(seed: number) {
         return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
     }
 
-    function range(min: number, max: number) {
+    function float(min: number, max: number) {
         return min + next() * (max - min);
     }
 
-    function int(min: number, max: number) {
-        return Math.floor(range(min, max + 1));
+    function intInclusive(min: number, max: number) {
+        return Math.floor(float(min, max + 1));
     }
 
     function pick<T>(items: T[]) {
         return items[Math.floor(next() * items.length)] as T;
     }
 
-    function weighted<T>(items: T[], weight: (item: T) => number) {
+    function pickWeighted<T>(items: T[], weight: (item: T) => number) {
         let roll = next() * items.reduce((total, item) => total + weight(item), 0);
         for (const item of items) {
             roll -= weight(item);
@@ -33,7 +33,7 @@ export function createRng(seed: number) {
         return items.at(-1) as T;
     }
 
-    return { next, range, int, pick, weighted };
+    return { next, float, intInclusive, pick, pickWeighted };
 }
 
 export type Rng = ReturnType<typeof createRng>;

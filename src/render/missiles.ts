@@ -13,27 +13,30 @@ interface MissileMesh {
     indices: number[];
 }
 
-interface MissileLook {
+interface MissileStyle {
     size: number;
     spin: number;
-    cutout: boolean;
+    alphaCutout: boolean;
 }
 
 // TODO: the meshes and textures in assets/missiles are Warcraft III missiles, pulled from a local install by
 // `pnpm missiles` as placeholders. Replace them with original art before the game is shared.
-const MESHES = import.meta.glob<MissileMesh>('../../assets/missiles/*.json', { eager: true, import: 'default' });
-const TEXTURES = import.meta.glob<string>('../../assets/missiles/*.png', {
+const MISSILE_MESHES = import.meta.glob<MissileMesh>('../../assets/missiles/*.json', {
+    eager: true,
+    import: 'default',
+});
+const MISSILE_TEXTURES = import.meta.glob<string>('../../assets/missiles/*.png', {
     eager: true,
     import: 'default',
     query: '?url',
 });
 
-const LOOKS: { [Key in WeaponId]?: MissileLook } = {
-    arrow: { size: 1.1, spin: 0, cutout: true },
-    glaive: { size: 0.8, spin: 16, cutout: false },
-    hammer: { size: 0.75, spin: 0, cutout: false },
-    boulder: { size: 0.75, spin: 0, cutout: false },
-    frost: { size: 0.8, spin: 0, cutout: false },
+const MISSILE_STYLES: { [Key in WeaponId]?: MissileStyle } = {
+    arrow: { size: 1.1, spin: 0, alphaCutout: true },
+    glaive: { size: 0.8, spin: 16, alphaCutout: false },
+    hammer: { size: 0.75, spin: 0, alphaCutout: false },
+    boulder: { size: 0.75, spin: 0, alphaCutout: false },
+    frost: { size: 0.8, spin: 0, alphaCutout: false },
 };
 
 const WHITE = Color3.White();
@@ -41,20 +44,20 @@ const WHITE = Color3.White();
 export function createMissiles(scene: Scene) {
     const batches = new Map<WeaponId, InstanceBatch>();
 
-    for (const weapon of Object.keys(LOOKS) as WeaponId[]) {
-        const source = MESHES[`../../assets/missiles/${weapon}.json`]!;
+    for (const weapon of Object.keys(MISSILE_STYLES) as WeaponId[]) {
+        const meshData = MISSILE_MESHES[`../../assets/missiles/${weapon}.json`]!;
         const mesh = new Mesh(`missile-${weapon}`, scene);
-        const data = new VertexData();
-        data.positions = source.positions;
-        data.uvs = source.uvs;
-        data.indices = source.indices;
-        data.applyToMesh(mesh);
+        const vertexData = new VertexData();
+        vertexData.positions = meshData.positions;
+        vertexData.uvs = meshData.uvs;
+        vertexData.indices = meshData.indices;
+        vertexData.applyToMesh(mesh);
 
-        const { cutout } = LOOKS[weapon]!;
-        const texture = new Texture(TEXTURES[`../../assets/missiles/${weapon}.png`]!, scene, {
-            samplingMode: cutout ? Texture.NEAREST_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE,
+        const { alphaCutout } = MISSILE_STYLES[weapon]!;
+        const texture = new Texture(MISSILE_TEXTURES[`../../assets/missiles/${weapon}.png`]!, scene, {
+            samplingMode: alphaCutout ? Texture.NEAREST_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE,
         });
-        texture.hasAlpha = cutout;
+        texture.hasAlpha = alphaCutout;
         const material = new StandardMaterial(`missile-${weapon}`, scene);
         material.disableLighting = true;
         material.emissiveColor = WHITE;
@@ -73,18 +76,18 @@ export function createMissiles(scene: Scene) {
         z: number,
         directionX: number,
         directionZ: number,
-        time: number,
+        elapsed: number,
         color: Color3,
     ) {
-        const look = LOOKS[weapon];
-        if (!look) {
+        const style = MISSILE_STYLES[weapon];
+        if (!style) {
             return;
         }
 
-        const { size, spin } = look;
-        const facingX = spin === 0 ? directionX : Math.cos(time * spin);
-        const facingZ = spin === 0 ? directionZ : Math.sin(time * spin);
-        batches.get(weapon)!.addTurned(x, y, z, size, size, size, facingX, facingZ, color);
+        const { size, spin } = style;
+        const facingX = spin === 0 ? directionX : Math.cos(elapsed * spin);
+        const facingZ = spin === 0 ? directionZ : Math.sin(elapsed * spin);
+        batches.get(weapon)!.addFacing(x, y, z, size, size, size, facingX, facingZ, color);
     }
 
     function clear() {

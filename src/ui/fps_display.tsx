@@ -2,21 +2,21 @@ import './fps_display.css';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 
-const INTERVAL = 0.5;
+const UPDATE_INTERVAL_SECONDS = 0.5;
 
 export function mountFpsDisplay(root: HTMLElement) {
     const [fps, setFps] = createSignal<number>();
-    let timer = 0;
+    let elapsed = 0;
     let frames = 0;
 
     render(() => <div class="hud-fps">{fps() ?? '--'} fps</div>, root);
 
     return (deltaTime: number) => {
-        timer += deltaTime;
+        elapsed += deltaTime;
         frames++;
-        if (timer >= INTERVAL) {
-            setFps(Math.round(frames / timer));
-            timer = 0;
+        if (elapsed >= UPDATE_INTERVAL_SECONDS) {
+            setFps(Math.round(frames / elapsed));
+            elapsed = 0;
             frames = 0;
         }
     };

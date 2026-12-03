@@ -60,10 +60,10 @@ export const GLOBAL_UPGRADE_SLOTS = 5;
 export const UNIT_MAX_LEVEL = 8;
 export const UNIQUE_MAX_LEVEL = 3;
 export const GLOBAL_UPGRADE_MAX_LEVEL = 5;
-export const CHOICE_SIZE = 3;
+export const CARDS_PER_CHOICE = 3;
 export const CHEST_PICKS = { min: 1, max: 3 };
 
-export function xpToNext(level: number) {
+export function xpToLevelUp(level: number) {
     const levelsGained = level - 1;
     return Math.round(5 + 5 * levelsGained + 0.6 * levelsGained * levelsGained);
 }

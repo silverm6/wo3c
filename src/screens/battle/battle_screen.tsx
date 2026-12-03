@@ -30,31 +30,31 @@ export interface BattleScreenOptions {
 }
 
 export function createBattleScreen(
-    { scene, ui, sfx, unitPool }: ScreenContext,
+    { scene, uiRoot, sfx, unitPool }: ScreenContext,
     stage: BattleStage,
     { battle, onRestart, onExit }: BattleScreenOptions,
 ) {
-    const { battlefield, markers, gates, shadows, particles, numbers, containers } = stage;
+    const { battlefield, overlays, gateViews, blobShadows, particles, damageNumbers, modelContainers } = stage;
     stage.show();
-    const views = createUnitViews<Unit>(unitPool, shadows);
+    const unitViews = createUnitViews<Unit>(unitPool, blobShadows);
     const eventEffects = createEventEffects({
         particles,
-        numbers,
+        damageNumbers,
         sfx,
         shake: battlefield.shake,
         squadX: () => game.squadX,
     });
-    const game = createGame({ seed: Date.now(), battle: BATTLES[battle], onEvent });
-    const { status, sync: syncStatus } = createBattleStatus(game);
-    const [choice, setChoice] = createSignal<Card[]>();
+    const game = createGame({ seed: Date.now(), battle: BATTLES[battle], onEvent: handleSimEvent });
+    const { status, refresh: refreshStatus } = createBattleStatus(game);
+    const [offeredCards, setOfferedCards] = createSignal<Card[]>();
     const [result, setResult] = createSignal<BattleResult>();
     const [pauseOpen, setPauseOpen] = createSignal(false);
     const keyboard = createKeyboardControls(togglePause);
 
-    const unmount = mountUi(ui, () => (
+    const unmount = mountUi(uiRoot, () => (
         <>
             <BattleHud status={status} />
-            <Show when={choice()}>{(cards) => <CardPicker cards={cards()} onChoose={game.choose} />}</Show>
+            <Show when={offeredCards()}>{(cards) => <CardPicker cards={cards()} onChoose={game.chooseCard} />}</Show>
             <Show when={pauseOpen()}>
                 <PauseMenu onResume={() => setPaused(false)} onRestart={onRestart} onExit={onExit} />
             </Show>
@@ -66,18 +66,18 @@ export function createBattleScreen(
 
     function setPaused(paused: boolean) {
         setPauseOpen(paused);
-        game.suspend(paused);
+        game.setPausedByPlayer(paused);
     }
 
     function togglePause() {
-        if (result() || choice()) {
+        if (result() || offeredCards()) {
             return;
         }
 
         setPaused(!pauseOpen());
     }
 
-    function finish() {
+    function endBattle() {
         const { score } = game;
         const previousHighScore = highScore();
         const isNewHighScore = score > previousHighScore;
@@ -89,41 +89,41 @@ export function createBattleScreen(
             score,
             highScore: Math.max(score, previousHighScore),
             isNewHighScore,
-            seconds: Math.floor(game.time),
+            survivedSeconds: Math.floor(game.time),
             kills: game.kills,
             level: game.progression.level,
         });
     }
 
-    function onEvent(event: SimEvent) {
+    function handleSimEvent(event: SimEvent) {
         eventEffects.onEvent(event);
         switch (event.kind) {
             case 'spawned': {
                 const { unit } = event;
-                const squad = unit.kind === 'squad';
-                const { model, scale } = definitionOf(unit);
-                views.add(unit, containers.get(model)!, {
-                    scale,
+                const isSquad = unit.kind === 'squad';
+                const { model, modelScale } = definitionOf(unit);
+                unitViews.addUnit(unit, modelContainers.get(model)!, {
+                    scale: modelScale,
                     flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
-                    heading: squad ? SQUAD_HEADING : ENEMY_HEADING,
-                    lockHeading: squad,
-                    marching: squad,
+                    heading: isSquad ? SQUAD_HEADING : ENEMY_HEADING,
+                    lockHeading: isSquad,
+                    alwaysWalk: isSquad,
                 });
                 break;
             }
             case 'attacked':
-                views.attack(event.unit, event.target.x, event.target.z, event.swing);
+                unitViews.playAttack(event.attacker, event.target.x, event.target.z, event.swingTime);
                 break;
             case 'died':
-                views.die(event.unit);
+                unitViews.playDeath(event.unit);
                 break;
             case 'hit':
-                views.flash(event.unit, event.unit.kind === 'squad' ? SQUAD_FLASH : ENEMY_FLASH);
+                unitViews.flash(event.target, event.target.kind === 'squad' ? SQUAD_FLASH : ENEMY_FLASH);
                 break;
             case 'fired':
             case 'collected':
             case 'leveled':
-            case 'gated':
+            case 'passedGate':
             case 'defeated':
                 break;
         }
@@ -132,28 +132,28 @@ export function createBattleScreen(
     function tick(deltaTime: number) {
         game.steer(keyboard.direction);
         game.tick(deltaTime);
-        setChoice(game.over ? undefined : game.progression.choice);
-        syncStatus();
-        if (game.over && !result()) {
-            finish();
+        setOfferedCards(game.defeated ? undefined : game.progression.offeredCards);
+        refreshStatus();
+        if (game.defeated && !result()) {
+            endBattle();
         }
     }
 
-    function render(alpha: number, deltaTime: number) {
+    function render(interpolation: number, deltaTime: number) {
         const { paused } = game;
         scene.animationsEnabled = !paused;
-        const elapsed = paused ? 0 : deltaTime;
-        battlefield.sync(elapsed);
-        views.sync(paused ? 1 : alpha, elapsed);
-        markers.sync(game, paused ? 1 : alpha);
-        gates.sync(game, paused ? 1 : alpha);
-        eventEffects.sync(elapsed);
+        const frameTime = paused ? 0 : deltaTime;
+        battlefield.update(frameTime);
+        unitViews.update(paused ? 1 : interpolation, frameTime);
+        overlays.draw(game, paused ? 1 : interpolation);
+        gateViews.draw(game, paused ? 1 : interpolation);
+        eventEffects.update(frameTime);
     }
 
     function dispose() {
         unmount();
         keyboard.dispose();
-        views.dispose();
+        unitViews.dispose();
         stage.hide();
         scene.animationsEnabled = true;
     }

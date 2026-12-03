@@ -6,7 +6,7 @@ export interface BattleResult {
     score: number;
     highScore: number;
     isNewHighScore: boolean;
-    seconds: number;
+    survivedSeconds: number;
     kills: number;
     level: number;
 }
@@ -37,7 +37,7 @@ export function GameOver(props: GameOverProps) {
             </Show>
             <div class="game-over-stats">
                 <div class="game-over-stat">
-                    <span class="game-over-stat-value">{formatTime(props.result.seconds)}</span>
+                    <span class="game-over-stat-value">{formatTime(props.result.survivedSeconds)}</span>
                     <span class="game-over-stat-label">Survived</span>
                 </div>
                 <div class="game-over-stat">

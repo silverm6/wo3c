@@ -12,9 +12,9 @@ const CULET_Y = -0.5;
 const TABLE_RADIUS = 0.27;
 const GIRDLE_RADIUS = 0.5;
 const SPECULAR_POWER = 48;
-const GLOW = 0.45;
+const EMISSIVE_STRENGTH = 0.45;
 
-function ring(radius: number, y: number, offset: number) {
+function ringPoints(radius: number, y: number, offset: number) {
     return Array.from({ length: SIDES }, (_, index) => {
         const angle = ((index + offset) / SIDES) * Math.PI * 2;
         return new Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
@@ -24,8 +24,8 @@ function ring(radius: number, y: number, offset: number) {
 function buildFacets() {
     const top = new Vector3(0, TOP_Y, 0);
     const culet = new Vector3(0, CULET_Y, 0);
-    const table = ring(TABLE_RADIUS, TOP_Y, 0.5);
-    const girdle = ring(GIRDLE_RADIUS, GIRDLE_Y, 0);
+    const table = ringPoints(TABLE_RADIUS, TOP_Y, 0.5);
+    const girdle = ringPoints(GIRDLE_RADIUS, GIRDLE_Y, 0);
     const facets: [Vector3, Vector3, Vector3][] = [];
 
     for (let index = 0; index < SIDES; index++) {
@@ -40,7 +40,7 @@ function buildFacets() {
 }
 
 function buildVertexData() {
-    const inside = new Vector3(0, GIRDLE_Y, 0);
+    const center = new Vector3(0, GIRDLE_Y, 0);
     const positions: number[] = [];
     const normals: number[] = [];
     const indices: number[] = [];
@@ -51,7 +51,7 @@ function buildVertexData() {
             .add(b)
             .add(c)
             .scale(1 / 3);
-        if (Vector3.Dot(normal, centroid.subtract(inside)) < 0) {
+        if (Vector3.Dot(normal, centroid.subtract(center)) < 0) {
             normal.scaleInPlace(-1);
         }
 
@@ -79,7 +79,7 @@ export function createGemMesh(name: string, color: Color3, scene: Scene) {
     material.diffuseColor = Color3.White();
     material.specularColor = Color3.White();
     material.specularPower = SPECULAR_POWER;
-    material.emissiveColor = color.scale(GLOW);
+    material.emissiveColor = color.scale(EMISSIVE_STRENGTH);
     material.backFaceCulling = false;
     mesh.material = material;
     mesh.isPickable = false;

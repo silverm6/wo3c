@@ -20,46 +20,46 @@ export interface CombatStats {
     armor: number;
     damageType: DamageType;
     damage: number;
-    cooldown: number;
-    swing: number;
+    attackCooldown: number;
+    swingTime: number;
     range: number;
     radius: number;
-    speed: number;
+    moveSpeed: number;
     flying: boolean;
     projectileSpeed: number;
-    splash: number;
-    splashRatio: number;
-    passThrough: number;
-    bounces: number;
+    splashRadius: number;
+    splashDamageRatio: number;
+    pierceCount: number;
+    bounceCount: number;
     critChance: number;
     armorPierce: number;
     lifesteal: number;
     slowOnHit: number;
-    regen: number;
-    defend: number;
+    regenRate: number;
+    projectileBlock: number;
 }
 
-const MELEE_REACH = 0.5;
+const DEFAULT_MELEE_RANGE = 0.5;
 
-const DEFAULTS = {
+const DEFAULT_COMBAT_STATS = {
     armor: 0,
-    swing: 0.8,
-    range: MELEE_REACH,
+    swingTime: 0.8,
+    range: DEFAULT_MELEE_RANGE,
     radius: 0.4,
-    speed: 1,
+    moveSpeed: 1,
     flying: false,
     projectileSpeed: 0,
-    splash: 0,
-    splashRatio: 0,
-    passThrough: 0,
-    bounces: 0,
+    splashRadius: 0,
+    splashDamageRatio: 0,
+    pierceCount: 0,
+    bounceCount: 0,
     critChance: 0,
     armorPierce: 0,
     lifesteal: 0,
     slowOnHit: 0,
-    regen: 0,
-    defend: 0,
-};
+    regenRate: 0,
+    projectileBlock: 0,
+} satisfies Partial<CombatStats>;
 
 export type AttackKind = 'melee' | 'ranged';
 export type WeaponId = 'blade' | 'axe' | 'club' | 'claw' | 'arrow' | 'glaive' | 'hammer' | 'boulder' | 'frost';
@@ -69,19 +69,19 @@ export interface UnitCombat {
     weapon:
         | { attack: 'melee'; id: WeaponId; range?: number }
         | { attack: 'ranged'; id: WeaponId; range: number; projectileSpeed: number };
-    hit: Pick<CombatStats, 'damageType' | 'damage' | 'cooldown'> & Partial<CombatStats>;
+    hit: Pick<CombatStats, 'damageType' | 'damage' | 'attackCooldown'> & Partial<CombatStats>;
 }
 
-export function attackRate(bonus: number) {
-    return 1 + (bonus * MAX_ATTACK_SPEED_BONUS) / (bonus + MAX_ATTACK_SPEED_BONUS);
+export function attackRateMultiplier(attackSpeedBonus: number) {
+    return 1 + (attackSpeedBonus * MAX_ATTACK_SPEED_BONUS) / (attackSpeedBonus + MAX_ATTACK_SPEED_BONUS);
 }
 
-export function swingTime(stats: CombatStats) {
-    return Math.min(stats.swing, stats.cooldown);
+export function effectiveSwingTime(stats: CombatStats) {
+    return Math.min(stats.swingTime, stats.attackCooldown);
 }
 
-export function resolveCombat({ body, weapon: { attack, id, ...reach }, hit }: UnitCombat) {
-    const stats: CombatStats = { ...DEFAULTS, ...body, ...hit, ...reach };
+export function withCombatDefaults({ body, weapon: { attack, id, ...weaponStats }, hit }: UnitCombat) {
+    const stats: CombatStats = { ...DEFAULT_COMBAT_STATS, ...body, ...hit, ...weaponStats };
 
     return { attack, weapon: id, stats };
 }

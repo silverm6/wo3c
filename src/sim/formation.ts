@@ -2,89 +2,89 @@ import { FORMATION_GAP } from '../rulebook/rules';
 
 export interface FormationMember {
     radius: number;
-    front: boolean;
+    frontLine: boolean;
 }
 
 export interface Slot {
     x: number;
     z: number;
-    firstRow: boolean;
+    frontRow: boolean;
 }
 
-type Group = 'front' | 'back' | 'reserve';
+type RowGroup = 'front' | 'back' | 'reserve';
 
 interface Row {
-    group: Group;
+    group: RowGroup;
     members: number[];
     width: number;
     depth: number;
 }
 
-export function layoutFormation(members: FormationMember[], maxWidth: number, frontWidth: number) {
+export function layoutFormation(members: FormationMember[], maxWidth: number, maxFrontRowWidth: number) {
     const rows: Row[] = [];
     const back: number[] = [];
     const reserve: number[] = [];
 
-    function widthWith(row: Row, index: number) {
+    function rowWidthWith(row: Row, index: number) {
         return row.width + FORMATION_GAP + members[index]!.radius * 2;
     }
 
-    function addTo(row: Row, index: number) {
-        row.width = widthWith(row, index);
+    function addToRow(row: Row, index: number) {
+        row.width = rowWidthWith(row, index);
         row.depth = Math.max(row.depth, members[index]!.radius * 2);
         row.members.push(index);
     }
 
-    function startRow(group: Group) {
+    function startRow(group: RowGroup) {
         const row: Row = { group, members: [], width: -FORMATION_GAP, depth: 0 };
         rows.push(row);
 
         return row;
     }
 
-    function fill(indexes: number[], group: Group) {
+    function fillRows(indexes: number[], group: RowGroup) {
         for (const index of indexes) {
             let row = rows.at(-1);
-            if (!row || row.group !== group || widthWith(row, index) > maxWidth) {
+            if (!row || row.group !== group || rowWidthWith(row, index) > maxWidth) {
                 row = startRow(group);
             }
-            addTo(row, index);
+            addToRow(row, index);
         }
     }
 
     members.forEach((member, index) => {
-        if (!member.front) {
+        if (!member.frontLine) {
             back.push(index);
             return;
         }
 
         const row = rows[0] ?? startRow('front');
-        if (row.members.length === 0 || widthWith(row, index) <= frontWidth) {
-            addTo(row, index);
+        if (row.members.length === 0 || rowWidthWith(row, index) <= maxFrontRowWidth) {
+            addToRow(row, index);
         } else {
             reserve.push(index);
         }
     });
-    fill(back, 'back');
-    fill(reserve, 'reserve');
+    fillRows(back, 'back');
+    fillRows(reserve, 'reserve');
 
-    const slots: Slot[] = Array.from({ length: members.length }, () => ({ x: 0, z: 0, firstRow: false }));
+    const slots: Slot[] = Array.from({ length: members.length }, () => ({ x: 0, z: 0, frontRow: false }));
     let halfWidth = 0;
-    let edge = 0;
+    let nextRowEdgeZ = 0;
 
     for (const row of rows) {
-        const z = edge - row.depth / 2;
-        let left = -row.width / 2;
+        const z = nextRowEdgeZ - row.depth / 2;
+        let cursorX = -row.width / 2;
 
         for (const index of row.members) {
             const radius = members[index]!.radius;
-            slots[index] = { x: left + radius, z, firstRow: row === rows[0] };
-            left += radius * 2 + FORMATION_GAP;
+            slots[index] = { x: cursorX + radius, z, frontRow: row === rows[0] };
+            cursorX += radius * 2 + FORMATION_GAP;
         }
 
         halfWidth = Math.max(halfWidth, row.width / 2);
-        edge -= row.depth + FORMATION_GAP;
+        nextRowEdgeZ -= row.depth + FORMATION_GAP;
     }
 
-    return { slots, halfWidth, depth: -edge };
+    return { slots, halfWidth, depth: -nextRowEdgeZ };
 }

@@ -51,14 +51,14 @@ describe('bakeAnimations', () => {
         const floatsPerFrame = (skeleton.bones.length + 1) * FLOATS_PER_FRAME_PER_BONE;
 
         const { walk, stand, death, attacks } = bake.clips;
-        expect(walk!.start).toBe(0);
-        expect(stand!.start).toBe(walk!.frames);
-        expect(death!.start).toBe(stand!.start + stand!.frames);
-        expect(attacks[0]!.start).toBe(death!.start + death!.frames);
-        expect(death!.frames).toBe(Math.round(groups.death.getLength() * BAKE_FPS) + 1);
+        expect(walk!.startFrame).toBe(0);
+        expect(stand!.startFrame).toBe(walk!.frameCount);
+        expect(death!.startFrame).toBe(stand!.startFrame + stand!.frameCount);
+        expect(attacks[0]!.startFrame).toBe(death!.startFrame + death!.frameCount);
+        expect(death!.frameCount).toBe(Math.round(groups.death.getLength() * BAKE_FPS) + 1);
         expect(bake.texture.getSize()).toEqual({
             width: floatsPerFrame / 4,
-            height: attacks[0]!.start + attacks[0]!.frames,
+            height: attacks[0]!.startFrame + attacks[0]!.frameCount,
         });
     });
 
@@ -89,13 +89,13 @@ describe('bakeAnimations', () => {
 
         const deathClip = bake.clips.death!;
         const attackClip = bake.clips.attacks[0]!;
-        const lastDeath = deathClip.frames - 1;
+        const lastDeath = deathClip.frameCount - 1;
         const liveDeath = liveFrame(death, lastDeath, read);
         const liveAttack = liveFrame(attack, 5, read);
-        expect(captured[deathClip.start + lastDeath]).toEqual(liveDeath);
-        expect(captured[attackClip.start + 5]).toEqual(liveAttack);
-        expect(captured[deathClip.start]).not.toEqual(captured[deathClip.start + lastDeath]);
-        expect(captured[attackClip.start]).not.toEqual(captured[attackClip.start + 5]);
+        expect(captured[deathClip.startFrame + lastDeath]).toEqual(liveDeath);
+        expect(captured[attackClip.startFrame + 5]).toEqual(liveAttack);
+        expect(captured[deathClip.startFrame]).not.toEqual(captured[deathClip.startFrame + lastDeath]);
+        expect(captured[attackClip.startFrame]).not.toEqual(captured[attackClip.startFrame + 5]);
     });
 
     it('records the geoset visibility weights of every frame', async () => {
@@ -109,8 +109,8 @@ describe('bakeAnimations', () => {
         const walk = bake.clips.walk!;
         const targets = meshes.reduce((total, mesh) => total + (mesh.morphTargetManager?.numTargets ?? 0), 0);
         expect(targets).toBeGreaterThan(0);
-        expect(walk.weights).toHaveLength(walk.frames * targets);
-        const weights = [...walk.weights];
+        expect(walk.morphWeights).toHaveLength(walk.frameCount * targets);
+        const weights = [...walk.morphWeights];
         expect(weights.some((weight) => weight === 1)).toBe(true);
     });
 });

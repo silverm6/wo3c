@@ -18,7 +18,7 @@ interface Particle {
     gravity: number;
     size: number;
     age: number;
-    life: number;
+    lifetime: number;
     color: Color3;
 }
 
@@ -28,11 +28,11 @@ export interface Burst {
     z: number;
     count: number;
     speed: number;
-    lift: number;
+    upwardSpeed: number;
     size: number;
-    life: number;
+    lifetime: number;
     color: Color3;
-    ring?: boolean;
+    isRing?: boolean;
 }
 
 const GRAVITY = 9;
@@ -57,33 +57,33 @@ export function createParticles(scene: Scene, tilt: number) {
     const batch = createInstanceBatch(mesh, tilt);
     const particles: Particle[] = [];
 
-    function burst({ x, y, z, count, speed, lift, size, life, color, ring = false }: Burst) {
-        for (let n = 0; n < count && particles.length < MAX_PARTICLES; n++) {
-            const angle = (ring ? n / count : Math.random()) * Math.PI * 2;
-            const spread = ring ? 1 : 0.3 + Math.random() * 0.7;
+    function burst({ x, y, z, count, speed, upwardSpeed, size, lifetime, color, isRing = false }: Burst) {
+        for (let index = 0; index < count && particles.length < MAX_PARTICLES; index++) {
+            const angle = (isRing ? index / count : Math.random()) * Math.PI * 2;
+            const speedFactor = isRing ? 1 : 0.3 + Math.random() * 0.7;
             particles.push({
                 x,
                 y,
                 z,
-                velocityX: Math.cos(angle) * speed * spread,
-                velocityY: ring ? lift : lift * Math.random(),
-                velocityZ: Math.sin(angle) * speed * spread,
-                gravity: ring ? 0 : GRAVITY,
-                size: ring ? size : size * (0.6 + Math.random() * 0.4),
+                velocityX: Math.cos(angle) * speed * speedFactor,
+                velocityY: isRing ? upwardSpeed : upwardSpeed * Math.random(),
+                velocityZ: Math.sin(angle) * speed * speedFactor,
+                gravity: isRing ? 0 : GRAVITY,
+                size: isRing ? size : size * (0.6 + Math.random() * 0.4),
                 age: 0,
-                life: ring ? life : life * (0.6 + Math.random() * 0.4),
+                lifetime: isRing ? lifetime : lifetime * (0.6 + Math.random() * 0.4),
                 color,
             });
         }
     }
 
-    function sync(deltaTime: number) {
+    function update(deltaTime: number) {
         const drag = Math.max(0, 1 - DRAG * deltaTime);
         batch.clear();
         for (let index = particles.length - 1; index >= 0; index--) {
             const particle = particles[index]!;
             particle.age += deltaTime;
-            if (particle.age >= particle.life) {
+            if (particle.age >= particle.lifetime) {
                 swapRemove(particles, index);
                 continue;
             }
@@ -99,12 +99,12 @@ export function createParticles(scene: Scene, tilt: number) {
                 particle.velocityY = 0;
             }
 
-            const size = particle.size * (1 - particle.age / particle.life);
+            const size = particle.size * (1 - particle.age / particle.lifetime);
             batch.add(particle.x, particle.y, particle.z, size, size, 1, particle.color);
         }
     }
 
-    function glow(x: number, y: number, z: number, size: number, color: Color3) {
+    function drawGlow(x: number, y: number, z: number, size: number, color: Color3) {
         batch.add(x, y, z, size, size, 1, color);
     }
 
@@ -114,7 +114,7 @@ export function createParticles(scene: Scene, tilt: number) {
         batch.flush();
     }
 
-    return { burst, sync, glow, flush: batch.flush, clear };
+    return { burst, update, drawGlow, flush: batch.flush, clear };
 }
 
 export type Particles = ReturnType<typeof createParticles>;

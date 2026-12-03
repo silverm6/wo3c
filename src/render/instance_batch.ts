@@ -12,13 +12,13 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
     let capacity = 0;
     let matrices = new Float32Array(0);
     let colors = new Float32Array(0);
-    let count = 0;
+    let instanceCount = 0;
 
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.doNotSyncBoundingInfo = true;
-    grow(START_CAPACITY);
+    growTo(START_CAPACITY);
 
-    function grow(size: number) {
+    function growTo(size: number) {
         const grownMatrices = new Float32Array(size * MATRIX_SIZE);
         const grownColors = new Float32Array(size * COLOR_SIZE);
         grownMatrices.set(matrices);
@@ -31,7 +31,7 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
     }
 
     function clear() {
-        count = 0;
+        instanceCount = 0;
     }
 
     function add(
@@ -42,35 +42,35 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         scaleY: number,
         scaleZ: number,
         color: Color3,
-        alpha = 1,
+        opacity = 1,
     ) {
-        if (count === capacity) {
-            grow(capacity * 2);
+        if (instanceCount === capacity) {
+            growTo(capacity * 2);
         }
 
-        const matrix = count * MATRIX_SIZE;
-        matrices[matrix] = scaleX;
-        matrices[matrix + 2] = 0;
-        matrices[matrix + 8] = 0;
-        matrices[matrix + 5] = scaleY * cos;
-        matrices[matrix + 6] = scaleY * sin;
-        matrices[matrix + 9] = -scaleZ * sin;
-        matrices[matrix + 10] = scaleZ * cos;
-        matrices[matrix + 12] = x;
-        matrices[matrix + 13] = y;
-        matrices[matrix + 14] = z;
-        matrices[matrix + 15] = 1;
+        const matrixOffset = instanceCount * MATRIX_SIZE;
+        matrices[matrixOffset] = scaleX;
+        matrices[matrixOffset + 2] = 0;
+        matrices[matrixOffset + 8] = 0;
+        matrices[matrixOffset + 5] = scaleY * cos;
+        matrices[matrixOffset + 6] = scaleY * sin;
+        matrices[matrixOffset + 9] = -scaleZ * sin;
+        matrices[matrixOffset + 10] = scaleZ * cos;
+        matrices[matrixOffset + 12] = x;
+        matrices[matrixOffset + 13] = y;
+        matrices[matrixOffset + 14] = z;
+        matrices[matrixOffset + 15] = 1;
 
-        const tint = count * COLOR_SIZE;
-        colors[tint] = color.r;
-        colors[tint + 1] = color.g;
-        colors[tint + 2] = color.b;
-        colors[tint + 3] = alpha;
+        const colorOffset = instanceCount * COLOR_SIZE;
+        colors[colorOffset] = color.r;
+        colors[colorOffset + 1] = color.g;
+        colors[colorOffset + 2] = color.b;
+        colors[colorOffset + 3] = opacity;
 
-        count++;
+        instanceCount++;
     }
 
-    function addTurned(
+    function addFacing(
         x: number,
         y: number,
         z: number,
@@ -80,27 +80,27 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         forwardX: number,
         forwardZ: number,
         color: Color3,
-        alpha = 1,
+        opacity = 1,
     ) {
-        add(x, y, z, 0, scaleY, 0, color, alpha);
-        const matrix = (count - 1) * MATRIX_SIZE;
-        matrices[matrix] = forwardZ * scaleX;
-        matrices[matrix + 2] = -forwardX * scaleX;
-        matrices[matrix + 8] = forwardX * scaleZ;
-        matrices[matrix + 10] = forwardZ * scaleZ;
+        add(x, y, z, 0, scaleY, 0, color, opacity);
+        const matrixOffset = (instanceCount - 1) * MATRIX_SIZE;
+        matrices[matrixOffset] = forwardZ * scaleX;
+        matrices[matrixOffset + 2] = -forwardX * scaleX;
+        matrices[matrixOffset + 8] = forwardX * scaleZ;
+        matrices[matrixOffset + 10] = forwardZ * scaleZ;
     }
 
     function flush() {
-        mesh.setEnabled(count > 0);
-        mesh.thinInstanceCount = count;
+        mesh.setEnabled(instanceCount > 0);
+        mesh.thinInstanceCount = instanceCount;
         mesh.thinInstanceBufferUpdated('matrix');
         mesh.thinInstanceBufferUpdated('color');
-        if (count > 0) {
+        if (instanceCount > 0) {
             mesh.thinInstanceRefreshBoundingInfo();
         }
     }
 
-    return { clear, add, addTurned, flush };
+    return { clear, add, addFacing, flush };
 }
 
 export type InstanceBatch = ReturnType<typeof createInstanceBatch>;

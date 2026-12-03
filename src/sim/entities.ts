@@ -4,7 +4,7 @@ import { UNIT_DEFINITIONS } from '../rulebook/roster';
 import type { SquadUnitId } from '../rulebook/squad';
 import type { OwnedUnit } from './progression';
 
-export interface Moving {
+export interface MovingEntity {
     x: number;
     z: number;
     previousX: number;
@@ -19,7 +19,7 @@ export interface Aim {
     z: number;
 }
 
-export interface Strike {
+export interface PendingStrike {
     aim: Aim;
     damage: number;
     crit: boolean;
@@ -27,20 +27,20 @@ export interface Strike {
 }
 
 export interface SquadGroup {
-    owned: OwnedUnit;
+    ownedUnit: OwnedUnit;
     members: SquadMember[];
-    bodyHp: number;
+    hpPerBody: number;
     hp: number;
 }
 
 export interface SquadMember {
     kind: 'squad';
-    owned: OwnedUnit;
+    ownedUnit: OwnedUnit;
     group: SquadGroup;
     stats: CombatStats;
     alive: boolean;
-    cooldown: number;
-    strike: Strike | undefined;
+    cooldownLeft: number;
+    pendingStrike: PendingStrike | undefined;
     slotX: number;
     slotZ: number;
     frontRow: boolean;
@@ -58,11 +58,11 @@ export interface Enemy {
     definition: EnemyDefinition;
     stats: CombatStats;
     hp: number;
-    cooldown: number;
-    strike: Strike | undefined;
-    slowBy: number;
-    slowFor: number;
-    pack: number;
+    cooldownLeft: number;
+    pendingStrike: PendingStrike | undefined;
+    slowAmount: number;
+    slowTimeLeft: number;
+    packId: number;
     x: number;
     z: number;
     previousX: number;
@@ -75,7 +75,7 @@ export type Unit = SquadMember | Enemy;
 
 export interface Orb {
     kind: 'xp' | 'chest';
-    value: number;
+    amount: number;
     age: number;
     x: number;
     z: number;
@@ -97,12 +97,12 @@ export interface Gate {
 
 export type SimEvent =
     | { kind: 'spawned' | 'died'; unit: Unit }
-    | { kind: 'attacked'; unit: Unit; target: Unit; swing: number }
+    | { kind: 'attacked'; attacker: Unit; target: Unit; swingTime: number }
     | { kind: 'fired'; unit: Unit }
-    | { kind: 'hit'; unit: Unit; source: Unit; amount: number; crit: boolean }
+    | { kind: 'hit'; target: Unit; attacker: Unit; amount: number; crit: boolean }
     | { kind: 'collected'; orb: Orb }
     | { kind: 'leveled'; level: number }
-    | { kind: 'gated'; gate: Gate; side: GateSide; added: number }
+    | { kind: 'passedGate'; gate: Gate; side: GateSide; bodiesAdded: number }
     | { kind: 'defeated' };
 
 export type Emit = (event: SimEvent) => void;
@@ -126,7 +126,7 @@ export function countLiving(group: SquadGroup) {
 }
 
 export function groupMaxHp(group: SquadGroup) {
-    return countLiving(group) * group.bodyHp;
+    return countLiving(group) * group.hpPerBody;
 }
 
 export function damageUnit(unit: Unit, amount: number) {
@@ -138,13 +138,13 @@ export function damageUnit(unit: Unit, amount: number) {
     const { group } = unit;
     group.hp = Math.max(0, group.hp - amount);
     let living = countLiving(group);
-    if (living > 0 && group.hp <= (living - 1) * group.bodyHp) {
+    if (living > 0 && group.hp <= (living - 1) * group.hpPerBody) {
         unit.alive = false;
         living--;
     }
 
     for (const member of group.members) {
-        if (living === 0 || group.hp > (living - 1) * group.bodyHp) {
+        if (living === 0 || group.hp > (living - 1) * group.hpPerBody) {
             break;
         }
         if (member.alive) {
@@ -165,10 +165,10 @@ export function healUnit(unit: Unit, amount: number) {
 }
 
 export function definitionOf(unit: Unit) {
-    return unit.kind === 'enemy' ? unit.definition : unit.owned.definition;
+    return unit.kind === 'enemy' ? unit.definition : unit.ownedUnit.definition;
 }
 
-export function moveByVelocity(items: Moving[], deltaTime: number) {
+export function moveByVelocity(items: MovingEntity[], deltaTime: number) {
     for (const item of items) {
         item.previousX = item.x;
         item.previousZ = item.z;

@@ -22,22 +22,24 @@ function EmptySlots(props: EmptySlotsProps) {
 }
 
 export function BattleHud(props: BattleHudProps) {
-    let hud: HTMLDivElement | undefined;
+    let hudElement: HTMLDivElement | undefined;
     let levelLabel: HTMLDivElement | undefined;
 
     createEffect(
         on(
             () => props.status.units.reduce((bodies, owned) => bodies + owned.bodies, 0),
-            (bodies, previous) => {
-                if (previous === undefined || bodies >= previous) {
+            (bodies, previousBodies) => {
+                if (previousBodies === undefined || bodies >= previousBodies) {
                     return;
                 }
 
-                const flash = document.createElement('div');
-                flash.className = 'battle-damage-flash';
-                hud?.append(flash);
-                flash.animate([{ opacity: 0.5 }, { opacity: 0 }], { duration: 500, easing: 'ease-out' }).onfinish =
-                    () => flash.remove();
+                const damageFlash = document.createElement('div');
+                damageFlash.className = 'battle-damage-flash';
+                hudElement?.append(damageFlash);
+                damageFlash.animate([{ opacity: 0.5 }, { opacity: 0 }], {
+                    duration: 500,
+                    easing: 'ease-out',
+                }).onfinish = () => damageFlash.remove();
             },
         ),
     );
@@ -59,7 +61,7 @@ export function BattleHud(props: BattleHudProps) {
         <div
             class="battle-hud"
             ref={(element) => {
-                hud = element;
+                hudElement = element;
             }}
         >
             <div class="battle-xp">

@@ -5,13 +5,13 @@ import type { UnitPool } from '../render/unit_views';
 
 export interface Screen {
     tick(deltaTime: number): void;
-    render(alpha: number, deltaTime: number): void;
+    render(interpolation: number, deltaTime: number): void;
     dispose(): void;
 }
 
 export interface ScreenContext {
     scene: Scene;
-    ui: HTMLElement;
+    uiRoot: HTMLElement;
     loadUnit: UnitLoader;
     unitPool: UnitPool;
     sfx: Sfx;

@@ -10,7 +10,7 @@ function readStatus(game: Game) {
         kills: game.kills,
         level: progression.level,
         xp: progression.xp,
-        xpNeeded: progression.xpNeeded,
+        xpNeeded: progression.xpToNextLevel,
         units: progression.units.map(({ id, level, bodies }) => ({ id, level, bodies })),
         globalUpgrades: progression.globalUpgrades.map(({ id, level }) => ({ id, level })),
     };
@@ -21,9 +21,9 @@ export type BattleStatus = ReturnType<typeof readStatus>;
 export function createBattleStatus(game: Game) {
     const [status, setStatus] = createStore(readStatus(game));
 
-    function sync() {
+    function refresh() {
         setStatus(reconcile(readStatus(game)));
     }
 
-    return { status, sync };
+    return { status, refresh };
 }

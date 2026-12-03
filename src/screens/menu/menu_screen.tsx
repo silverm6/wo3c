@@ -9,7 +9,7 @@ export async function loadMenuScreen(context: ScreenContext, onPlay: (battle: Ba
 
     return () => {
         const backdrop = startBackdrop();
-        const unmount = mountUi(context.ui, () => <MainMenu sfx={context.sfx} onPlay={onPlay} />);
+        const unmount = mountUi(context.uiRoot, () => <MainMenu sfx={context.sfx} onPlay={onPlay} />);
 
         return {
             tick: backdrop.tick,

@@ -30,7 +30,7 @@ const TILE_BRIGHTNESS = {
     grass: SURROUNDINGS_BRIGHTNESS,
     grassDark: SURROUNDINGS_BRIGHTNESS,
 };
-const SKY = new Color3(0.07, 0.06, 0.05);
+const SKY_COLOR = new Color3(0.07, 0.06, 0.05);
 const SHAKE_DISTANCE = 0.6;
 const SHAKE_DECAY = 1.8;
 const SHAKE_RATE_X = 71;
@@ -51,7 +51,7 @@ function tileAt(x: number, z: number): TileId {
 
 export function createBattlefield(scene: Scene) {
     const engine = scene.getEngine();
-    scene.clearColor = Color4.FromColor3(SKY);
+    scene.clearColor = Color4.FromColor3(SKY_COLOR);
 
     const cameraPosition = Vector3.Zero();
     const camera = new TargetCamera('battle-camera', cameraPosition, scene);
@@ -62,7 +62,7 @@ export function createBattlefield(scene: Scene) {
     scene.activeCamera = camera;
 
     const lighting = createLighting(scene);
-    const ground = createTerrain(scene, {
+    const terrain = createTerrain(scene, {
         name: 'battle-ground',
         columns: GROUND_TILES,
         rows: GROUND_TILES,
@@ -72,59 +72,59 @@ export function createBattlefield(scene: Scene) {
         tileAt,
     });
 
-    let aspect = 0;
-    let restY = 0;
-    let restZ = 0;
-    let trauma = 0;
+    let fittedAspect = 0;
+    let cameraRestY = 0;
+    let cameraRestZ = 0;
+    let shakeTrauma = 0;
     let shakeTime = 0;
 
-    function fit() {
+    function fitCameraToField() {
         const width = engine.getRenderWidth();
         const height = engine.getRenderHeight();
-        if (height === 0 || width / height === aspect) {
+        if (height === 0 || width / height === fittedAspect) {
             return;
         }
 
-        aspect = width / height;
+        fittedAspect = width / height;
         const sin = Math.sin(CAMERA_PITCH);
         const cos = Math.cos(CAMERA_PITCH);
         const tanVertical = Math.tan(CAMERA_FOV / 2);
-        const tanHorizontal = tanVertical * aspect;
+        const tanHorizontal = tanVertical * fittedAspect;
         const depthForWidth = VIEW_HALF_WIDTH / tanHorizontal;
         const depthForLength = ((FAR_EDGE_Z - NEAR_EDGE_Z) * (sin - tanVertical * cos)) / (2 * tanVertical);
         const nearDepth = Math.max(depthForWidth, depthForLength);
 
-        restY = nearDepth * (sin + tanVertical * cos);
-        restZ = NEAR_EDGE_Z - nearDepth * (cos - tanVertical * sin);
+        cameraRestY = nearDepth * (sin + tanVertical * cos);
+        cameraRestZ = NEAR_EDGE_Z - nearDepth * (cos - tanVertical * sin);
     }
 
     function shake(amount: number) {
-        trauma = Math.min(1, trauma + amount);
+        shakeTrauma = Math.min(1, shakeTrauma + amount);
     }
 
-    function sync(deltaTime: number) {
-        fit();
-        trauma = Math.max(0, trauma - SHAKE_DECAY * deltaTime);
+    function update(deltaTime: number) {
+        fitCameraToField();
+        shakeTrauma = Math.max(0, shakeTrauma - SHAKE_DECAY * deltaTime);
         shakeTime += deltaTime;
-        const reach = trauma * trauma * SHAKE_DISTANCE;
+        const shakeOffset = shakeTrauma * shakeTrauma * SHAKE_DISTANCE;
         camera.position.set(
-            reach * Math.sin(shakeTime * SHAKE_RATE_X),
-            restY,
-            restZ + reach * Math.sin(shakeTime * SHAKE_RATE_Z),
+            shakeOffset * Math.sin(shakeTime * SHAKE_RATE_X),
+            cameraRestY,
+            cameraRestZ + shakeOffset * Math.sin(shakeTime * SHAKE_RATE_Z),
         );
     }
 
     function setEnabled(enabled: boolean) {
-        ground.setEnabled(enabled);
+        terrain.setEnabled(enabled);
         lighting.setEnabled(enabled);
         if (enabled) {
-            trauma = 0;
-            scene.clearColor = Color4.FromColor3(SKY);
+            shakeTrauma = 0;
+            scene.clearColor = Color4.FromColor3(SKY_COLOR);
             scene.activeCamera = camera;
         }
     }
 
-    sync(0);
+    update(0);
 
-    return { shake, sync, setEnabled };
+    return { shake, update, setEnabled };
 }

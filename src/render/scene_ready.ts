@@ -3,26 +3,26 @@ import { waitForPaint } from '../util/wait_for_paint';
 
 export function whenSceneReady(scene: Scene) {
     return new Promise<void>((resolve) => {
-        let ready = false;
+        let resolved = false;
 
-        function finish() {
-            ready = true;
+        function resolveOnce() {
+            resolved = true;
             resolve();
         }
 
-        function check() {
-            if (ready) {
+        function pollReady() {
+            if (resolved) {
                 return;
             }
             if (scene.isReady(false)) {
-                finish();
+                resolveOnce();
                 return;
             }
 
-            void waitForPaint().then(check);
+            void waitForPaint().then(pollReady);
         }
 
-        void scene.whenReadyAsync().then(finish);
-        void waitForPaint().then(check);
+        void scene.whenReadyAsync().then(resolveOnce);
+        void waitForPaint().then(pollReady);
     });
 }

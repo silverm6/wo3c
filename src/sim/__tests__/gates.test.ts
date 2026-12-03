@@ -46,13 +46,13 @@ describe('createGates', () => {
             run(GATE_FIRST_AT + DT, side);
             const offer = gates.gates[0]!.sides[side];
             const before = progression.ownedUnit(offer.unit)?.bodies ?? 0;
-            const total = progression.bodies;
+            const total = progression.totalBodies;
             run(TRAVEL, side);
 
-            const gated = events.find((event) => event.kind === 'gated');
-            expect(gated).toMatchObject({ side, added: bodiesFrom(offer, before) });
+            const passed = events.find((event) => event.kind === 'passedGate');
+            expect(passed).toMatchObject({ side, bodiesAdded: bodiesFrom(offer, before) });
             expect(progression.ownedUnit(offer.unit)!.bodies).toBe(before + bodiesFrom(offer, before));
-            expect(progression.bodies).toBe(total + bodiesFrom(offer, before));
+            expect(progression.totalBodies).toBe(total + bodiesFrom(offer, before));
             expect(gates.gates).toHaveLength(0);
         }
     });
@@ -68,7 +68,7 @@ describe('createGates', () => {
             }
         }
 
-        const offers = events.flatMap((event) => (event.kind === 'gated' ? event.gate.sides : []));
+        const offers = events.flatMap((event) => (event.kind === 'passedGate' ? event.gate.sides : []));
         const giants = offers.filter((offer) => offer.unit === 'giants');
         expect(giants.length).toBeGreaterThan(0);
         expect(giants.every((offer) => offer.kind !== 'multiply' && offer.amount === 1)).toBe(true);
@@ -78,8 +78,8 @@ describe('createGates', () => {
     it('never grows the squad past its body limit', () => {
         const { progression, run } = setup();
         run(60 * 20, 1);
-        expect(progression.bodies).toBeLessThanOrEqual(MAX_SQUAD_BODIES);
-        expect(progression.bodies).toBeGreaterThan(MAX_SQUAD_BODIES / 2);
+        expect(progression.totalBodies).toBeLessThanOrEqual(MAX_SQUAD_BODIES);
+        expect(progression.totalBodies).toBeGreaterThan(MAX_SQUAD_BODIES / 2);
     });
 });
 
@@ -92,12 +92,12 @@ describe('level-up cards', () => {
         const trained = new Set<string>();
         for (let n = 0; n < 40; n++) {
             progression.grantPicks(1);
-            for (const card of progression.choice!) {
+            for (const card of progression.offeredCards!) {
                 if (card.kind === 'train') {
                     trained.add(card.unit);
                 }
             }
-            progression.choose(0);
+            progression.chooseCard(0);
         }
         expect(trained).toContain('footmen');
     });
@@ -107,10 +107,10 @@ describe('level-up cards', () => {
         const progression = createProgression(rng, { footmen: 2 });
         for (let n = 0; n < 60; n++) {
             progression.grantPicks(1);
-            expect(progression.choice!.every((card) => card.kind !== ('recruit' as string))).toBe(true);
-            progression.choose(0);
+            expect(progression.offeredCards!.every((card) => card.kind !== ('recruit' as string))).toBe(true);
+            progression.chooseCard(0);
         }
         expect(progression.units).toHaveLength(1);
-        expect(progression.bodies).toBe(2);
+        expect(progression.totalBodies).toBe(2);
     });
 });

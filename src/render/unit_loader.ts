@@ -10,13 +10,13 @@ export function createUnitLoader(scene: Scene, onProgress: (loaded: number, tota
     const cache = new Map<ModelId, Promise<AssetContainer>>();
     let loaded = 0;
 
-    function load(id: ModelId) {
-        let pending = cache.get(id);
-        if (!pending) {
-            pending = LoadAssetContainerAsync(modelUrl(id), scene);
-            cache.set(id, pending);
+    function loadUnitModel(id: ModelId) {
+        let loading = cache.get(id);
+        if (!loading) {
+            loading = LoadAssetContainerAsync(modelUrl(id), scene);
+            cache.set(id, loading);
             onProgress(loaded, cache.size);
-            pending.then(
+            loading.then(
                 () => {
                     loaded++;
                     onProgress(loaded, cache.size);
@@ -25,10 +25,10 @@ export function createUnitLoader(scene: Scene, onProgress: (loaded: number, tota
             );
         }
 
-        return pending;
+        return loading;
     }
 
-    return load;
+    return loadUnitModel;
 }
 
 export type UnitLoader = ReturnType<typeof createUnitLoader>;

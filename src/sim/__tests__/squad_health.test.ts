@@ -10,7 +10,7 @@ function archers() {
     const squad = createSquad(progression, () => {});
     const group = squad.groups[0]!;
 
-    return { squad, group, body: group.bodyHp };
+    return { squad, group, body: group.hpPerBody };
 }
 
 describe('pooled squad health', () => {
@@ -33,7 +33,7 @@ describe('pooled squad health', () => {
         expect(countLiving(group)).toBe(2);
         expect(group.hp / groupMaxHp(group)).toBeCloseTo(1);
 
-        squad.resolveDeaths();
+        squad.removeDead();
         expect(group.members).toEqual([first, third]);
 
         damageUnit(first!, body);
@@ -60,8 +60,8 @@ describe('pooled squad health', () => {
     it('adds a full body of health for each reinforcement', () => {
         const { squad, group, body } = archers();
         damageUnit(group.members[0]!, body * 0.5);
-        group.owned.bodies += 3;
-        squad.sync();
+        group.ownedUnit.bodies += 3;
+        squad.syncWithProgression();
         expect(countLiving(group)).toBe(6);
         expect(group.hp).toBeCloseTo(5.5 * body);
     });

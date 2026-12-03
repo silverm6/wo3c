@@ -2,17 +2,17 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 
 export interface LoopHandlers {
     tick(deltaTime: number): void;
-    render(alpha: number, frameDeltaTime: number): void;
+    render(interpolation: number, frameDeltaTime: number): void;
 }
 
-export const SIM_HZ = 30;
-export const SIM_DT = 1 / SIM_HZ;
+export const SIM_STEPS_PER_SECOND = 30;
+export const SIM_STEP_SECONDS = 1 / SIM_STEPS_PER_SECOND;
 const MAX_TICKS_PER_FRAME = 5;
 const MAX_FPS = 60;
 const FRAME_MS = 1000 / MAX_FPS;
 const FRAME_TOLERANCE_MS = 1;
 
-export function startLoop(engine: Engine, handlers: LoopHandlers) {
+export function startFixedStepLoop(engine: Engine, handlers: LoopHandlers) {
     let unsimulatedTime = 0;
     let fpsCapBudgetMs = 0;
     let unrenderedMs = 0;
@@ -31,16 +31,16 @@ export function startLoop(engine: Engine, handlers: LoopHandlers) {
         unsimulatedTime += frameDeltaTime;
 
         let ticks = 0;
-        while (unsimulatedTime >= SIM_DT && ticks < MAX_TICKS_PER_FRAME) {
-            handlers.tick(SIM_DT);
-            unsimulatedTime -= SIM_DT;
+        while (unsimulatedTime >= SIM_STEP_SECONDS && ticks < MAX_TICKS_PER_FRAME) {
+            handlers.tick(SIM_STEP_SECONDS);
+            unsimulatedTime -= SIM_STEP_SECONDS;
             ticks++;
         }
 
-        if (unsimulatedTime >= SIM_DT) {
+        if (unsimulatedTime >= SIM_STEP_SECONDS) {
             unsimulatedTime = 0;
         }
 
-        handlers.render(unsimulatedTime / SIM_DT, frameDeltaTime);
+        handlers.render(unsimulatedTime / SIM_STEP_SECONDS, frameDeltaTime);
     });
 }

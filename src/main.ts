@@ -8,7 +8,7 @@ import { createUnitLoader } from './render/unit_loader';
 import { createUnitPool } from './render/unit_views';
 import { whenSceneReady } from './render/scene_ready';
 import { createEngine } from './engine/create_engine';
-import { startLoop } from './engine/loop';
+import { startFixedStepLoop } from './engine/loop';
 import type { Screen, ScreenContext } from './engine/screen';
 import { loadMenuScreen } from './screens/menu/menu_screen';
 import type { BattleId } from './rulebook/battles';
@@ -31,58 +31,58 @@ const loadUnit = createUnitLoader(scene, (loaded, total) => {
     setModelsLoaded(loaded);
     setModelsTotal(total);
 });
-const context: ScreenContext = {
+const screenContext: ScreenContext = {
     scene,
-    ui: document.getElementById('ui')!,
+    uiRoot: document.getElementById('ui')!,
     loadUnit,
     unitPool: createUnitPool(scene),
     sfx,
 };
-const hud = document.getElementById('hud')!;
-const finishLoading = mountLoadingScreen(hud, { phase: loadPhase, loaded: modelsLoaded, total: modelsTotal });
-const updateFps = mountFpsDisplay(hud);
+const hudRoot = document.getElementById('hud')!;
+const finishLoading = mountLoadingScreen(hudRoot, { phase: loadPhase, loaded: modelsLoaded, total: modelsTotal });
+const updateFps = mountFpsDisplay(hudRoot);
 const audioSettings = createAudioSettings(sfx);
-mountSoundControl(hud, audioSettings);
+mountSoundControl(hudRoot, audioSettings);
 
 let screen: Screen | undefined;
 
-async function show(loading: Promise<() => Screen>) {
-    const start = await loading;
+async function showScreen(loading: Promise<() => Screen>) {
+    const createScreen = await loading;
     screen?.dispose();
-    screen = start();
+    screen = createScreen();
 }
 
 function showMenu() {
-    return show(loadMenuScreen(context, startBattle));
+    return showScreen(loadMenuScreen(screenContext, startBattle));
 }
 
 function startBattle(battle: BattleId) {
     screen?.dispose();
-    screen = createBattleScreen(context, stage, {
+    screen = createBattleScreen(screenContext, battleStage, {
         battle,
         onRestart: () => startBattle(battle),
         onExit: () => void showMenu(),
     });
 }
 
-const menuLoading = loadMenuScreen(context, startBattle);
+const menuLoading = loadMenuScreen(screenContext, startBattle);
 const sfxLoading = sfx.load();
-const stage = await createBattleStage(context, setLoadPhase);
-const menuShowing = show(menuLoading);
+const battleStage = await createBattleStage(screenContext, setLoadPhase);
+const menuShowing = showScreen(menuLoading);
 await Promise.all([menuShowing, preloadIcons(), sfxLoading]);
 await whenSceneReady(scene);
 finishLoading();
 
 document.addEventListener('visibilitychange', () => sfx.setPaused(document.hidden));
 
-startLoop(engine, {
+startFixedStepLoop(engine, {
     tick: (deltaTime) => {
         if (!document.hidden) {
             screen?.tick(deltaTime);
         }
     },
-    render: (alpha, deltaTime) => {
-        screen?.render(alpha, deltaTime);
+    render: (interpolation, deltaTime) => {
+        screen?.render(interpolation, deltaTime);
         scene.render();
         updateFps(deltaTime);
     },

@@ -21,7 +21,7 @@ export interface TerrainOptions {
     tileAt: (x: number, z: number) => TileId;
 }
 
-const LAYERS = Object.keys(atlas.tiles) as TileId[];
+const TILE_LAYERS = Object.keys(atlas.tiles) as TileId[];
 const SHEET_COLUMNS = 4;
 const FULL_MASK = 15;
 const PLAIN_CELLS = [0, FULL_MASK];
@@ -50,37 +50,39 @@ export function hashNoise(x: number, z: number, seed: number) {
 export function patchNoise(x: number, z: number, seed: number) {
     const detail = valueNoise(x * DETAIL_SCALE, z * DETAIL_SCALE, seed + 1);
 
-    return mix(valueNoise(x, z, seed), detail, DETAIL_WEIGHT);
+    return lerp(valueNoise(x, z, seed), detail, DETAIL_WEIGHT);
 }
 
 function valueNoise(x: number, z: number, seed: number) {
     const cellX = Math.floor(x);
     const cellZ = Math.floor(z);
-    const blendX = smooth(x - cellX);
-    const blendZ = smooth(z - cellZ);
-    const near = mix(hashNoise(cellX, cellZ, seed), hashNoise(cellX + 1, cellZ, seed), blendX);
-    const far = mix(hashNoise(cellX, cellZ + 1, seed), hashNoise(cellX + 1, cellZ + 1, seed), blendX);
+    const blendX = smoothstep(x - cellX);
+    const blendZ = smoothstep(z - cellZ);
+    const near = lerp(hashNoise(cellX, cellZ, seed), hashNoise(cellX + 1, cellZ, seed), blendX);
+    const far = lerp(hashNoise(cellX, cellZ + 1, seed), hashNoise(cellX + 1, cellZ + 1, seed), blendX);
 
-    return mix(near, far, blendZ);
+    return lerp(near, far, blendZ);
 }
 
-function smooth(value: number) {
+function smoothstep(value: number) {
     return value * value * (3 - 2 * value);
 }
 
-function mix(from: number, to: number, amount: number) {
+function lerp(from: number, to: number, amount: number) {
     return from + (to - from) * amount;
 }
 
 export function createTerrain(scene: Scene, options: TerrainOptions) {
     const { name, columns, rows, tileSize, seed, brightness, tileAt } = options;
-    const left = (-columns * tileSize) / 2;
-    const near = (-rows * tileSize) / 2;
-    const stride = columns + 1;
-    const corners = new Uint8Array(stride * (rows + 1));
+    const minX = (-columns * tileSize) / 2;
+    const minZ = (-rows * tileSize) / 2;
+    const cornersPerRow = columns + 1;
+    const cornerLayers = new Uint8Array(cornersPerRow * (rows + 1));
     for (let row = 0; row <= rows; row++) {
         for (let column = 0; column <= columns; column++) {
-            corners[row * stride + column] = LAYERS.indexOf(tileAt(left + column * tileSize, near + row * tileSize));
+            cornerLayers[row * cornersPerRow + column] = TILE_LAYERS.indexOf(
+                tileAt(minX + column * tileSize, minZ + row * tileSize),
+            );
         }
     }
 
@@ -90,69 +92,70 @@ export function createTerrain(scene: Scene, options: TerrainOptions) {
     const colors: number[] = [];
     const indices: number[] = [];
 
-    function addQuad(column: number, row: number, layer: number, cell: number) {
-        const tile = LAYERS[layer]!;
-        const sheetColumn = cell < FIRST_EXTENDED_CELL ? cell % SHEET_COLUMNS : SHEET_COLUMNS + (cell % SHEET_COLUMNS);
-        const sheetRow = atlas.tiles[tile].row + (Math.floor(cell / SHEET_COLUMNS) % SHEET_COLUMNS);
+    function addQuad(column: number, row: number, layer: number, sheetCell: number) {
+        const tile = TILE_LAYERS[layer]!;
+        const sheetColumn =
+            sheetCell < FIRST_EXTENDED_CELL ? sheetCell % SHEET_COLUMNS : SHEET_COLUMNS + (sheetCell % SHEET_COLUMNS);
+        const sheetRow = atlas.tiles[tile].row + (Math.floor(sheetCell / SHEET_COLUMNS) % SHEET_COLUMNS);
         const uLeft = (sheetColumn * atlas.pitch + atlas.gutter) / atlas.width;
         const uRight = uLeft + atlas.cell / atlas.width;
         const vTop = 1 - (sheetRow * atlas.pitch + atlas.gutter) / atlas.height;
         const vBottom = vTop - atlas.cell / atlas.height;
-        const x = left + column * tileSize;
-        const z = near + row * tileSize;
-        const shade = brightness[tile] ?? 1;
-        const first = positions.length / 3;
+        const x = minX + column * tileSize;
+        const z = minZ + row * tileSize;
+        const tileBrightness = brightness[tile] ?? 1;
+        const firstVertex = positions.length / 3;
 
         positions.push(x, 0, z, x, 0, z + tileSize, x + tileSize, 0, z + tileSize, x + tileSize, 0, z);
         uvs.push(uLeft, vBottom, uLeft, vTop, uRight, vTop, uRight, vBottom);
         for (let corner = 0; corner < 4; corner++) {
             normals.push(0, 1, 0);
-            colors.push(shade, shade, shade, 1);
+            colors.push(tileBrightness, tileBrightness, tileBrightness, 1);
         }
 
         for (const corner of QUAD_CORNERS) {
-            indices.push(first + corner);
+            indices.push(firstVertex + corner);
         }
     }
 
-    function variation(column: number, row: number, layer: number) {
+    function baseSheetCell(column: number, row: number, layer: number) {
         const roll = hashNoise(column, row, seed);
-        const pick = hashNoise(column, row, seed + 1);
-        if (atlas.tiles[LAYERS[layer]!].extended && roll < DECORATED_SHARE) {
-            return FIRST_EXTENDED_CELL + Math.floor(pick * EXTENDED_CELLS);
+        const cellRoll = hashNoise(column, row, seed + 1);
+        if (atlas.tiles[TILE_LAYERS[layer]!].extended && roll < DECORATED_SHARE) {
+            return FIRST_EXTENDED_CELL + Math.floor(cellRoll * EXTENDED_CELLS);
         }
 
-        return PLAIN_CELLS[Math.floor(pick * PLAIN_CELLS.length)]!;
+        return PLAIN_CELLS[Math.floor(cellRoll * PLAIN_CELLS.length)]!;
     }
 
     for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
-            const bottomLeft = corners[row * stride + column]!;
-            const bottomRight = corners[row * stride + column + 1]!;
-            const topLeft = corners[(row + 1) * stride + column]!;
-            const topRight = corners[(row + 1) * stride + column + 1]!;
-            const base = Math.min(bottomLeft, bottomRight, topLeft, topRight);
-            addQuad(column, row, base, variation(column, row, base));
+            const bottomLeft = cornerLayers[row * cornersPerRow + column]!;
+            const bottomRight = cornerLayers[row * cornersPerRow + column + 1]!;
+            const topLeft = cornerLayers[(row + 1) * cornersPerRow + column]!;
+            const topRight = cornerLayers[(row + 1) * cornersPerRow + column + 1]!;
+            const baseLayer = Math.min(bottomLeft, bottomRight, topLeft, topRight);
+            addQuad(column, row, baseLayer, baseSheetCell(column, row, baseLayer));
 
-            for (let layer = base + 1; layer < LAYERS.length; layer++) {
-                const mask =
+            for (let layer = baseLayer + 1; layer < TILE_LAYERS.length; layer++) {
+                const cornerMask =
                     (topLeft === layer ? TOP_LEFT : 0) |
                     (topRight === layer ? TOP_RIGHT : 0) |
                     (bottomLeft === layer ? BOTTOM_LEFT : 0) |
                     (bottomRight === layer ? BOTTOM_RIGHT : 0);
-                if (mask !== 0) {
-                    addQuad(column, row, layer, mask);
+                if (cornerMask !== 0) {
+                    addQuad(column, row, layer, cornerMask);
                 }
             }
         }
     }
 
-    const data = new VertexData();
-    data.positions = positions;
-    data.normals = normals;
-    data.uvs = uvs;
-    data.colors = colors;
-    data.indices = indices;
+    const vertexData = new VertexData();
+    vertexData.positions = positions;
+    vertexData.normals = normals;
+    vertexData.uvs = uvs;
+    vertexData.colors = colors;
+    vertexData.indices = indices;
 
     const texture = new Texture(atlasUrl, scene);
     texture.hasAlpha = true;
@@ -166,7 +169,7 @@ export function createTerrain(scene: Scene, options: TerrainOptions) {
     material.specularColor = Color3.Black();
 
     const mesh = new Mesh(name, scene);
-    data.applyToMesh(mesh);
+    vertexData.applyToMesh(mesh);
     mesh.material = material;
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX;
     mesh.isPickable = false;

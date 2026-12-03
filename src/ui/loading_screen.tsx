@@ -19,19 +19,19 @@ interface LoadingScreenProps {
     phase: LoadPhase;
     loaded: number;
     total: number;
-    done: boolean;
-    onGone: () => void;
+    finished: boolean;
+    onFadedOut: () => void;
 }
 
 function LoadingScreen(props: LoadingScreenProps) {
     function onFadeEnd(event: TransitionEvent) {
-        if (props.done && event.target === event.currentTarget) {
-            props.onGone();
+        if (props.finished && event.target === event.currentTarget) {
+            props.onFadedOut();
         }
     }
 
     return (
-        <div class="overlay loading" classList={{ 'loading-done': props.done }} onTransitionEnd={onFadeEnd}>
+        <div class="overlay loading" classList={{ 'loading-done': props.finished }} onTransitionEnd={onFadeEnd}>
             <div class="loading-label" role="status">
                 {props.phase === 'models'
                     ? `Loading models ${props.loaded} / ${props.total}`
@@ -45,14 +45,14 @@ function LoadingScreen(props: LoadingScreenProps) {
 }
 
 export function mountLoadingScreen(root: HTMLElement, progress: LoadingProgress) {
-    const [done, setDone] = createSignal(false);
+    const [finished, setDone] = createSignal(false);
     const unmount = mountUi(root, () => (
         <LoadingScreen
             phase={progress.phase()}
             loaded={progress.loaded()}
             total={progress.total()}
-            done={done()}
-            onGone={() => unmount()}
+            finished={finished()}
+            onFadedOut={() => unmount()}
         />
     ));
 

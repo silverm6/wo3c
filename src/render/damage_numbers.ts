@@ -11,31 +11,31 @@ interface FloatingNumber {
     x: number;
     y: number;
     z: number;
-    drift: number;
+    driftSpeedX: number;
     digits: number[];
     size: number;
     age: number;
-    life: number;
+    lifetime: number;
     color: Color3;
 }
 
-export interface NumberStyle {
+export interface DamageNumberStyle {
     size: number;
-    life: number;
+    lifetime: number;
     color: Color3;
 }
 
-const DIGITS = 10;
-const CELL_PIXELS = 64;
-const FONT = `${CELL_PIXELS * 0.8}px 'Friz Quadrata', 'Marcellus', Georgia, serif`;
-const ADVANCE = 0.5;
+const DIGIT_COUNT = 10;
+const DIGIT_CELL_PIXELS = 64;
+const FONT = `${DIGIT_CELL_PIXELS * 0.8}px 'Friz Quadrata', 'Marcellus', Georgia, serif`;
+const DIGIT_SPACING = 0.5;
 const RISE_SPEED = 1.3;
-const JITTER = 0.35;
-const POP_END = 0.15;
+const SPAWN_JITTER = 0.35;
+const POP_END_PROGRESS = 0.15;
 const POP_SCALE = 1.4;
-const FADE_START = 0.7;
+const FADE_START_PROGRESS = 0.7;
 const MAX_NUMBERS = 150;
-const OVERLAY_GROUP = 1;
+const OVERLAY_RENDERING_GROUP = 1;
 
 export function createDamageNumbers(scene: Scene, tilt: number) {
     const texture = createDigitAtlas(scene);
@@ -46,41 +46,41 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
     material.useAlphaFromDiffuseTexture = true;
     material.backFaceCulling = false;
 
-    const batches = Array.from({ length: DIGITS }, (_, digit) => {
+    const batches = Array.from({ length: DIGIT_COUNT }, (_, digit) => {
         const mesh = CreatePlane(`digit-${digit}`, { size: 1 }, scene);
         const uvs = mesh.getVerticesData(VertexBuffer.UVKind)!;
         for (let index = 0; index < uvs.length; index += 2) {
-            uvs[index] = (digit + uvs[index]!) / DIGITS;
+            uvs[index] = (digit + uvs[index]!) / DIGIT_COUNT;
         }
 
         mesh.setVerticesData(VertexBuffer.UVKind, uvs);
         mesh.material = material;
         mesh.isPickable = false;
-        mesh.renderingGroupId = OVERLAY_GROUP;
+        mesh.renderingGroupId = OVERLAY_RENDERING_GROUP;
 
         return createInstanceBatch(mesh, tilt);
     });
     const numbers: FloatingNumber[] = [];
 
-    function add(x: number, y: number, z: number, amount: number, { size, life, color }: NumberStyle) {
+    function add(x: number, y: number, z: number, amount: number, { size, lifetime, color }: DamageNumberStyle) {
         if (numbers.length >= MAX_NUMBERS) {
             swapRemove(numbers, 0);
         }
 
         numbers.push({
-            x: x + (Math.random() - 0.5) * JITTER,
+            x: x + (Math.random() - 0.5) * SPAWN_JITTER,
             y,
             z,
-            drift: (Math.random() - 0.5) * JITTER,
+            driftSpeedX: (Math.random() - 0.5) * SPAWN_JITTER,
             digits: [...String(Math.max(1, Math.round(amount)))].map(Number),
             size,
             age: 0,
-            life,
+            lifetime,
             color,
         });
     }
 
-    function sync(deltaTime: number) {
+    function update(deltaTime: number) {
         for (const batch of batches) {
             batch.clear();
         }
@@ -88,17 +88,18 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
         for (let index = numbers.length - 1; index >= 0; index--) {
             const number = numbers[index]!;
             number.age += deltaTime;
-            if (number.age >= number.life) {
+            if (number.age >= number.lifetime) {
                 swapRemove(numbers, index);
                 continue;
             }
 
-            const size = number.size * scaleAt(number.age / number.life);
-            const advance = size * ADVANCE;
-            const left = number.x + number.drift * number.age - (advance * (number.digits.length - 1)) / 2;
+            const size = number.size * scaleAtProgress(number.age / number.lifetime);
+            const digitSpacing = size * DIGIT_SPACING;
+            const firstDigitX =
+                number.x + number.driftSpeedX * number.age - (digitSpacing * (number.digits.length - 1)) / 2;
             const y = number.y + RISE_SPEED * number.age;
-            number.digits.forEach((digit, place) => {
-                batches[digit]!.add(left + place * advance, y, number.z, size, size, 1, number.color);
+            number.digits.forEach((digit, digitIndex) => {
+                batches[digit]!.add(firstDigitX + digitIndex * digitSpacing, y, number.z, size, size, 1, number.color);
             });
         }
 
@@ -115,55 +116,55 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
         }
     }
 
-    return { add, sync, clear };
+    return { add, update, clear };
 }
 
 export type DamageNumbers = ReturnType<typeof createDamageNumbers>;
 
-function scaleAt(progress: number) {
-    if (progress < POP_END) {
-        return (progress / POP_END) * POP_SCALE;
+function scaleAtProgress(progress: number) {
+    if (progress < POP_END_PROGRESS) {
+        return (progress / POP_END_PROGRESS) * POP_SCALE;
     }
-    if (progress < POP_END * 2) {
-        return POP_SCALE - ((progress - POP_END) / POP_END) * (POP_SCALE - 1);
+    if (progress < POP_END_PROGRESS * 2) {
+        return POP_SCALE - ((progress - POP_END_PROGRESS) / POP_END_PROGRESS) * (POP_SCALE - 1);
     }
-    if (progress < FADE_START) {
+    if (progress < FADE_START_PROGRESS) {
         return 1;
     }
 
-    return (1 - progress) / (1 - FADE_START);
+    return (1 - progress) / (1 - FADE_START_PROGRESS);
 }
 
 function createDigitAtlas(scene: Scene) {
     const texture = new DynamicTexture(
         'digit-atlas',
-        { width: CELL_PIXELS * DIGITS, height: CELL_PIXELS },
+        { width: DIGIT_CELL_PIXELS * DIGIT_COUNT, height: DIGIT_CELL_PIXELS },
         scene,
         true,
     );
     texture.hasAlpha = true;
 
-    function draw() {
+    function drawDigits() {
         const context = texture.getContext() as CanvasRenderingContext2D;
-        context.clearRect(0, 0, CELL_PIXELS * DIGITS, CELL_PIXELS);
+        context.clearRect(0, 0, DIGIT_CELL_PIXELS * DIGIT_COUNT, DIGIT_CELL_PIXELS);
         context.font = FONT;
         context.textAlign = 'center';
         context.textBaseline = 'middle';
         context.lineJoin = 'round';
-        context.lineWidth = CELL_PIXELS * 0.16;
+        context.lineWidth = DIGIT_CELL_PIXELS * 0.16;
         context.strokeStyle = '#0b0806';
         context.fillStyle = '#ffffff';
-        for (let digit = 0; digit < DIGITS; digit++) {
-            const x = (digit + 0.5) * CELL_PIXELS;
-            const y = CELL_PIXELS * 0.54;
+        for (let digit = 0; digit < DIGIT_COUNT; digit++) {
+            const x = (digit + 0.5) * DIGIT_CELL_PIXELS;
+            const y = DIGIT_CELL_PIXELS * 0.54;
             context.strokeText(String(digit), x, y);
             context.fillText(String(digit), x, y);
         }
         texture.update();
     }
 
-    draw();
-    void document.fonts.load(FONT).then(draw);
+    drawDigits();
+    void document.fonts.load(FONT).then(drawDigits);
 
     return texture;
 }

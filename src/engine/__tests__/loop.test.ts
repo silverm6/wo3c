@@ -1,8 +1,8 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import { describe, expect, it } from 'vitest';
-import { SIM_DT, startLoop } from '../loop';
+import { SIM_STEP_SECONDS, startFixedStepLoop } from '../loop';
 
-const STEP_MS = SIM_DT * 1000;
+const STEP_MS = SIM_STEP_SECONDS * 1000;
 
 function createFakeLoop() {
     let frame: (() => void) | undefined;
@@ -19,7 +19,7 @@ function createFakeLoop() {
         },
     } as unknown as Engine;
 
-    startLoop(engine, {
+    startFixedStepLoop(engine, {
         tick: (deltaTime) => ticks.push(deltaTime),
         render: (alpha) => alphas.push(alpha),
     });
@@ -56,7 +56,7 @@ describe('startLoop', () => {
     it('runs one tick for a frame of one and a half steps and carries the remainder into alpha', () => {
         const step = createFakeLoop();
         const frame = step(STEP_MS * 1.5);
-        expect(frame.ticks).toEqual([SIM_DT]);
+        expect(frame.ticks).toEqual([SIM_STEP_SECONDS]);
         expect(frame.alpha).toBeCloseTo(0.5, 5);
     });
 

@@ -1,15 +1,15 @@
 import type { EnemyId } from './enemies';
 
-export const PACK_THREAT = { min: 6, max: 11 };
+export const PACK_THREAT_BUDGET = { min: 6, max: 11 };
 export const PACK_SIZE = { min: 6, max: 40 };
-export const PACK_GAP = 7;
-export const OPENING_TIME = 60;
+export const PACK_SPACING = 7;
+export const OPENING_DURATION = 60;
 export const OPENING_ENEMIES: EnemyId[] = ['ghoul', 'peon'];
 export const DOUBLE_PACKS_AT = 30;
 export const START_DIFFICULTY = 0.7;
 export const DIFFICULTY_PER_MINUTE = 0.6;
 export const RAMP_UP_AFTER_MINUTES = 2;
-export const LATE_RAMP = 1.3;
+export const LATE_DIFFICULTY_MULTIPLIER = 1.3;
 export const BOSS_INTERVAL = 150;
 export const ENEMY_HP_SCALE = 0.45;
 export const ENEMY_DAMAGE_SCALE = 0.7;
@@ -21,13 +21,13 @@ export const MINUTES_PER_ARMOR = 3;
 
 export function difficultyAt(time: number) {
     const minutes = time / 60;
-    const early = Math.min(minutes, RAMP_UP_AFTER_MINUTES);
-    const late = Math.max(0, minutes - RAMP_UP_AFTER_MINUTES);
+    const earlyMinutes = Math.min(minutes, RAMP_UP_AFTER_MINUTES);
+    const lateMinutes = Math.max(0, minutes - RAMP_UP_AFTER_MINUTES);
 
-    return START_DIFFICULTY + DIFFICULTY_PER_MINUTE * (early + LATE_RAMP * late);
+    return START_DIFFICULTY + DIFFICULTY_PER_MINUTE * (earlyMinutes + LATE_DIFFICULTY_MULTIPLIER * lateMinutes);
 }
 
-export function packsAt(time: number) {
+export function packsPerWaveAt(time: number) {
     return time >= DOUBLE_PACKS_AT ? 2 : 1;
 }
 

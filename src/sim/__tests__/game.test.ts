@@ -9,9 +9,9 @@ const DT = 1 / 30;
 function play(seed: number, seconds: number) {
     const events: SimEvent[] = [];
     const game = createGame({ seed, battle: BATTLES.endless, onEvent: (event) => events.push(event) });
-    for (let n = 0; n < seconds / DT && !game.over; n++) {
-        if (game.progression.choice) {
-            game.choose(0);
+    for (let n = 0; n < seconds / DT && !game.defeated; n++) {
+        if (game.progression.offeredCards) {
+            game.chooseCard(0);
         }
         game.tick(DT);
     }
@@ -27,11 +27,11 @@ describe('createGame', () => {
     it('plays out identically for the same seed', () => {
         const first = play(7, 120).game;
         const second = play(7, 120).game;
-        expect([second.time, second.score, second.kills, second.squad.length]).toEqual([
+        expect([second.time, second.score, second.kills, second.squadMembers.length]).toEqual([
             first.time,
             first.score,
             first.kills,
-            first.squad.length,
+            first.squadMembers.length,
         ]);
         const firstEnemies = first.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]);
         const secondEnemies = second.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]);
@@ -49,7 +49,7 @@ describe('createGame', () => {
         const { game, events } = play(1, 300);
         expect(count(events, 'spawned', 'enemy')).toBe(count(events, 'died', 'enemy') + game.enemies.length);
         expect(count(events, 'died', 'enemy')).toBe(game.kills);
-        expect(count(events, 'spawned', 'squad')).toBe(count(events, 'died', 'squad') + game.squad.length);
+        expect(count(events, 'spawned', 'squad')).toBe(count(events, 'died', 'squad') + game.squadMembers.length);
     });
 
     it('reports every level gained and every orb collected', () => {
@@ -62,8 +62,8 @@ describe('createGame', () => {
 
     it('ends when the whole squad is dead and then stops advancing', () => {
         const { game, events } = play(1, 3600);
-        expect(game.over).toBe(true);
-        expect(game.squad).toHaveLength(0);
+        expect(game.defeated).toBe(true);
+        expect(game.squadMembers).toHaveLength(0);
         expect(game.progression.units.every((owned) => owned.bodies === 0)).toBe(true);
         const defeats = events.filter((event) => event.kind === 'defeated');
         expect(defeats).toHaveLength(1);
@@ -74,10 +74,10 @@ describe('createGame', () => {
     });
 
     it('holds every enemy at the line in front of the squad', () => {
-        const game = createGame({ seed: 3, battle: { squad: { footmen: 2 }, upgrades: true } });
-        for (let n = 0; n < 120 / DT && !game.over; n++) {
-            if (game.progression.choice) {
-                game.choose(0);
+        const game = createGame({ seed: 3, battle: { squad: { footmen: 2 }, upgradesEnabled: true } });
+        for (let n = 0; n < 120 / DT && !game.defeated; n++) {
+            if (game.progression.offeredCards) {
+                game.chooseCard(0);
             }
             game.tick(DT);
             for (const enemy of game.enemies) {
@@ -89,9 +89,9 @@ describe('createGame', () => {
     it('keeps the test battle free of gates and upgrade choices', () => {
         const events: SimEvent[] = [];
         const game = createGame({ seed: 1, battle: BATTLES.test, onEvent: (event) => events.push(event) });
-        for (let n = 0; n < 120 / DT && !game.over; n++) {
+        for (let n = 0; n < 120 / DT && !game.defeated; n++) {
             game.tick(DT);
-            expect(game.progression.choice).toBeUndefined();
+            expect(game.progression.offeredCards).toBeUndefined();
             expect(game.gates).toHaveLength(0);
         }
 
@@ -106,7 +106,7 @@ describe('createGame', () => {
 
     it('pauses while an upgrade choice is pending', () => {
         const game = createGame({ seed: 1, battle: BATTLES.endless });
-        while (!game.progression.choice) {
+        while (!game.progression.offeredCards) {
             game.tick(DT);
         }
 
@@ -115,7 +115,7 @@ describe('createGame', () => {
         game.tick(DT);
         expect(game.time).toBe(time);
 
-        game.choose(0);
+        game.chooseCard(0);
         game.tick(DT);
         expect(game.time).toBeGreaterThan(time);
     });
@@ -125,12 +125,12 @@ describe('createGame', () => {
         game.tick(DT);
         const time = game.time;
 
-        game.suspend(true);
+        game.setPausedByPlayer(true);
         expect(game.paused).toBe(true);
         game.tick(DT);
         expect(game.time).toBe(time);
 
-        game.suspend(false);
+        game.setPausedByPlayer(false);
         expect(game.paused).toBe(false);
         game.tick(DT);
         expect(game.time).toBeGreaterThan(time);

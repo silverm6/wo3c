@@ -3,23 +3,23 @@ import type { EnemyId } from './enemies';
 import { SQUAD_UNITS, type StartingSquad } from './squad';
 
 export interface FixedWaves {
-    interval: number;
-    size: number;
+    secondsBetweenWaves: number;
+    packSize: number;
     enemies: EnemyId[];
 }
 
 export interface BattleDefinition {
     squad: StartingSquad;
-    upgrades: boolean;
+    upgradesEnabled: boolean;
     waves?: FixedWaves;
 }
 
 const battles = {
-    endless: { squad: { archers: SQUAD_UNITS.archers.perPick }, upgrades: true },
+    endless: { squad: { archers: SQUAD_UNITS.archers.bodiesPerPick }, upgradesEnabled: true },
     test: {
         squad: { archers: 3, huntresses: 1 },
-        upgrades: false,
-        waves: { interval: 10 / 1.3, size: 3, enemies: OPENING_ENEMIES },
+        upgradesEnabled: false,
+        waves: { secondsBetweenWaves: 10 / 1.3, packSize: 3, enemies: OPENING_ENEMIES },
     },
 } satisfies { [key: string]: BattleDefinition };
 

@@ -2,33 +2,33 @@ const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
 const PAUSE_KEY = 'Escape';
 
-export function createKeyboardControls(onPause: () => void) {
-    const held = new Set<string>();
+export function createKeyboardControls(onTogglePause: () => void) {
+    const heldKeys = new Set<string>();
 
-    function press(event: KeyboardEvent) {
+    function onKeyDown(event: KeyboardEvent) {
         if (event.code === PAUSE_KEY && !event.repeat) {
             event.preventDefault();
-            onPause();
+            onTogglePause();
             return;
         }
 
         if (LEFT_KEYS.has(event.code) || RIGHT_KEYS.has(event.code)) {
-            held.add(event.code);
+            heldKeys.add(event.code);
             event.preventDefault();
         }
     }
 
-    function release(event: KeyboardEvent) {
-        held.delete(event.code);
+    function onKeyUp(event: KeyboardEvent) {
+        heldKeys.delete(event.code);
     }
 
     function releaseAll() {
-        held.clear();
+        heldKeys.clear();
     }
 
-    function isHeld(keys: Set<string>) {
+    function isAnyHeld(keys: Set<string>) {
         for (const key of keys) {
-            if (held.has(key)) {
+            if (heldKeys.has(key)) {
                 return true;
             }
         }
@@ -36,19 +36,19 @@ export function createKeyboardControls(onPause: () => void) {
         return false;
     }
 
-    window.addEventListener('keydown', press);
-    window.addEventListener('keyup', release);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', releaseAll);
 
     function dispose() {
-        window.removeEventListener('keydown', press);
-        window.removeEventListener('keyup', release);
+        window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('blur', releaseAll);
     }
 
     return {
         get direction() {
-            return Number(isHeld(RIGHT_KEYS)) - Number(isHeld(LEFT_KEYS));
+            return Number(isAnyHeld(RIGHT_KEYS)) - Number(isAnyHeld(LEFT_KEYS));
         },
         dispose,
     };
