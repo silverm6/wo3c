@@ -1,10 +1,10 @@
 import { createSignal } from 'solid-js';
-import type { Sfx } from './sfx';
+import type { AudioOutput } from './audio_output';
 import { localStorageSignal } from '../util/local_storage_signal';
 
 const DEFAULT_VOLUME = 1;
 
-export function createAudioSettings(sfx: Sfx) {
+export function createAudioSettings(output: AudioOutput) {
     const [savedVolume, setSavedVolume] = localStorageSignal('three-crowns.volume', DEFAULT_VOLUME);
     const [muted, setMuted] = createSignal(true);
 
@@ -15,20 +15,20 @@ export function createAudioSettings(sfx: Sfx) {
     function setVolume(volume: number) {
         setSavedVolume(Math.min(1, Math.max(0, volume)));
         setMuted(false);
-        sfx.setVolume(audibleVolume());
+        output.setVolume(audibleVolume());
     }
 
     function toggleMuted() {
         if (audibleVolume() > 0) {
             setMuted(true);
-            sfx.setVolume(0);
+            output.setVolume(0);
             return;
         }
 
         setVolume(savedVolume() === 0 ? DEFAULT_VOLUME : savedVolume());
     }
 
-    sfx.setVolume(audibleVolume());
+    output.setVolume(audibleVolume());
 
     return { audibleVolume, setVolume, toggleMuted };
 }

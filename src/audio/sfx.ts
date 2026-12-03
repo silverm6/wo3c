@@ -1,3 +1,5 @@
+import type { AudioOutput } from './audio_output';
+
 interface Sound {
     volume: number;
     minGap: number;
@@ -66,8 +68,6 @@ const SOUND_FILE_URLS = soundFileUrlsById(
     import.meta.glob<string>('../../assets/sfx/*/*.wav', { eager: true, import: 'default', query: '?url' }),
 );
 
-const FULL_GAIN = 0.4;
-const VOLUME_GLIDE = 0.015;
 const XP_PICKUP_STREAK_WINDOW = 0.5;
 const XP_PICKUP_STREAK_MAX = 12;
 
@@ -95,16 +95,12 @@ function soundFileUrlsById(files: { [path: string]: string }) {
     return urls;
 }
 
-export function createSfx() {
-    const context = new AudioContext();
-    const master = new GainNode(context, { gain: 0 });
-    const compressor = new DynamicsCompressorNode(context);
-    master.connect(compressor).connect(context.destination);
+export function createSfx(output: AudioOutput) {
+    const { context, master } = output;
 
     const soundBuffers = new Map<SoundId, AudioBuffer[]>();
     const lastPlayed = new Map<SoundId, number>();
     let xpPickupStreak = 0;
-    let paused = false;
 
     async function decode(url: string) {
         const response = await fetch(url);
@@ -159,7 +155,7 @@ export function createSfx() {
     }
 
     function play(id: SoundId) {
-        if (paused) {
+        if (output.isPaused()) {
             return;
         }
         if (context.state === 'suspended') {
@@ -170,16 +166,7 @@ export function createSfx() {
         start(id);
     }
 
-    function setVolume(volume: number) {
-        master.gain.setTargetAtTime(FULL_GAIN * volume ** 2, context.currentTime, VOLUME_GLIDE);
-    }
-
-    function setPaused(next: boolean) {
-        paused = next;
-        void (paused ? context.suspend() : context.resume());
-    }
-
-    return { load, play, setVolume, setPaused };
+    return { load, play };
 }
 
 export type Sfx = ReturnType<typeof createSfx>;

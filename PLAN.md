@@ -69,9 +69,9 @@ Every one-sided squad has a wave that beats it:
 
 ## Placeholder assets
 
-Unit models, icons, sounds, missiles and terrain tiles are Warcraft III assets pulled from a local install by the
-`pnpm units | icons | sounds | missiles | terrain` scripts. They must be replaced with original art before the game
-is shared; each loader carries a TODO.
+Unit models, icons, sounds, music, missiles and terrain tiles are Warcraft III assets pulled from a local install by
+the `pnpm units | icons | sounds | music | missiles | terrain` scripts. They must be replaced with original art
+before the game is shared; each loader carries a TODO.
 
 ## Build plan
 
@@ -79,7 +79,8 @@ is shared; each loader carries a TODO.
 2. **Headless combat sim** (done): `src/sim/`, tested, never imports Babylon.
 3. **Game screen** (built, needs a real-time play-test): swing timing and balance still need a pass at full speed.
 4. **Game UI** (built, needs a real-time play-test): HUD, card picker, pause menu, game over with high score.
-5. **Juice** (built, needs a real-time play-test): damage numbers, particles, hit flashes, camera shake, sounds.
+5. **Juice** (built, needs a real-time play-test): damage numbers, particles, hit flashes, camera shake, sounds, and
+   music (the Human 1–3 themes, shuffled with a crossfade between tracks).
 6. **Crowd rendering** (started): pooled unit models and GPU-baked animations. Next, only if swarms still run slow:
    draw every copy of a unit type as thin instances of one mesh.
 7. **Polish** (started): XP gems are done. Next: a proper chest pickup.

@@ -16,6 +16,8 @@ import { mountFpsDisplay } from './ui/fps_display';
 import { mountSoundControl } from './ui/sound_control';
 import { createAudioSettings } from './audio/audio_settings';
 import { createSfx } from './audio/sfx';
+import { createAudioOutput } from './audio/audio_output';
+import { createMusic } from './audio/music';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const engine = createEngine(canvas);
@@ -23,7 +25,8 @@ const scene = new Scene(engine);
 scene.skipPointerMovePicking = true;
 scene.skipPointerDownPicking = true;
 scene.skipPointerUpPicking = true;
-const sfx = createSfx();
+const audioOutput = createAudioOutput();
+const sfx = createSfx(audioOutput);
 const [loadPhase, setLoadPhase] = createSignal<LoadPhase>('models');
 const [modelsLoaded, setModelsLoaded] = createSignal(0);
 const [modelsTotal, setModelsTotal] = createSignal(0);
@@ -41,7 +44,7 @@ const screenContext: ScreenContext = {
 const hudRoot = document.getElementById('hud')!;
 const finishLoading = mountLoadingScreen(hudRoot, { phase: loadPhase, loaded: modelsLoaded, total: modelsTotal });
 const updateFps = mountFpsDisplay(hudRoot);
-const audioSettings = createAudioSettings(sfx);
+const audioSettings = createAudioSettings(audioOutput);
 mountSoundControl(hudRoot, audioSettings);
 
 let screen: Screen | undefined;
@@ -73,7 +76,8 @@ await Promise.all([menuShowing, preloadIcons(), sfxLoading]);
 await whenSceneReady(scene);
 finishLoading();
 
-document.addEventListener('visibilitychange', () => sfx.setPaused(document.hidden));
+createMusic(audioOutput);
+document.addEventListener('visibilitychange', () => audioOutput.setPaused(document.hidden));
 
 startFixedStepLoop(engine, {
     tick: (deltaTime) => {
