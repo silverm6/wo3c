@@ -59,7 +59,7 @@ function defineSquadUnit({ unit, gate, perkItemNames, uniqueUpgrade, ...combat }
 const squadUnits = {
     footmen: defineSquadUnit({
         unit: { name: 'Footmen', model: 'swordsman', formationLine: 'front', bodiesPerPick: 2 },
-        body: { hp: 270, armorType: 'medium', armor: 2, radius: 0.35 },
+        body: { hp: 243, armorType: 'medium', armor: 2, radius: 0.35 },
         weapon: { attack: 'melee', id: 'blade' },
         hit: { damageType: 'normal', damage: 11, attackCooldown: 1 },
         perkItemNames: {
@@ -77,7 +77,7 @@ const squadUnits = {
     }),
     knights: defineSquadUnit({
         unit: { name: 'Knights', model: 'knight', formationLine: 'front', bodiesPerPick: 1 },
-        body: { hp: 660, armorType: 'heavy', armor: 5, radius: 0.45 },
+        body: { hp: 594, armorType: 'heavy', armor: 5, radius: 0.45 },
         weapon: { attack: 'melee', id: 'blade' },
         hit: { damageType: 'normal', damage: 24, attackCooldown: 1.4, splashRadius: 0.81, splashDamageRatio: 0.5 },
         perkItemNames: {
@@ -96,7 +96,7 @@ const squadUnits = {
     }),
     taurens: defineSquadUnit({
         unit: { name: 'Taurens', model: 'bull_warrior', formationLine: 'front', bodiesPerPick: 1 },
-        body: { hp: 780, armorType: 'medium', armor: 2, radius: 0.55 },
+        body: { hp: 702, armorType: 'medium', armor: 2, radius: 0.55 },
         weapon: { attack: 'melee', id: 'club', range: 0.7 },
         hit: { damageType: 'normal', damage: 30, attackCooldown: 1.8, splashRadius: 1.13, splashDamageRatio: 0.6 },
         perkItemNames: {
@@ -114,7 +114,7 @@ const squadUnits = {
     }),
     treants: defineSquadUnit({
         unit: { name: 'Treants', model: 'treant', formationLine: 'front', bodiesPerPick: 1 },
-        body: { hp: 720, armorType: 'heavy', armor: 3, radius: 0.55 },
+        body: { hp: 648, armorType: 'heavy', armor: 3, radius: 0.55 },
         weapon: { attack: 'melee', id: 'club' },
         hit: { damageType: 'siege', damage: 34, attackCooldown: 1.7 },
         perkItemNames: {
