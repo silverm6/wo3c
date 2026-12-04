@@ -4,6 +4,13 @@ import { UNIT_DEFINITIONS } from '../rulebook/roster';
 import type { SquadUnitId } from '../rulebook/squad';
 import type { OwnedUnit } from './progression';
 
+export interface Positioned {
+    x: number;
+    z: number;
+    previousX: number;
+    previousZ: number;
+}
+
 export interface MovingEntity {
     x: number;
     z: number;
@@ -170,10 +177,15 @@ export function definitionOf(unit: Unit) {
     return unit.kind === 'enemy' ? unit.definition : unit.ownedUnit.definition;
 }
 
-export function moveByVelocity(items: MovingEntity[], deltaTime: number) {
+export function savePreviousPositions(items: Positioned[]) {
     for (const item of items) {
         item.previousX = item.x;
         item.previousZ = item.z;
+    }
+}
+
+export function moveByVelocity(items: MovingEntity[], deltaTime: number) {
+    for (const item of items) {
         item.x += item.velocityX * deltaTime;
         item.z += item.velocityZ * deltaTime;
     }

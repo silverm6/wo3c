@@ -12,9 +12,9 @@ const FLOATS_PER_MATRIX = 16;
 const FLOATS_PER_PIXEL = 4;
 
 export interface ClipSet<T> {
-    walk: T | undefined;
-    stand: T | undefined;
-    death: T | undefined;
+    walk: T;
+    stand: T;
+    death: T;
     attacks: T[];
 }
 
@@ -54,7 +54,7 @@ export function bakeAnimations(
 ): AnimationBake {
     const clipGroups = [animationGroups.walk, animationGroups.stand, animationGroups.death, ...animationGroups.attacks];
     const uniqueGroups = new Set(clipGroups);
-    const usedGroups = [...uniqueGroups].filter((group) => group !== undefined);
+    const usedGroups = [...uniqueGroups];
     const targets = morphTargetsOf(meshes);
     const floatsPerFrame = (skeleton.bones.length + 1) * FLOATS_PER_MATRIX;
     const frameCounts = usedGroups.map((group) => Math.max(1, Math.round(group.getLength() * BAKE_FPS)) + 1);
@@ -93,16 +93,12 @@ export function bakeAnimations(
         Constants.TEXTURETYPE_FLOAT,
     );
 
-    function bakedClipFor(group: AnimationGroup | undefined) {
-        return group ? bakedClips.get(group) : undefined;
-    }
-
     return {
         texture,
         clips: {
-            walk: bakedClipFor(animationGroups.walk),
-            stand: bakedClipFor(animationGroups.stand),
-            death: bakedClipFor(animationGroups.death),
+            walk: bakedClips.get(animationGroups.walk)!,
+            stand: bakedClips.get(animationGroups.stand)!,
+            death: bakedClips.get(animationGroups.death)!,
             attacks: animationGroups.attacks.map((group) => bakedClips.get(group)!),
         },
     };

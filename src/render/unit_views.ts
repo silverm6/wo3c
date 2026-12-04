@@ -3,32 +3,33 @@ import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { AssetContainer, InstantiatedEntries } from '@babylonjs/core/assetContainer';
 import { BakedVertexAnimationManager } from '@babylonjs/core/BakedVertexAnimation/bakedVertexAnimationManager';
 import type { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { MorphTarget } from '@babylonjs/core/Morph/morphTarget';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
-import {
-    BAKE_FPS,
-    bakeAnimations,
-    morphTargetsOf,
-    type AnimationBake,
-    type BakedClip,
-    type ClipSet,
-} from './animation_bake';
+import { BAKE_FPS, bakeAnimations, morphTargetsOf, type BakedClip, type ClipSet } from './animation_bake';
 import type { BlobShadows } from './blob_shadows';
 import type { MovingEntity } from '../sim/entities';
 import { swapRemove } from '../util/swap_remove';
+import { lerp } from '../util/math';
+
+interface UnitModel {
+    texture: RawTexture;
+    clips: ClipSet<BakedClip>;
+    shadowSize: number;
+    freeViews: UnitView[];
+}
 
 interface UnitView {
-    container: AssetContainer;
+    model: UnitModel;
     rootNode: TransformNode;
     meshes: AbstractMesh[];
     morphTargets: MorphTarget[];
     vertexAnimationManager: BakedVertexAnimationManager;
-    clips: ClipSet<BakedClip>;
-    clip: BakedClip | undefined;
+    clip: BakedClip;
     clipTime: number;
     clipSpeed: number;
     looping: boolean;
@@ -55,29 +56,34 @@ const MAX_CORPSE_TIME = 2.5;
 const FLASH_DURATION = 0.14;
 const FLASH_ALPHA = 0.75;
 const SHADOW_SIZE_RATIO = 0.32;
-const shadowSizes = new WeakMap<AssetContainer, number>();
+
+function returnView(view: UnitView) {
+    view.flashTimeLeft = 0;
+    for (const mesh of view.meshes) {
+        mesh.renderOverlay = false;
+    }
+    view.rootNode.setEnabled(false);
+    view.model.freeViews.push(view);
+}
 
 export function createUnitPool(scene: Scene) {
-    const freeViews = new Map<AssetContainer, UnitView[]>();
-    const bakes = new Map<AssetContainer, AnimationBake>();
+    const models = new Map<AssetContainer, UnitModel>();
 
-    function bakeFor(container: AssetContainer, instance: InstantiatedEntries, meshes: AbstractMesh[]) {
-        let bake = bakes.get(container);
-        if (!bake) {
-            const skinned = meshes.find((mesh) => mesh.skeleton)!;
-            bake = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, findClips(instance));
-            bakes.set(container, bake);
-        }
+    function addModel(container: AssetContainer, instance: InstantiatedEntries, meshes: AbstractMesh[]) {
+        const skinned = meshes.find((mesh) => mesh.skeleton)!;
+        const { texture, clips } = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, findClips(instance));
+        const model: UnitModel = { texture, clips, shadowSize: measureShadowSize(meshes), freeViews: [] };
+        models.set(container, model);
 
-        return bake;
+        return model;
     }
 
     function createView(container: AssetContainer): UnitView {
         const rootNode = new TransformNode('unit', scene);
         const { instance, meshes } = instantiateUnit(container, rootNode);
-        const bake = bakeFor(container, instance, meshes);
+        const model = models.get(container) ?? addModel(container, instance, meshes);
         const vertexAnimationManager = new BakedVertexAnimationManager(scene);
-        vertexAnimationManager.texture = bake.texture;
+        vertexAnimationManager.texture = model.texture;
         for (const mesh of meshes) {
             if (mesh.skeleton) {
                 mesh.bakedVertexAnimationManager = vertexAnimationManager;
@@ -94,13 +100,12 @@ export function createUnitPool(scene: Scene) {
         rootNode.setEnabled(false);
 
         return {
-            container,
+            model,
             rootNode,
             meshes,
             morphTargets: morphTargetsOf(meshes),
             vertexAnimationManager,
-            clips: bake.clips,
-            clip: undefined,
+            clip: model.clips.stand,
             clipTime: 0,
             clipSpeed: 1,
             looping: false,
@@ -112,29 +117,13 @@ export function createUnitPool(scene: Scene) {
     }
 
     function takeView(container: AssetContainer) {
-        return freeViews.get(container)?.pop() ?? createView(container);
-    }
-
-    function returnView(view: UnitView) {
-        view.clip = undefined;
-        view.flashTimeLeft = 0;
-        for (const mesh of view.meshes) {
-            mesh.renderOverlay = false;
-        }
-        view.rootNode.setEnabled(false);
-
-        const views = freeViews.get(view.container);
-        if (views) {
-            views.push(view);
-        } else {
-            freeViews.set(view.container, [view]);
-        }
+        return models.get(container)?.freeViews.pop() ?? createView(container);
     }
 
     function prebuildViews(containers: AssetContainer[], count: number) {
         const observer = scene.onBeforeRenderObservable.add(() => {
             const containerNeedingMore = containers.find(
-                (container) => (freeViews.get(container)?.length ?? 0) < count,
+                (container) => (models.get(container)?.freeViews.length ?? 0) < count,
             );
             if (containerNeedingMore) {
                 const view = createView(containerNeedingMore);
@@ -150,7 +139,7 @@ export function createUnitPool(scene: Scene) {
             const view = takeView(container);
             view.rootNode.position.set(0, 0, z);
             view.rootNode.setEnabled(true);
-            playClip(view, view.clips.walk ?? view.clips.stand ?? view.clips.attacks[0], true, 1, false);
+            playClip(view, view.model.clips.walk, true, 1, false);
             for (const mesh of view.meshes) {
                 mesh.overlayColor = overlayColor;
                 mesh.renderOverlay = true;
@@ -183,7 +172,7 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
         rootNode.rotation.y = heading;
         rootNode.scaling.setAll(scale);
         rootNode.setEnabled(true);
-        view.shadowSize = shadowSizeOf(container, view.meshes, scale);
+        view.shadowSize = view.model.shadowSize * scale;
         view.lockedHeading = lockHeading ? heading : undefined;
         view.attackTimeLeft = 0;
         loopIdleOrWalk(view, isMoving(unit));
@@ -197,11 +186,8 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
         }
 
         view.rootNode.rotation.y = headingOf(targetX - unit.x, targetZ - unit.z);
-        const clip = view.clips.attacks[Math.floor(Math.random() * view.clips.attacks.length)];
-        if (!clip) {
-            return;
-        }
-
+        const { attacks } = view.model.clips;
+        const clip = attacks[Math.floor(Math.random() * attacks.length)]!;
         playClip(view, clip, false, clip.duration / swingTime, false);
         view.attackTimeLeft = swingTime;
     }
@@ -227,12 +213,7 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
         }
 
         views.delete(unit);
-        const { death } = view.clips;
-        if (!death) {
-            pool.returnView(view);
-            return;
-        }
-
+        const { death } = view.model.clips;
         playClip(view, death, false, 1, false);
         const duration = Math.min(death.duration, MAX_CORPSE_TIME);
         corpses.push({ view, timeLeft: duration, duration });
@@ -242,8 +223,8 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
         shadows.clear();
         for (const [unit, view] of views) {
             const { position, rotation } = view.rootNode;
-            position.x = unit.previousX + (unit.x - unit.previousX) * interpolation;
-            position.z = unit.previousZ + (unit.z - unit.previousZ) * interpolation;
+            position.x = lerp(unit.previousX, unit.x, interpolation);
+            position.z = lerp(unit.previousZ, unit.z, interpolation);
             shadows.add(position.x, position.z, view.shadowSize, position.y, 1);
             fadeFlash(view, deltaTime);
 
@@ -304,12 +285,8 @@ function isMoving(unit: MovingEntity) {
     return unit.velocityX !== 0 || unit.velocityZ !== 0;
 }
 
-function playClip(view: UnitView, clip: BakedClip | undefined, looping: boolean, speed: number, randomStart: boolean) {
+function playClip(view: UnitView, clip: BakedClip, looping: boolean, speed: number, randomStart: boolean) {
     view.clip = clip;
-    if (!clip) {
-        return;
-    }
-
     view.clipTime = randomStart ? Math.random() * clip.duration : 0;
     view.clipSpeed = speed;
     view.looping = looping;
@@ -323,8 +300,8 @@ function playClip(view: UnitView, clip: BakedClip | undefined, looping: boolean,
 }
 
 function loopIdleOrWalk(view: UnitView, moving: boolean) {
-    const clip = (moving ? view.clips.walk : view.clips.stand) ?? view.clips.walk;
-    if (!clip || (view.clip === clip && view.looping)) {
+    const clip = moving ? view.model.clips.walk : view.model.clips.stand;
+    if (view.clip === clip && view.looping) {
         return;
     }
 
@@ -332,16 +309,12 @@ function loopIdleOrWalk(view: UnitView, moving: boolean) {
 }
 
 function advanceClip(view: UnitView, deltaTime: number) {
-    if (!view.clip) {
-        return;
-    }
-
     view.clipTime += deltaTime * view.clipSpeed;
     applyClipPose(view);
 }
 
 function applyClipPose(view: UnitView) {
-    const clip = view.clip!;
+    const { clip } = view;
     const time = clipTimeOf(view, clip);
     view.vertexAnimationManager.time = time;
 
@@ -380,16 +353,6 @@ function fadeFlash(view: UnitView, deltaTime: number) {
         mesh.overlayAlpha = (FLASH_ALPHA * view.flashTimeLeft) / FLASH_DURATION;
         mesh.renderOverlay = view.flashTimeLeft > 0;
     }
-}
-
-function shadowSizeOf(container: AssetContainer, meshes: AbstractMesh[], scale: number) {
-    let shadowSize = shadowSizes.get(container);
-    if (shadowSize === undefined) {
-        shadowSize = measureShadowSize(meshes) / scale;
-        shadowSizes.set(container, shadowSize);
-    }
-
-    return shadowSize * scale;
 }
 
 function measureShadowSize(meshes: AbstractMesh[]) {
@@ -447,10 +410,14 @@ export function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
         return normalizedClips.filter((clip) => pattern.test(clip.name)).map((clip) => clip.group);
     }
 
-    return {
-        walk: matching(/^walk$/)[0],
-        stand: matching(/^stand1?$/)[0],
-        death: matching(/^death$/)[0],
-        attacks: matching(/^attack\d*$/),
-    };
+    const [walk] = matching(/^walk$/);
+    const [death] = matching(/^death$/);
+    const attacks = matching(/^attack\d*$/);
+    if (!walk || !death || attacks.length === 0) {
+        throw new Error('Unit models need walk, death and attack clips');
+    }
+
+    const [stand = walk] = matching(/^stand1?$/);
+
+    return { walk, stand, death, attacks };
 }

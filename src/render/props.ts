@@ -2,6 +2,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { MATRIX_SIZE, writeInstanceMatrix } from './instance_batch';
 // TODO: props.glb holds Warcraft III doodads, pulled from a local install by `pnpm props` as placeholders.
 // Replace them with original art before the game is shared.
 import propsUrl from '../../assets/props/props.glb?url';
@@ -43,8 +44,6 @@ export interface PropPlacement {
     yaw: number;
     scale: number;
 }
-
-const MATRIX_SIZE = 16;
 
 export async function createProps(scene: Scene, placements: PropPlacement[]) {
     const container = await LoadAssetContainerAsync(propsUrl, scene);
@@ -94,18 +93,7 @@ export async function createProps(scene: Scene, placements: PropPlacement[]) {
 function placeInstances(mesh: Mesh, placements: PropPlacement[]) {
     const matrices = new Float32Array(Math.max(1, placements.length) * MATRIX_SIZE);
     for (const [index, { x, y, z, yaw, scale }] of placements.entries()) {
-        const offset = index * MATRIX_SIZE;
-        const cos = Math.cos(yaw) * scale;
-        const sin = Math.sin(yaw) * scale;
-        matrices[offset] = cos;
-        matrices[offset + 2] = -sin;
-        matrices[offset + 5] = scale;
-        matrices[offset + 8] = sin;
-        matrices[offset + 10] = cos;
-        matrices[offset + 12] = x;
-        matrices[offset + 13] = y;
-        matrices[offset + 14] = z;
-        matrices[offset + 15] = 1;
+        writeInstanceMatrix(matrices, index * MATRIX_SIZE, x, y, z, scale, scale, scale, Math.sin(yaw), Math.cos(yaw));
     }
 
     mesh.thinInstanceSetBuffer('matrix', matrices, MATRIX_SIZE, true);

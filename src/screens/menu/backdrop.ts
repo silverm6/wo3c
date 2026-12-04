@@ -12,7 +12,7 @@ import { createBlobShadows } from '../../render/blob_shadows';
 import { createLighting } from '../../render/lighting';
 import { createTerrain, patchNoise, type TileId } from '../../render/terrain';
 import { createUnitViews, headingOf, type UnitPool, type UnitViews } from '../../render/unit_views';
-import { moveByVelocity, type MovingEntity } from '../../sim/entities';
+import { moveByVelocity, savePreviousPositions, type MovingEntity } from '../../sim/entities';
 import { createRng } from '../../sim/rng';
 
 interface Troop {
@@ -128,6 +128,7 @@ function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy
     const marchers = spawnArmies(unitViews, armies);
 
     function tick(deltaTime: number) {
+        savePreviousPositions(marchers);
         moveByVelocity(marchers, deltaTime);
         for (const marcher of marchers) {
             if (Math.abs(marcher.x) > MARCH_HALF_LENGTH) {

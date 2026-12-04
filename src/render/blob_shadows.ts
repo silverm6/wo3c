@@ -61,17 +61,17 @@ export function createBlobShadows(scene: Scene) {
         const sunOffset = (radius * SUN_SHIFT + height * HEIGHT_SHIFT) * lengthScale;
         const width = (2 * radius) / (1 + height * HEIGHT_SHRINK);
         const stretch = 1 + (SUN_STRETCH - 1) * lengthScale;
-        batch.addFacing(
+        batch.add(
             x + sunX * sunOffset,
             GROUND_LIFT,
             z + sunZ * sunOffset,
             width,
             1,
             width * stretch,
-            sunX,
-            sunZ,
             SHADOW_COLOR,
             (BASE_OPACITY * opacity * opacityScale) / (1 + height * HEIGHT_FADE),
+            sunX,
+            sunZ,
         );
     }
 

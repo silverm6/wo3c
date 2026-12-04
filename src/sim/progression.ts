@@ -1,13 +1,12 @@
-import { attackRateMultiplier, MAX_EXECUTE_THRESHOLD, type CombatStats } from '../rulebook/combat';
+import { attackRateMultiplier, type CombatStats, type NumericStat } from '../rulebook/combat';
 import {
     SQUAD_UNIT_IDS,
     SQUAD_UNITS,
-    type NumericStat,
     type SquadUnitDefinition,
     type SquadUnitId,
     type StartingSquad,
 } from '../rulebook/squad';
-import type { StatId } from '../rulebook/stats';
+import { ADDED_STATS, SCALED_STATS, STAT_CAPS, type StatId } from '../rulebook/stats';
 import {
     CARDS_PER_CHOICE,
     GLOBAL_UPGRADE_IDS,
@@ -39,7 +38,7 @@ export interface OwnedUnit {
     level: number;
     bodies: number;
     uniqueLevel: number;
-    perkBonus: { [Key in UnitPerk]: number };
+    perkBonus: { [Key in StatId]?: number };
 }
 
 export interface OwnedGlobalUpgrade {
@@ -85,36 +84,39 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return total;
     }
 
-    function unitStats(owned: OwnedUnit): CombatStats {
-        const base = owned.definition.stats;
-        const bonus = owned.perkBonus;
+    function unitBonus(owned: OwnedUnit, stat: StatId) {
         const isRanged = owned.definition.attack === 'ranged';
-        const stats: CombatStats = {
-            ...base,
-            hp: base.hp * (1 + bonus.hp),
-            armor: base.armor + bonus.armor + globalBonus('armor'),
-            damage: base.damage * (1 + bonus.damage + globalBonus('damage')),
-            attackCooldown: base.attackCooldown / attackRateMultiplier(bonus.attackSpeed + globalBonus('attackSpeed')),
-            range: isRanged ? base.range * (1 + bonus.range + globalBonus('range')) : base.range,
-            splashRadius: base.splashRadius * (1 + bonus.splash + globalBonus('splash')),
-            critChance: base.critChance + globalBonus('critChance'),
-            armorPierce: base.armorPierce + globalBonus('armorPierce'),
-            lifesteal: base.lifesteal + globalBonus('lifesteal'),
-            slowOnHit: base.slowOnHit + globalBonus('slow'),
-            regenRate: base.regenRate + globalBonus('regen'),
-            chainChance: Math.min(1, base.chainChance + globalBonus('chain')),
-            thorns: base.thorns + globalBonus('thorns'),
-            deathBurst: base.deathBurst + globalBonus('burst'),
-            executeThreshold: Math.min(MAX_EXECUTE_THRESHOLD, base.executeThreshold + globalBonus('execute')),
-            multishotChance: isRanged ? Math.min(1, base.multishotChance + globalBonus('multishot')) : 0,
-            frenzy: base.frenzy + globalBonus('frenzy'),
-        };
+        let total = owned.perkBonus[stat] ?? 0;
+        for (const upgrade of globalUpgrades) {
+            const { definition } = upgrade;
+            if (definition.stat === stat && (isRanged || definition.only !== 'ranged')) {
+                total += upgrade.bonus;
+            }
+        }
+
+        return total;
+    }
+
+    function unitStats(owned: OwnedUnit) {
+        const base = owned.definition.stats;
+        const attackRate = attackRateMultiplier(unitBonus(owned, 'attackSpeed'));
+        const stats: CombatStats = { ...base, attackCooldown: base.attackCooldown / attackRate };
+        for (const stat of SCALED_STATS) {
+            stats[stat] *= 1 + unitBonus(owned, stat);
+        }
+        for (const stat of ADDED_STATS) {
+            stats[stat] += unitBonus(owned, stat);
+        }
+
         const { flatBonus, percentBonus } = owned.definition.uniqueUpgrade;
         for (const [stat, amount] of Object.entries(flatBonus) as [NumericStat, number][]) {
             stats[stat] += amount * owned.uniqueLevel;
         }
         for (const [stat, amount] of Object.entries(percentBonus) as [NumericStat, number][]) {
             stats[stat] *= 1 + amount * owned.uniqueLevel;
+        }
+        for (const [stat, cap] of Object.entries(STAT_CAPS) as [NumericStat, number][]) {
+            stats[stat] = Math.min(cap, stats[stat]);
         }
 
         return stats;
@@ -153,7 +155,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         const hasRanged = units.some((owned) => owned.definition.attack === 'ranged');
         for (const upgrade of GLOBAL_UPGRADE_IDS) {
             const { stat, only } = GLOBAL_UPGRADES[upgrade];
-            if ((stat === 'splash' && !hasSplash) || (only === 'ranged' && !hasRanged)) {
+            if ((stat === 'splashRadius' && !hasSplash) || (only === 'ranged' && !hasRanged)) {
                 continue;
             }
 
@@ -200,7 +202,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
             level: 1,
             bodies: count,
             uniqueLevel: 0,
-            perkBonus: { damage: 0, attackSpeed: 0, hp: 0, armor: 0, range: 0, splash: 0 },
+            perkBonus: {},
         });
     }
 
@@ -218,7 +220,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
             case 'train': {
                 const owned = ownedUnit(card.unit)!;
                 owned.level++;
-                owned.perkBonus[card.perk] += card.amount;
+                owned.perkBonus[card.perk] = (owned.perkBonus[card.perk] ?? 0) + card.amount;
                 break;
             }
             case 'unique':

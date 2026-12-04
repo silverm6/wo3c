@@ -2,13 +2,41 @@ import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 
-const MATRIX_SIZE = 16;
+export const MATRIX_SIZE = 16;
 const COLOR_SIZE = 4;
 const START_CAPACITY = 64;
 
+export function writeInstanceMatrix(
+    matrices: Float32Array,
+    offset: number,
+    x: number,
+    y: number,
+    z: number,
+    scaleX: number,
+    scaleY: number,
+    scaleZ: number,
+    facingX: number,
+    facingZ: number,
+    tiltCos = 1,
+    tiltSin = 0,
+) {
+    matrices[offset] = scaleX * facingZ;
+    matrices[offset + 2] = -scaleX * facingX;
+    matrices[offset + 4] = scaleY * tiltSin * facingX;
+    matrices[offset + 5] = scaleY * tiltCos;
+    matrices[offset + 6] = scaleY * tiltSin * facingZ;
+    matrices[offset + 8] = scaleZ * tiltCos * facingX;
+    matrices[offset + 9] = -scaleZ * tiltSin;
+    matrices[offset + 10] = scaleZ * tiltCos * facingZ;
+    matrices[offset + 12] = x;
+    matrices[offset + 13] = y;
+    matrices[offset + 14] = z;
+    matrices[offset + 15] = 1;
+}
+
 export function createInstanceBatch(mesh: Mesh, tilt = 0) {
-    const cos = Math.cos(tilt);
-    const sin = Math.sin(tilt);
+    const tiltCos = Math.cos(tilt);
+    const tiltSin = Math.sin(tilt);
     let capacity = 0;
     let matrices = new Float32Array(0);
     let colors = new Float32Array(0);
@@ -43,23 +71,28 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         scaleZ: number,
         color: Color3,
         opacity = 1,
+        facingX = 0,
+        facingZ = 1,
     ) {
         if (instanceCount === capacity) {
             growTo(capacity * 2);
         }
 
         const matrixOffset = instanceCount * MATRIX_SIZE;
-        matrices[matrixOffset] = scaleX;
-        matrices[matrixOffset + 2] = 0;
-        matrices[matrixOffset + 8] = 0;
-        matrices[matrixOffset + 5] = scaleY * cos;
-        matrices[matrixOffset + 6] = scaleY * sin;
-        matrices[matrixOffset + 9] = -scaleZ * sin;
-        matrices[matrixOffset + 10] = scaleZ * cos;
-        matrices[matrixOffset + 12] = x;
-        matrices[matrixOffset + 13] = y;
-        matrices[matrixOffset + 14] = z;
-        matrices[matrixOffset + 15] = 1;
+        writeInstanceMatrix(
+            matrices,
+            matrixOffset,
+            x,
+            y,
+            z,
+            scaleX,
+            scaleY,
+            scaleZ,
+            facingX,
+            facingZ,
+            tiltCos,
+            tiltSin,
+        );
 
         const colorOffset = instanceCount * COLOR_SIZE;
         colors[colorOffset] = color.r;
@@ -68,26 +101,6 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         colors[colorOffset + 3] = opacity;
 
         instanceCount++;
-    }
-
-    function addFacing(
-        x: number,
-        y: number,
-        z: number,
-        scaleX: number,
-        scaleY: number,
-        scaleZ: number,
-        forwardX: number,
-        forwardZ: number,
-        color: Color3,
-        opacity = 1,
-    ) {
-        add(x, y, z, 0, scaleY, 0, color, opacity);
-        const matrixOffset = (instanceCount - 1) * MATRIX_SIZE;
-        matrices[matrixOffset] = forwardZ * scaleX;
-        matrices[matrixOffset + 2] = -forwardX * scaleX;
-        matrices[matrixOffset + 8] = forwardX * scaleZ;
-        matrices[matrixOffset + 10] = forwardZ * scaleZ;
     }
 
     function flush() {
@@ -100,7 +113,7 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         }
     }
 
-    return { clear, add, addFacing, flush };
+    return { clear, add, flush };
 }
 
 export type InstanceBatch = ReturnType<typeof createInstanceBatch>;

@@ -75,8 +75,8 @@ describe('bakeAnimations', () => {
             return matrices;
         };
         const bake = bakeAnimations(scene, skeleton, skinned, meshes, {
-            walk: undefined,
-            stand: undefined,
+            walk: death,
+            stand: death,
             death,
             attacks: [attack],
         });
@@ -87,7 +87,7 @@ describe('bakeAnimations', () => {
             return original(skinned).slice();
         }
 
-        const deathClip = bake.clips.death!;
+        const deathClip = bake.clips.death;
         const attackClip = bake.clips.attacks[0]!;
         const lastDeath = deathClip.frameCount - 1;
         const liveDeath = liveFrame(death, lastDeath, read);
@@ -100,13 +100,14 @@ describe('bakeAnimations', () => {
 
     it('records the geoset visibility weights of every frame', async () => {
         const { scene, skeleton, skinned, meshes, clip } = await loadModel('elf_archer');
+        const walkGroup = clip('walk');
         const bake = bakeAnimations(scene, skeleton, skinned, meshes, {
-            walk: clip('walk'),
-            stand: undefined,
-            death: undefined,
+            walk: walkGroup,
+            stand: walkGroup,
+            death: walkGroup,
             attacks: [],
         });
-        const walk = bake.clips.walk!;
+        const { walk } = bake.clips;
         const targets = meshes.reduce((total, mesh) => total + (mesh.morphTargetManager?.numTargets ?? 0), 0);
         expect(targets).toBeGreaterThan(0);
         expect(walk.morphWeights).toHaveLength(walk.frameCount * targets);

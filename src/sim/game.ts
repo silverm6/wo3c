@@ -3,7 +3,7 @@ import { STARTING_SQUAD, type StartingSquad } from '../rulebook/squad';
 import { CHEST_PICKS } from '../rulebook/upgrades';
 import { createCombat } from './combat';
 import { createEndlessWaves } from './director';
-import { moveByVelocity, type Emit, type Orb } from './entities';
+import { moveByVelocity, savePreviousPositions, type Emit, type Orb } from './entities';
 import { createGates } from './gates';
 import { createHorde } from './horde';
 import { createProgression, type Progression } from './progression';
@@ -51,6 +51,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
             return;
         }
 
+        savePositions();
         time += deltaTime;
         director.tick(deltaTime, horde.spawn, horde.isPackClearOfSpawn);
 
@@ -73,6 +74,15 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         if (squad.members.length === 0) {
             defeated = true;
             onEvent({ kind: 'defeated' });
+        }
+    }
+
+    function savePositions() {
+        for (const items of [squad.members, horde.enemies, combat.projectiles, orbs]) {
+            savePreviousPositions(items);
+        }
+        for (const gate of gates.gates) {
+            gate.previousZ = gate.z;
         }
     }
 
@@ -102,8 +112,6 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         const pullDistance = ORB_PULL_SPEED * deltaTime;
         for (let index = orbs.length - 1; index >= 0; index--) {
             const orb = orbs[index]!;
-            orb.previousX = orb.x;
-            orb.previousZ = orb.z;
             orb.age += deltaTime;
             if (orb.age < ORB_POP_TIME) {
                 continue;

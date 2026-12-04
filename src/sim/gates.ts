@@ -92,7 +92,6 @@ export function createGates(rng: Rng, progression: Progression, emit: Emit) {
         let passed = false;
         for (let index = gates.length - 1; index >= 0; index--) {
             const gate = gates[index]!;
-            gate.previousZ = gate.z;
             gate.z -= GATE_SPEED * deltaTime;
             if (gate.z <= SQUAD_Z) {
                 swapRemove(gates, index);

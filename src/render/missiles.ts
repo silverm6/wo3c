@@ -87,7 +87,7 @@ export function createMissiles(scene: Scene) {
         const { size, spin } = style;
         const facingX = spin === 0 ? directionX : Math.cos(elapsed * spin);
         const facingZ = spin === 0 ? directionZ : Math.sin(elapsed * spin);
-        batches.get(weapon)!.addFacing(x, y, z, size, size, size, facingX, facingZ, color);
+        batches.get(weapon)!.add(x, y, z, size, size, size, color, 1, facingX, facingZ);
     }
 
     function clear() {

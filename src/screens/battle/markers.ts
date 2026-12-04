@@ -12,6 +12,7 @@ import { createMissiles } from '../../render/missiles';
 import { FLY_HEIGHT, ORB_POP_TIME } from '../../rulebook/rules';
 import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '../../sim/entities';
 import type { Game } from '../../sim/game';
+import { lerp } from '../../util/math';
 
 const WHITE = Color3.White();
 const BAR_BACKGROUND_COLOR = Color3.Black();
@@ -68,8 +69,8 @@ export function createBattleOverlays(scene: Scene) {
 
     function addEnemyBar(enemy: Enemy, interpolation: number) {
         const { hp, radius, flying } = enemy.stats;
-        const x = enemy.previousX + (enemy.x - enemy.previousX) * interpolation;
-        const z = enemy.previousZ + (enemy.z - enemy.previousZ) * interpolation;
+        const x = lerp(enemy.previousX, enemy.x, interpolation);
+        const z = lerp(enemy.previousZ, enemy.z, interpolation);
         addBar(x, barHeight(radius, flying), z, Math.max(BAR_MIN_WIDTH, radius * BAR_WIDTH_PER_RADIUS), enemy.hp / hp);
     }
 
@@ -80,8 +81,8 @@ export function createBattleOverlays(scene: Scene) {
         for (const member of group.members) {
             if (member.alive) {
                 living++;
-                x += member.previousX + (member.x - member.previousX) * interpolation;
-                z += member.previousZ + (member.z - member.previousZ) * interpolation;
+                x += lerp(member.previousX, member.x, interpolation);
+                z += lerp(member.previousZ, member.z, interpolation);
             }
         }
 
@@ -123,9 +124,9 @@ export function createBattleOverlays(scene: Scene) {
             const speed = length === 0 ? 1 : length;
             missiles.add(
                 definitionOf(projectile.source).weapon,
-                projectile.previousX + (projectile.x - projectile.previousX) * interpolation,
+                lerp(projectile.previousX, projectile.x, interpolation),
                 PROJECTILE_Y,
-                projectile.previousZ + (projectile.z - projectile.previousZ) * interpolation,
+                lerp(projectile.previousZ, projectile.z, interpolation),
                 projectile.velocityX / speed,
                 projectile.velocityZ / speed,
                 renderTime,
@@ -136,9 +137,9 @@ export function createBattleOverlays(scene: Scene) {
         for (const orb of game.orbs) {
             const popProgress = Math.min(1, orb.age / ORB_POP_TIME);
             const growScale = 0.4 + 0.6 * popProgress;
-            const x = orb.previousX + (orb.x - orb.previousX) * interpolation;
+            const x = lerp(orb.previousX, orb.x, interpolation);
             const y = ORB_Y + Math.sin(popProgress * Math.PI) * ORB_POP_HEIGHT;
-            const z = orb.previousZ + (orb.z - orb.previousZ) * interpolation;
+            const z = lerp(orb.previousZ, orb.z, interpolation);
             if (orb.kind === 'chest') {
                 const size = CHEST_SIZE * growScale;
                 chests.add(x, y, z, size, size, size, ORB_COLORS.chest);
@@ -149,16 +150,17 @@ export function createBattleOverlays(scene: Scene) {
             const angle = renderTime * GEM_SPIN + phase;
             const bob = Math.sin(renderTime * GEM_BOB_SPEED + phase) * GEM_BOB * popProgress;
             const width = GEM_WIDTH * growScale;
-            gems.addFacing(
+            gems.add(
                 x,
                 y + bob,
                 z,
                 width,
                 GEM_HEIGHT * growScale,
                 width,
+                ORB_COLORS.xp,
+                1,
                 Math.cos(angle),
                 Math.sin(angle),
-                ORB_COLORS.xp,
             );
         }
 

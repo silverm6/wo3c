@@ -1,10 +1,13 @@
-import { withCombatDefaults, type AttackKind, type CombatStats, type UnitCombat, type WeaponId } from './combat';
+import {
+    withCombatDefaults,
+    type AttackKind,
+    type CombatStats,
+    type NumericStat,
+    type UnitCombat,
+    type WeaponId,
+} from './combat';
 import type { ModelId } from './models';
 import type { UnitPerk } from './upgrades';
-
-export type NumericStat = {
-    [Key in keyof CombatStats]: CombatStats[Key] extends number ? Key : never;
-}[keyof CombatStats];
 
 export interface UniqueUpgrade {
     name: string;
@@ -89,7 +92,7 @@ const squadUnits = {
             attackSpeed: 'Medallion of Courage',
             hp: 'Helm of Valor',
             armor: 'Mithril Plating',
-            splash: 'Cleaving Attack',
+            splashRadius: 'Cleaving Attack',
         },
         uniqueUpgrade: {
             name: 'Animal War Training',
@@ -107,7 +110,7 @@ const squadUnits = {
             damage: 'Thorium Melee Weapons',
             attackSpeed: 'Bloodlust',
             hp: 'Belt of Giant Strength',
-            splash: 'War Stomp',
+            splashRadius: 'War Stomp',
         },
         uniqueUpgrade: {
             name: 'Pulverize',
@@ -214,7 +217,7 @@ const squadUnits = {
         perkItemNames: {
             damage: 'Gauntlets of Ogre Strength',
             attackSpeed: 'Berserk',
-            splash: 'Earthquake',
+            splashRadius: 'Earthquake',
         },
         uniqueUpgrade: {
             name: 'War Club',

@@ -3,7 +3,6 @@ import {
     CHAIN_RANGE,
     CRIT_MULTIPLIER,
     DEATH_BURST_RADIUS,
-    MAX_PROJECTILE_BLOCK,
     MULTISHOT_RANGE,
     SPLASH_LIFESTEAL_SHARE,
     STRIKE_SWING_FRACTION,
@@ -235,8 +234,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     function applyHit(attacker: Unit, target: Unit, rawDamage: number, crit: boolean) {
-        const blockedFraction =
-            attacker.stats.projectileSpeed > 0 ? Math.min(MAX_PROJECTILE_BLOCK, target.stats.projectileBlock) : 0;
+        const blockedFraction = attacker.stats.projectileSpeed > 0 ? target.stats.projectileBlock : 0;
         const wasAlive = isAlive(target);
         const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats) * (1 - blockedFraction);
         damageUnit(target, dealt);
@@ -310,8 +308,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     function tickProjectiles(deltaTime: number) {
         for (let index = projectiles.length - 1; index >= 0; index--) {
             const projectile = projectiles[index]!;
-            projectile.previousX = projectile.x;
-            projectile.previousZ = projectile.z;
             projectile.timeToLive -= deltaTime;
             if (
                 projectile.timeToLive <= 0 ||

@@ -11,6 +11,7 @@ import { SQUAD_UNITS } from '../../rulebook/squad';
 import { preloadedIconImage, unitIcon } from './icons';
 import type { Gate, GateOffer, GateSide } from '../../sim/entities';
 import type { Game } from '../../sim/game';
+import { lerp } from '../../util/math';
 
 const TEXTURE_WIDTH = 1024;
 const TEXTURE_HEIGHT = 470;
@@ -131,7 +132,7 @@ export function createGateViews(scene: Scene) {
 
         for (const gate of game.gates) {
             const panels = panelsByGate.get(gate) ?? showGate(gate);
-            const z = gate.previousZ + (gate.z - gate.previousZ) * interpolation;
+            const z = lerp(gate.previousZ, gate.z, interpolation);
             const fadeIn = Math.min(1, (SPAWN_Z - z) / FADE_DISTANCE);
             panels.forEach((panel, index) => {
                 const chosen = index === game.gateSide;

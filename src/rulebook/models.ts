@@ -1,4 +1,4 @@
-const MODEL_IDS = [
+export const MODEL_IDS = [
     'swordsman',
     'knight',
     'griffin_rider',
@@ -33,7 +33,6 @@ const MODEL_IDS = [
     'scarab_lord',
     'death_king',
     'banshee_queen',
-    'necromancer',
     'spider_king',
     'demon_lord',
     'forest_keeper',
@@ -43,7 +42,6 @@ const MODEL_IDS = [
     'archdruid',
     'jailer',
     'winged_demon_hunter',
-    'raven_mage',
     'sea_witch',
     'pit_fiend',
     'skeleton',

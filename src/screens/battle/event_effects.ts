@@ -1,9 +1,12 @@
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Sfx } from '../../audio/sfx';
 import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '../../audio/death_sounds';
 import { WEAPON_SOUNDS } from '../../audio/weapon_sounds';
 import type { DamageNumbers, DamageNumberStyle } from '../../render/damage_numbers';
 import type { Particles } from '../../render/particles';
+import { headingOf, type UnitViews } from '../../render/unit_views';
+import type { ModelId } from '../../rulebook/models';
 import { FLY_HEIGHT, SQUAD_Z } from '../../rulebook/rules';
 import { GATE_COLORS, gatePanelX } from './gate_views';
 import { ORB_COLORS, ORB_Y } from './markers';
@@ -18,10 +21,17 @@ interface PickupGlow {
 export interface EventEffectsOptions {
     particles: Particles;
     damageNumbers: DamageNumbers;
+    unitViews: UnitViews<Unit>;
+    modelContainers: Map<ModelId, AssetContainer>;
     sfx: Sfx;
     shake: (amount: number) => void;
     squadX: () => number;
 }
+
+const SQUAD_HEADING = headingOf(0, 1);
+const ENEMY_HEADING = headingOf(0, -1);
+const ENEMY_FLASH = Color3.White();
+const SQUAD_FLASH = new Color3(1, 0.25, 0.2);
 
 const ENEMY_HIT_NUMBER: DamageNumberStyle = { size: 0.55, lifetime: 0.7, color: new Color3(1, 0.96, 0.82) };
 const CRIT_HIT_NUMBER: DamageNumberStyle = { size: 0.95, lifetime: 1, color: new Color3(1, 0.72, 0.15) };
@@ -47,8 +57,20 @@ const SHAKE_DEATH = 0.05;
 const SHAKE_SQUAD_DEATH = 0.3;
 const SHAKE_BOSS_DEATH = 0.8;
 
-export function createEventEffects({ particles, damageNumbers, sfx, shake, squadX }: EventEffectsOptions) {
+export function createEventEffects(options: EventEffectsOptions) {
+    const { particles, damageNumbers, unitViews, modelContainers, sfx, shake, squadX } = options;
     const pickups: PickupGlow[] = [];
+
+    function onSpawn(unit: Unit) {
+        const isSquad = unit.kind === 'squad';
+        const { model, modelScale } = definitionOf(unit);
+        unitViews.addUnit(unit, modelContainers.get(model)!, {
+            scale: modelScale,
+            flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
+            heading: isSquad ? SQUAD_HEADING : ENEMY_HEADING,
+            lockHeading: isSquad,
+        });
+    }
 
     function onFired(unit: Unit) {
         const { launch } = WEAPON_SOUNDS[definitionOf(unit).weapon];
@@ -62,11 +84,13 @@ export function createEventEffects({ particles, damageNumbers, sfx, shake, squad
         const { radius, flying } = target.stats;
         const y = (flying ? FLY_HEIGHT : 0) + NUMBER_BASE_Y + radius * NUMBER_Y_PER_RADIUS;
         if (target.kind === 'squad') {
+            unitViews.flash(target, SQUAD_FLASH);
             damageNumbers.add(target.x, y, target.z, amount, SQUAD_HIT_NUMBER);
             sfx.play(impact);
             return;
         }
 
+        unitViews.flash(target, ENEMY_FLASH);
         damageNumbers.add(target.x, y, target.z, amount, crit ? CRIT_HIT_NUMBER : ENEMY_HIT_NUMBER);
         sfx.play(crit ? 'crit' : impact);
         if (crit) {
@@ -86,6 +110,7 @@ export function createEventEffects({ particles, damageNumbers, sfx, shake, squad
     }
 
     function onDeath(unit: Unit) {
+        unitViews.playDeath(unit);
         const { radius, flying } = unit.stats;
         const y = (flying ? FLY_HEIGHT : 0) + radius;
         if (unit.kind === 'squad') {
@@ -218,7 +243,10 @@ export function createEventEffects({ particles, damageNumbers, sfx, shake, squad
                 onBlast(event.x, event.z, event.radius);
                 break;
             case 'spawned':
+                onSpawn(event.unit);
+                break;
             case 'attacked':
+                unitViews.playAttack(event.attacker, event.target.x, event.target.z, event.swingTime);
                 break;
         }
     }

@@ -1,13 +1,11 @@
-import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { createSignal, Show } from 'solid-js';
 import { mountUi } from '../../ui/mount_ui';
 import type { BattleStage } from './battle_stage';
 import { createEventEffects } from './event_effects';
 import { createKeyboardControls } from './keyboard_controls';
 import type { ScreenContext } from '../../engine/screen';
-import { createUnitViews, headingOf } from '../../render/unit_views';
-import { FLY_HEIGHT } from '../../rulebook/rules';
-import { definitionOf, type SimEvent, type Unit } from '../../sim/entities';
+import { createUnitViews } from '../../render/unit_views';
+import type { Unit } from '../../sim/entities';
 import { createGame } from '../../sim/game';
 import type { Card } from '../../sim/progression';
 import { BattleHud } from './battle_hud';
@@ -17,11 +15,6 @@ import { GameOver, type BattleResult } from './game_over';
 import { highScore, setHighScore } from './high_score';
 import { PauseMenu } from './pause_menu';
 import { createTimeOfDay } from './time_of_day';
-
-const SQUAD_HEADING = headingOf(0, 1);
-const ENEMY_HEADING = headingOf(0, -1);
-const ENEMY_FLASH = Color3.White();
-const SQUAD_FLASH = new Color3(1, 0.25, 0.2);
 
 export interface BattleScreenOptions {
     onRestart: () => void;
@@ -39,11 +32,13 @@ export function createBattleScreen(
     const eventEffects = createEventEffects({
         particles,
         damageNumbers,
+        unitViews,
+        modelContainers,
         sfx,
         shake: battlefield.shake,
         squadX: () => game.squadX,
     });
-    const game = createGame({ seed: Date.now(), onEvent: handleSimEvent });
+    const game = createGame({ seed: Date.now(), onEvent: eventEffects.onEvent });
     const { status, refresh: refreshStatus } = createBattleStatus(game);
     const timeOfDay = createTimeOfDay();
     const [offeredCards, setOfferedCards] = createSignal<Card[]>();
@@ -93,41 +88,6 @@ export function createBattleScreen(
             kills: game.kills,
             level: game.progression.level,
         });
-    }
-
-    function handleSimEvent(event: SimEvent) {
-        eventEffects.onEvent(event);
-        switch (event.kind) {
-            case 'spawned': {
-                const { unit } = event;
-                const isSquad = unit.kind === 'squad';
-                const { model, modelScale } = definitionOf(unit);
-                unitViews.addUnit(unit, modelContainers.get(model)!, {
-                    scale: modelScale,
-                    flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
-                    heading: isSquad ? SQUAD_HEADING : ENEMY_HEADING,
-                    lockHeading: isSquad,
-                });
-                break;
-            }
-            case 'attacked':
-                unitViews.playAttack(event.attacker, event.target.x, event.target.z, event.swingTime);
-                break;
-            case 'died':
-                unitViews.playDeath(event.unit);
-                break;
-            case 'hit':
-                unitViews.flash(event.target, event.target.kind === 'squad' ? SQUAD_FLASH : ENEMY_FLASH);
-                break;
-            case 'fired':
-            case 'arced':
-            case 'blasted':
-            case 'collected':
-            case 'leveled':
-            case 'passedGate':
-            case 'defeated':
-                break;
-        }
     }
 
     function tick(deltaTime: number) {
