@@ -4,7 +4,7 @@ import { UNIT_DEFINITIONS } from '../rulebook/roster';
 import type { SquadUnitId } from '../rulebook/squad';
 import type { OwnedUnit } from './progression';
 
-export interface Positioned {
+interface Positioned {
     x: number;
     z: number;
     previousX: number;

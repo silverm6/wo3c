@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATE_FIRST_AT, GATE_SPEED, MAX_SQUAD_BODIES, gateBodyCount } from '../../rulebook/gates';
+import { GATE_FIRST_AT, GATE_INTERVAL, GATE_SPEED, MAX_SQUAD_BODIES, gateBodyCount } from '../../rulebook/gates';
 import { SQUAD_UNITS } from '../../rulebook/squad';
 import { SPAWN_Z, SQUAD_Z } from '../../rulebook/rules';
 import type { GateOffer, GateSide, SimEvent } from '../entities';
@@ -30,6 +30,10 @@ function bodiesFrom(offer: GateOffer, before: number) {
 }
 
 describe('createGates', () => {
+    it('lets each gate pass before the next spawns, so only one is ever on screen', () => {
+        expect(TRAVEL).toBeLessThan(GATE_INTERVAL);
+    });
+
     it('spawns a pair of different offers at the top and scrolls it down', () => {
         const { gates, run } = setup();
         run(GATE_FIRST_AT + DT, 0);

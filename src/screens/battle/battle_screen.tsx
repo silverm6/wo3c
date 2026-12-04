@@ -16,7 +16,7 @@ import { highScore, setHighScore } from './high_score';
 import { PauseMenu } from './pause_menu';
 import { createTimeOfDay } from './time_of_day';
 
-export interface BattleScreenOptions {
+interface BattleScreenOptions {
     onRestart: () => void;
     onExit: () => void;
 }

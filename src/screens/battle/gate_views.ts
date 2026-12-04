@@ -45,7 +45,7 @@ export function gatePanelX(side: GateSide) {
     return ((side === 0 ? -1 : 1) * (MIDDLE_GAP + PANEL_WIDTH)) / 2;
 }
 
-export function gateOfferLabel(offer: GateOffer) {
+function gateOfferLabel(offer: GateOffer) {
     return offer.kind === 'multiply' ? `×${offer.factor}` : `+${offer.amount}`;
 }
 
@@ -53,118 +53,79 @@ interface Panel {
     mesh: Mesh;
     material: StandardMaterial;
     texture: DynamicTexture;
-    offer: GateOffer | undefined;
 }
 
 export function createGateViews(scene: Scene) {
-    const freePanels: Panel[] = [];
-    const panelsByGate = new Map<Gate, [Panel, Panel]>();
-
-    function createPanel(): Panel {
-        const texture = new DynamicTexture('gate', { width: TEXTURE_WIDTH, height: TEXTURE_HEIGHT }, scene, true);
-        texture.hasAlpha = true;
-        const material = new StandardMaterial('gate', scene);
-        material.disableLighting = true;
-        material.diffuseColor = Color3.Black();
-        material.specularColor = Color3.Black();
-        material.emissiveTexture = texture;
-        material.opacityTexture = texture;
-        material.transparencyMode = Material.MATERIAL_ALPHABLEND;
-        material.backFaceCulling = false;
-        material.disableDepthWrite = true;
-
-        const mesh = CreatePlane('gate', { width: PANEL_WIDTH, height: PANEL_HEIGHT }, scene);
-        mesh.material = material;
-        mesh.isPickable = false;
-        mesh.rotation.x = Math.PI / 2;
-        mesh.alphaIndex = TERRAIN_ALPHA_INDEX + 2;
-        mesh.setEnabled(false);
-
-        return { mesh, material, texture, offer: undefined };
-    }
-
-    function takePanel() {
-        return freePanels.pop() ?? createPanel();
-    }
-
-    function returnPanel(panel: Panel) {
-        panel.mesh.setEnabled(false);
-        panel.offer = undefined;
-        freePanels.push(panel);
-    }
-
-    function paintOffer(panel: Panel, offer: GateOffer) {
-        panel.offer = offer;
-        const icon = preloadedIconImage(unitIcon(offer.unit));
-        drawGateTexture(panel.texture, offer, icon?.complete ? icon : undefined);
-        if (icon && !icon.complete) {
-            void icon.decode().then(() => {
-                if (panel.offer === offer) {
-                    drawGateTexture(panel.texture, offer, icon);
-                }
-            });
-        }
-    }
-
-    function showGate(gate: Gate) {
-        const panels: [Panel, Panel] = [takePanel(), takePanel()];
-        paintOffer(panels[0], gate.sides[0]);
-        paintOffer(panels[1], gate.sides[1]);
-        panelsByGate.set(gate, panels);
-
-        return panels;
-    }
-
-    function placePanel(panel: Panel, x: number, z: number, opacity: number) {
-        panel.mesh.position.set(x, GROUND_LIFT, z + PANEL_HEIGHT / 2);
-        panel.material.alpha = opacity;
-        panel.mesh.setEnabled(true);
-    }
+    const panels = [createPanel(scene), createPanel(scene)];
+    let shownGate: Gate | undefined;
 
     function draw(game: Game, interpolation: number) {
-        for (const [gate, panels] of panelsByGate) {
-            if (!game.gates.includes(gate)) {
-                panelsByGate.delete(gate);
-                returnPanel(panels[0]);
-                returnPanel(panels[1]);
-            }
+        const gate = game.gates[0];
+        if (!gate) {
+            clear();
+            return;
         }
 
-        for (const gate of game.gates) {
-            const panels = panelsByGate.get(gate) ?? showGate(gate);
-            const z = lerp(gate.previousZ, gate.z, interpolation);
-            const fadeIn = Math.min(1, (SPAWN_Z - z) / FADE_DISTANCE);
-            panels.forEach((panel, index) => {
-                const chosen = index === game.gateSide;
-                placePanel(
-                    panel,
-                    gatePanelX(index as GateSide),
-                    z,
-                    fadeIn * (chosen ? CHOSEN_OPACITY : UNCHOSEN_OPACITY),
-                );
-            });
+        if (gate !== shownGate) {
+            shownGate = gate;
+            panels.forEach((panel, side) => drawGateTexture(panel.texture, gate.sides[side]!));
         }
+
+        const z = lerp(gate.previousZ, gate.z, interpolation);
+        const fadeIn = Math.min(1, (SPAWN_Z - z) / FADE_DISTANCE);
+        panels.forEach((panel, side) => {
+            const opacity = side === game.gateSide ? CHOSEN_OPACITY : UNCHOSEN_OPACITY;
+            placePanel(panel, gatePanelX(side as GateSide), z, fadeIn * opacity);
+        });
     }
 
     function warmUp(z: number) {
-        const panel = takePanel();
-        paintOffer(panel, { kind: 'recruit', unit: 'footmen', amount: 2 });
-        placePanel(panel, 0, z, 1);
-        returnPanel(panel);
+        panels.forEach((panel, side) => {
+            drawGateTexture(panel.texture, { kind: 'recruit', unit: 'footmen', amount: 2 });
+            placePanel(panel, gatePanelX(side as GateSide), z, 1);
+        });
     }
 
     function clear() {
-        for (const [gate, panels] of panelsByGate) {
-            panelsByGate.delete(gate);
-            returnPanel(panels[0]);
-            returnPanel(panels[1]);
+        shownGate = undefined;
+        for (const panel of panels) {
+            panel.mesh.setEnabled(false);
         }
     }
 
     return { draw, warmUp, clear };
 }
 
-function drawGateTexture(texture: DynamicTexture, offer: GateOffer, icon: HTMLImageElement | undefined) {
+function placePanel(panel: Panel, x: number, z: number, opacity: number) {
+    panel.mesh.position.set(x, GROUND_LIFT, z + PANEL_HEIGHT / 2);
+    panel.material.alpha = opacity;
+    panel.mesh.setEnabled(true);
+}
+
+function createPanel(scene: Scene): Panel {
+    const texture = new DynamicTexture('gate', { width: TEXTURE_WIDTH, height: TEXTURE_HEIGHT }, scene, true);
+    texture.hasAlpha = true;
+    const material = new StandardMaterial('gate', scene);
+    material.disableLighting = true;
+    material.diffuseColor = Color3.Black();
+    material.specularColor = Color3.Black();
+    material.emissiveTexture = texture;
+    material.opacityTexture = texture;
+    material.transparencyMode = Material.MATERIAL_ALPHABLEND;
+    material.backFaceCulling = false;
+    material.disableDepthWrite = true;
+
+    const mesh = CreatePlane('gate', { width: PANEL_WIDTH, height: PANEL_HEIGHT }, scene);
+    mesh.material = material;
+    mesh.rotation.x = Math.PI / 2;
+    mesh.alphaIndex = TERRAIN_ALPHA_INDEX + 2;
+    mesh.setEnabled(false);
+
+    return { mesh, material, texture };
+}
+
+function drawGateTexture(texture: DynamicTexture, offer: GateOffer) {
+    const icon = preloadedIconImage(unitIcon(offer.unit));
     const context = texture.getContext() as CanvasRenderingContext2D;
     const color = GATE_COLORS[offer.kind];
     const glowColor = rgba(color, 1);
@@ -232,9 +193,7 @@ function drawGateTexture(texture: DynamicTexture, offer: GateOffer, icon: HTMLIm
     context.clip();
     context.fillStyle = 'rgba(0, 0, 0, 0.6)';
     context.fill();
-    if (icon) {
-        context.drawImage(icon, contentLeft, centerY - PORTRAIT_SIZE / 2, PORTRAIT_SIZE, PORTRAIT_SIZE);
-    }
+    context.drawImage(icon, contentLeft, centerY - PORTRAIT_SIZE / 2, PORTRAIT_SIZE, PORTRAIT_SIZE);
     context.restore();
 
     const textX = contentLeft + PORTRAIT_SIZE + CONTENT_GAP;

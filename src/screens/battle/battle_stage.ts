@@ -5,10 +5,10 @@ import type { ScreenContext } from '../../engine/screen';
 import { createBlobShadows } from '../../render/blob_shadows';
 import { createDamageNumbers } from '../../render/damage_numbers';
 import { createParticles } from '../../render/particles';
-import { whenSceneReady } from '../../render/scene_ready';
 import { UNIT_MODELS } from '../../rulebook/roster';
 import { CAMERA_PITCH, createBattlefield } from './battlefield';
 import { createGateViews } from './gate_views';
+import { preloadIcons } from './icons';
 import { createBattleOverlays } from './markers';
 import type { LoadPhase } from '../../ui/loading_screen';
 import { waitForPaint } from '../../util/wait_for_paint';
@@ -24,7 +24,9 @@ export async function createBattleStage(
     onLoadPhase: (phase: LoadPhase) => void,
 ) {
     const loadingModels = UNIT_MODELS.map(loadUnit);
+    const loadingIcons = preloadIcons();
     const loadedModels = await Promise.all(loadingModels);
+    await loadingIcons;
     const entries = UNIT_MODELS.map((model, index) => [model, loadedModels[index]!] as const);
     const modelContainers = new Map(entries);
     const battlefield = await createBattlefield(scene);
@@ -50,7 +52,7 @@ export async function createBattleStage(
     damageNumbers.update(0.5);
     battlefield.update(0);
 
-    await whenSceneReady(scene);
+    await scene.whenReadyAsync();
     renderWarmUpFrames(scene);
     unitPool.prebuildViews(loadedModels, PREBUILT_VIEWS_PER_MODEL);
     releaseWarmUpViews();

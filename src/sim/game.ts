@@ -11,7 +11,7 @@ import { createRng } from './rng';
 import { createSquad } from './squad';
 import { swapRemove } from '../util/swap_remove';
 
-export interface GameOptions {
+interface GameOptions {
     seed: number;
     startingSquad?: StartingSquad;
     onEvent?: Emit;

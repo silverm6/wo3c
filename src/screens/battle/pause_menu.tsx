@@ -1,5 +1,5 @@
 import './pause_menu.css';
-import { createSignal, onMount } from 'solid-js';
+import { onMount } from 'solid-js';
 
 interface PauseMenuProps {
     onResume: () => void;
@@ -8,29 +8,17 @@ interface PauseMenuProps {
 }
 
 export function PauseMenu(props: PauseMenuProps) {
-    const [leaving, setLeaving] = createSignal(false);
-
-    function leave(action: () => void) {
-        setLeaving(true);
-        action();
-    }
-
     return (
         <div class="overlay pause-menu">
             <div class="overlay-heading pause-menu-heading">Paused</div>
             <div class="overlay-actions pause-menu-actions">
-                <button
-                    ref={(button) => onMount(() => button.focus())}
-                    type="button"
-                    disabled={leaving()}
-                    onClick={() => props.onResume()}
-                >
+                <button ref={(button) => onMount(() => button.focus())} type="button" onClick={() => props.onResume()}>
                     Resume
                 </button>
-                <button type="button" disabled={leaving()} onClick={() => leave(props.onRestart)}>
+                <button type="button" onClick={() => props.onRestart()}>
                     Restart
                 </button>
-                <button type="button" disabled={leaving()} onClick={() => leave(props.onExit)}>
+                <button type="button" onClick={() => props.onExit()}>
                     Menu
                 </button>
             </div>

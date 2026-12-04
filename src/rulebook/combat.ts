@@ -1,5 +1,5 @@
-export type DamageType = 'normal' | 'pierce' | 'siege' | 'magic';
-export type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified';
+type DamageType = 'normal' | 'pierce' | 'siege' | 'magic';
+type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified';
 
 export const DAMAGE_TABLE: { [Damage in DamageType]: { [Armor in ArmorType]: number } } = {
     normal: { light: 1, medium: 1.5, heavy: 1, fortified: 0.7 },

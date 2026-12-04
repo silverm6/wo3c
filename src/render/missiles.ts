@@ -64,7 +64,6 @@ export function createMissiles(scene: Scene) {
         material.backFaceCulling = false;
         material.diffuseTexture = texture;
         mesh.material = material;
-        mesh.isPickable = false;
         const batch = createInstanceBatch(mesh);
         batches.set(weapon, batch);
     }

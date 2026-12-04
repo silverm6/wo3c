@@ -7,7 +7,7 @@ import { MATRIX_SIZE, writeInstanceMatrix } from './instance_batch';
 // Replace them with original art before the game is shared.
 import propsUrl from '../../assets/props/props.glb?url';
 
-export const PROP_IDS = [
+const PROP_IDS = [
     'tree0',
     'tree1',
     'tree2',
@@ -72,7 +72,6 @@ export async function createProps(scene: Scene, placements: PropPlacement[]) {
 
         const mesh = Mesh.MergeMeshes(sources, true, true, undefined, false, true)!;
         mesh.name = `prop-${prop}`;
-        mesh.isPickable = false;
         placeInstances(mesh, propPlacements);
         meshes.push(mesh);
     }

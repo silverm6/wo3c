@@ -22,7 +22,7 @@ interface Particle {
     color: Color3;
 }
 
-export interface Burst {
+interface Burst {
     x: number;
     y: number;
     z: number;
@@ -52,7 +52,6 @@ export function createParticles(scene: Scene, tilt: number) {
 
     const mesh = CreatePlane('particles', { size: 1 }, scene);
     mesh.material = material;
-    mesh.isPickable = false;
 
     const batch = createInstanceBatch(mesh, tilt);
     const particles: Particle[] = [];

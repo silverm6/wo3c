@@ -16,7 +16,7 @@ function iconUrl(group: string, id: string) {
 const preloadedImages = new Map<string, HTMLImageElement>();
 
 export function preloadedIconImage(url: string) {
-    return preloadedImages.get(url);
+    return preloadedImages.get(url)!;
 }
 
 function preloadIcon(url: string) {
@@ -24,7 +24,7 @@ function preloadIcon(url: string) {
     image.src = url;
     preloadedImages.set(url, image);
 
-    return image.decode().catch(() => undefined);
+    return image.decode();
 }
 
 export function preloadIcons() {

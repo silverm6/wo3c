@@ -25,7 +25,7 @@ export interface BakedClip {
     morphWeights: Float32Array;
 }
 
-export interface AnimationBake {
+interface AnimationBake {
     texture: RawTexture;
     clips: ClipSet<BakedClip>;
 }

@@ -13,7 +13,7 @@ import {
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../rulebook/rules';
 import type { Rng } from './rng';
 
-export type SpawnEnemy = (enemy: EnemyId, x: number, z: number, scaling: EnemyScaling, packId: number) => void;
+type SpawnEnemy = (enemy: EnemyId, x: number, z: number, scaling: EnemyScaling, packId: number) => void;
 
 const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
 const BOSS_ENEMIES = ENEMY_IDS.filter((id) => ENEMIES[id].isBoss);

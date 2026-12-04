@@ -14,7 +14,7 @@ export const RARITIES: [Rarity, ...Rarity[]] = [
     { id: 'legendary', weight: 1, power: 2.5 },
 ];
 
-export interface UnitPerkDefinition {
+interface UnitPerkDefinition {
     amount: number;
 }
 

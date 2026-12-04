@@ -18,7 +18,7 @@ interface PickupGlow {
     age: number;
 }
 
-export interface EventEffectsOptions {
+interface EventEffectsOptions {
     particles: Particles;
     damageNumbers: DamageNumbers;
     unitViews: UnitViews<Unit>;

@@ -49,7 +49,6 @@ export function createBattleOverlays(scene: Scene) {
 
     function unlitBatch(mesh: Mesh, tilt = 0) {
         mesh.material = unlitMaterial;
-        mesh.isPickable = false;
 
         return createInstanceBatch(mesh, tilt);
     }

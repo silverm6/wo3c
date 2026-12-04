@@ -37,7 +37,6 @@ export function createBlobShadows(scene: Scene) {
 
     const mesh = CreateGround('blob-shadows', { width: 1, height: 1 }, scene);
     mesh.material = material;
-    mesh.isPickable = false;
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX + 1;
 
     const batch = createInstanceBatch(mesh);

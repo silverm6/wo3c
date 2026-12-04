@@ -1,12 +1,10 @@
 import { Scene } from '@babylonjs/core/scene';
 import { createSignal } from 'solid-js';
-import { preloadIcons } from './screens/battle/icons';
 import { mountLoadingScreen, type LoadPhase } from './ui/loading_screen';
 import { createBattleScreen } from './screens/battle/battle_screen';
 import { createBattleStage } from './screens/battle/battle_stage';
 import { createUnitLoader } from './render/unit_loader';
 import { createUnitPool } from './render/unit_views';
-import { whenSceneReady } from './render/scene_ready';
 import { createEngine } from './engine/create_engine';
 import { startFixedStepLoop } from './engine/loop';
 import type { Screen, ScreenContext } from './engine/screen';
@@ -70,19 +68,15 @@ const menuLoading = loadMenuScreen(screenContext, startBattle);
 const sfxLoading = sfx.load();
 const battleStage = await createBattleStage(screenContext, setLoadPhase);
 const menuShowing = showScreen(menuLoading);
-await Promise.all([menuShowing, preloadIcons(), sfxLoading]);
-await whenSceneReady(scene);
+await Promise.all([menuShowing, sfxLoading]);
+await scene.whenReadyAsync();
 finishLoading();
 
 createMusic(audioOutput);
 document.addEventListener('visibilitychange', () => audioOutput.setPaused(document.hidden));
 
 startFixedStepLoop(engine, {
-    tick: (deltaTime) => {
-        if (!document.hidden) {
-            screen?.tick(deltaTime);
-        }
-    },
+    tick: (deltaTime) => screen?.tick(deltaTime),
     render: (interpolation, deltaTime) => {
         screen?.render(interpolation, deltaTime);
         scene.render();

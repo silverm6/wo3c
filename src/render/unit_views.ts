@@ -45,7 +45,7 @@ interface Corpse {
     duration: number;
 }
 
-export interface UnitViewOptions {
+interface UnitViewOptions {
     flyHeight?: number;
     scale?: number;
     heading?: number;
@@ -379,9 +379,6 @@ function instantiateUnit(container: AssetContainer, parent: TransformNode) {
         hideHeroGlow(root);
     }
     const meshes = instance.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
-    for (const mesh of meshes) {
-        mesh.isPickable = false;
-    }
     for (const { morphTargetManager } of meshes) {
         if (morphTargetManager) {
             morphTargetManager.numMaxInfluencers = morphTargetManager.numTargets;

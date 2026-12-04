@@ -9,7 +9,7 @@ import {
 import type { ModelId } from './models';
 import type { UnitPerk } from './upgrades';
 
-export interface UniqueUpgrade {
+interface UniqueUpgrade {
     name: string;
     effect: string;
     flatBonus: { [Key in NumericStat]?: number };

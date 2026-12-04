@@ -139,12 +139,12 @@ export function createSfx(output: AudioOutput) {
         return 1 + offset * SOUNDS[id].pitchSpread;
     }
 
-    function start(id: SoundId) {
+    function play(id: SoundId) {
         const { volume, minGap } = SOUNDS[id];
         const buffers = soundBuffers.get(id);
         const now = context.currentTime;
         const sinceLast = now - (lastPlayed.get(id) ?? -Infinity);
-        if (!buffers || sinceLast < minGap) {
+        if (output.isPaused() || !buffers || sinceLast < minGap) {
             return;
         }
 
@@ -155,18 +155,6 @@ export function createSfx(output: AudioOutput) {
         source.connect(gain).connect(bus);
         source.start();
         lastPlayed.set(id, now);
-    }
-
-    function play(id: SoundId) {
-        if (output.isPaused()) {
-            return;
-        }
-        if (context.state === 'suspended') {
-            void context.resume().then(() => start(id));
-            return;
-        }
-
-        start(id);
     }
 
     return { load, play };

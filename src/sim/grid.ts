@@ -39,8 +39,6 @@ export function createSpatialGrid<T extends Point>() {
     return { rebuild, findNear };
 }
 
-export type SpatialGrid<T extends Point> = ReturnType<typeof createSpatialGrid<T>>;
-
 function columnAt(x: number) {
     return Math.min(COLS - 1, Math.max(0, Math.floor((x - MIN_X) / CELL_SIZE)));
 }

@@ -82,7 +82,6 @@ export function createGemMesh(name: string, color: Color3, scene: Scene) {
     material.emissiveColor = color.scale(EMISSIVE_STRENGTH);
     material.backFaceCulling = false;
     mesh.material = material;
-    mesh.isPickable = false;
 
     return mesh;
 }

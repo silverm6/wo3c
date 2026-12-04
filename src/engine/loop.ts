@@ -1,11 +1,11 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
 
-export interface LoopHandlers {
+interface LoopHandlers {
     tick(deltaTime: number): void;
     render(interpolation: number, frameDeltaTime: number): void;
 }
 
-export const SIM_STEPS_PER_SECOND = 30;
+const SIM_STEPS_PER_SECOND = 30;
 export const SIM_STEP_SECONDS = 1 / SIM_STEPS_PER_SECOND;
 const MAX_TICKS_PER_FRAME = 5;
 const MAX_FPS = 60;

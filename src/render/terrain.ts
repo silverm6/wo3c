@@ -12,7 +12,7 @@ import atlasUrl from '../../assets/terrain/atlas.webp?url';
 
 export type TileId = keyof typeof atlas.tiles;
 
-export interface TerrainOptions {
+interface TerrainOptions {
     name: string;
     columns: number;
     rows: number;
@@ -211,7 +211,6 @@ export function createTerrain(scene: Scene, options: TerrainOptions) {
     vertexData.applyToMesh(mesh);
     mesh.material = material;
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX;
-    mesh.isPickable = false;
     mesh.freezeWorldMatrix();
 
     function dispose() {

@@ -55,7 +55,6 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
 
         mesh.setVerticesData(VertexBuffer.UVKind, uvs);
         mesh.material = material;
-        mesh.isPickable = false;
         mesh.renderingGroupId = OVERLAY_RENDERING_GROUP;
 
         return createInstanceBatch(mesh, tilt);

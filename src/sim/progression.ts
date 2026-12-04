@@ -41,7 +41,7 @@ export interface OwnedUnit {
     perkBonus: { [Key in StatId]?: number };
 }
 
-export interface OwnedGlobalUpgrade {
+interface OwnedGlobalUpgrade {
     id: GlobalUpgradeId;
     definition: GlobalUpgrade;
     level: number;

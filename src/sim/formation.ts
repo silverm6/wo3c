@@ -6,7 +6,7 @@ export interface FormationMember {
     line: FormationLine;
 }
 
-export interface Slot {
+interface Slot {
     x: number;
     z: number;
     frontRow: boolean;

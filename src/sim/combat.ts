@@ -27,7 +27,7 @@ import { swapRemove } from '../util/swap_remove';
 import { createSpatialGrid } from './grid';
 import type { Rng } from './rng';
 
-export interface Projectile {
+interface Projectile {
     source: Unit;
     crit: boolean;
     straight: boolean;

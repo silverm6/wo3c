@@ -150,9 +150,6 @@ export function createSquad(progression: Progression, emit: Emit) {
         get x() {
             return x;
         },
-        get halfWidth() {
-            return halfWidth;
-        },
         get depth() {
             return depth;
         },

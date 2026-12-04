@@ -1,5 +1,5 @@
 import './game_over.css';
-import { createSignal, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import { formatScore, formatTime } from './format';
 
 export interface BattleResult {
@@ -18,13 +18,6 @@ interface GameOverProps {
 }
 
 export function GameOver(props: GameOverProps) {
-    const [leaving, setLeaving] = createSignal(false);
-
-    function leave(action: () => void) {
-        setLeaving(true);
-        action();
-    }
-
     return (
         <div class="overlay game-over">
             <div class="overlay-heading game-over-heading">Defeat</div>
@@ -50,10 +43,10 @@ export function GameOver(props: GameOverProps) {
                 </div>
             </div>
             <div class="overlay-actions">
-                <button type="button" disabled={leaving()} onClick={() => leave(props.onRestart)}>
+                <button type="button" onClick={() => props.onRestart()}>
                     Play again
                 </button>
-                <button type="button" disabled={leaving()} onClick={() => leave(props.onExit)}>
+                <button type="button" onClick={() => props.onExit()}>
                     Menu
                 </button>
             </div>

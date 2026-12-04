@@ -1,8 +1,8 @@
 import type { NumericStat } from './combat';
 
-export type StatFormat = 'percent' | 'flat';
+type StatFormat = 'percent' | 'flat';
 
-export interface StatDefinition {
+interface StatDefinition {
     label: string;
     format: StatFormat;
 }
@@ -30,7 +30,7 @@ const stats = {
 } satisfies { [key: string]: StatDefinition };
 
 export type StatId = keyof typeof stats;
-export const STATS: { [Key in StatId]: StatDefinition } = stats;
+const STATS: { [Key in StatId]: StatDefinition } = stats;
 
 type UnitStatId = StatId & NumericStat;
 
