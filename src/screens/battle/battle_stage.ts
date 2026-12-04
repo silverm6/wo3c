@@ -27,7 +27,7 @@ export async function createBattleStage(
     const loadedModels = await Promise.all(loadingModels);
     const entries = UNIT_MODELS.map((model, index) => [model, loadedModels[index]!] as const);
     const modelContainers = new Map(entries);
-    const battlefield = createBattlefield(scene);
+    const battlefield = await createBattlefield(scene);
     const overlays = createBattleOverlays(scene);
     const gateViews = createGateViews(scene);
     const blobShadows = createBlobShadows(scene);

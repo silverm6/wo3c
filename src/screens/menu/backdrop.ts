@@ -156,6 +156,10 @@ function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy
     return { tick, render, dispose };
 }
 
+function flatGround() {
+    return 0;
+}
+
 function tileAt(x: number, z: number): TileId {
     const patch = patchNoise(x / PATCH_SIZE, z / PATCH_SIZE, TERRAIN_SEED);
     if (z > ROAD_NEAR_Z && z < ROAD_FAR_Z) {
@@ -193,6 +197,7 @@ function createScenery(scene: Scene) {
         seed: TERRAIN_SEED,
         brightness: TILE_BRIGHTNESS,
         tileAt,
+        heightAt: flatGround,
     });
 
     function swayCamera(time: number) {

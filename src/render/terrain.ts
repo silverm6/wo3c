@@ -19,6 +19,7 @@ export interface TerrainOptions {
     seed: number;
     brightness: { [Key in TileId]?: number };
     tileAt: (x: number, z: number) => TileId;
+    heightAt: (x: number, z: number) => number;
 }
 
 const TILE_LAYERS = Object.keys(atlas.tiles) as TileId[];
@@ -64,26 +65,62 @@ function valueNoise(x: number, z: number, seed: number) {
     return lerp(near, far, blendZ);
 }
 
-function smoothstep(value: number) {
+export function smoothstep(value: number) {
     return value * value * (3 - 2 * value);
 }
 
-function lerp(from: number, to: number, amount: number) {
+export function lerp(from: number, to: number, amount: number) {
     return from + (to - from) * amount;
 }
 
 export function createTerrain(scene: Scene, options: TerrainOptions) {
-    const { name, columns, rows, tileSize, seed, brightness, tileAt } = options;
+    const { name, columns, rows, tileSize, seed, brightness, tileAt, heightAt } = options;
     const minX = (-columns * tileSize) / 2;
     const minZ = (-rows * tileSize) / 2;
     const cornersPerRow = columns + 1;
-    const cornerLayers = new Uint8Array(cornersPerRow * (rows + 1));
+    const cornerCount = cornersPerRow * (rows + 1);
+    const cornerLayers = new Uint8Array(cornerCount);
+    const cornerHeights = new Float32Array(cornerCount);
     for (let row = 0; row <= rows; row++) {
         for (let column = 0; column <= columns; column++) {
-            cornerLayers[row * cornersPerRow + column] = TILE_LAYERS.indexOf(
-                tileAt(minX + column * tileSize, minZ + row * tileSize),
-            );
+            const x = minX + column * tileSize;
+            const z = minZ + row * tileSize;
+            cornerLayers[row * cornersPerRow + column] = TILE_LAYERS.indexOf(tileAt(x, z));
+            cornerHeights[row * cornersPerRow + column] = heightAt(x, z);
         }
+    }
+
+    function cornerHeight(column: number, row: number) {
+        const clampedColumn = Math.min(columns, Math.max(0, column));
+        const clampedRow = Math.min(rows, Math.max(0, row));
+
+        return cornerHeights[clampedRow * cornersPerRow + clampedColumn]!;
+    }
+
+    const cornerNormals = new Float32Array(cornerCount * 3);
+    for (let row = 0; row <= rows; row++) {
+        for (let column = 0; column <= columns; column++) {
+            const slopeX = (cornerHeight(column + 1, row) - cornerHeight(column - 1, row)) / (2 * tileSize);
+            const slopeZ = (cornerHeight(column, row + 1) - cornerHeight(column, row - 1)) / (2 * tileSize);
+            const length = Math.hypot(slopeX, 1, slopeZ);
+            const offset = (row * cornersPerRow + column) * 3;
+            cornerNormals[offset] = -slopeX / length;
+            cornerNormals[offset + 1] = 1 / length;
+            cornerNormals[offset + 2] = -slopeZ / length;
+        }
+    }
+
+    function surfaceHeightAt(x: number, z: number) {
+        const gridX = Math.min(columns, Math.max(0, (x - minX) / tileSize));
+        const gridZ = Math.min(rows, Math.max(0, (z - minZ) / tileSize));
+        const column = Math.min(columns - 1, Math.floor(gridX));
+        const row = Math.min(rows - 1, Math.floor(gridZ));
+        const blendX = gridX - column;
+        const blendZ = gridZ - row;
+        const near = lerp(cornerHeight(column, row), cornerHeight(column + 1, row), blendX);
+        const far = lerp(cornerHeight(column, row + 1), cornerHeight(column + 1, row + 1), blendX);
+
+        return lerp(near, far, blendZ);
     }
 
     const positions: number[] = [];
@@ -101,17 +138,26 @@ export function createTerrain(scene: Scene, options: TerrainOptions) {
         const uRight = uLeft + atlas.cell / atlas.width;
         const vTop = 1 - (sheetRow * atlas.pitch + atlas.gutter) / atlas.height;
         const vBottom = vTop - atlas.cell / atlas.height;
-        const x = minX + column * tileSize;
-        const z = minZ + row * tileSize;
         const tileBrightness = brightness[tile] ?? 1;
         const firstVertex = positions.length / 3;
 
-        positions.push(x, 0, z, x, 0, z + tileSize, x + tileSize, 0, z + tileSize, x + tileSize, 0, z);
-        uvs.push(uLeft, vBottom, uLeft, vTop, uRight, vTop, uRight, vBottom);
-        for (let corner = 0; corner < 4; corner++) {
-            normals.push(0, 1, 0);
+        const corners = [
+            { column, row },
+            { column, row: row + 1 },
+            { column: column + 1, row: row + 1 },
+            { column: column + 1, row },
+        ];
+        for (const corner of corners) {
+            const cornerIndex = corner.row * cornersPerRow + corner.column;
+            positions.push(minX + corner.column * tileSize, cornerHeights[cornerIndex]!, minZ + corner.row * tileSize);
+            normals.push(
+                cornerNormals[cornerIndex * 3]!,
+                cornerNormals[cornerIndex * 3 + 1]!,
+                cornerNormals[cornerIndex * 3 + 2]!,
+            );
             colors.push(tileBrightness, tileBrightness, tileBrightness, 1);
         }
+        uvs.push(uLeft, vBottom, uLeft, vTop, uRight, vTop, uRight, vBottom);
 
         for (const corner of QUAD_CORNERS) {
             indices.push(firstVertex + corner);
@@ -181,5 +227,5 @@ export function createTerrain(scene: Scene, options: TerrainOptions) {
         texture.dispose();
     }
 
-    return { setEnabled: (enabled: boolean) => mesh.setEnabled(enabled), dispose };
+    return { surfaceHeightAt, setEnabled: (enabled: boolean) => mesh.setEnabled(enabled), dispose };
 }

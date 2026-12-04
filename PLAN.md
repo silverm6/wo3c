@@ -69,8 +69,8 @@ Every one-sided squad has a wave that beats it:
 
 ## Placeholder assets
 
-Unit models, icons, sounds, music, missiles and terrain tiles are Warcraft III assets pulled from a local install by
-the `pnpm units | icons | sounds | music | missiles | terrain` scripts. They must be replaced with original art
+Unit models, icons, sounds, music, missiles, terrain tiles and props are Warcraft III assets pulled from a local
+install by the `pnpm units | icons | sounds | music | missiles | terrain | props` scripts. They must be replaced with original art
 before the game is shared; each loader carries a TODO.
 
 ## Build plan
@@ -83,6 +83,8 @@ before the game is shared; each loader carries a TODO.
    music (the Human 1–3 themes, shuffled with a crossfade between tracks).
 6. **Crowd rendering** (started): pooled unit models and GPU-baked animations. Next, only if swarms still run slow:
    draw every copy of a unit type as thin instances of one mesh.
-7. **Polish** (started): XP gems are done. Next: a proper chest pickup.
+7. **Polish** (started): XP gems are done. The battlefield has raised banks and rolling hills outside the flat lane,
+   with trees, rocks, grass tufts and battle debris scattered on them. Next: a proper chest pickup, and a battlefield
+   that changes during a run (lasting battle scars, light and tiles shifting with each boss).
 
 Update the statuses here when a step moves.

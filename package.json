@@ -20,6 +20,7 @@
         "missiles": "tsx scripts/import_missiles.ts",
         "units": "tsx scripts/import_units.ts",
         "terrain": "tsx scripts/import_terrain.ts",
+        "props": "tsx scripts/import_props.ts",
         "test": "vitest run"
     },
     "dependencies": {

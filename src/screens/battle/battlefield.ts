@@ -3,7 +3,8 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { createLighting } from '../../render/lighting';
-import { createTerrain, patchNoise, type TileId } from '../../render/terrain';
+import { createProps, type PropId, type PropPlacement } from '../../render/props';
+import { createTerrain, hashNoise, lerp, patchNoise, smoothstep, type TileId } from '../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
 
 export const CAMERA_PITCH = 0.8;
@@ -20,6 +21,41 @@ const TERRAIN_SEED = 7;
 const ROUGH_DIRT_ABOVE = 0.57;
 const ROCK_ABOVE = 0.66;
 const GRASS_ABOVE = 0.45;
+const BANK_START = FIELD_HALF_WIDTH + 0.7;
+const BANK_WOBBLE = 0.6;
+const BANK_WOBBLE_SIZE = 5;
+const BANK_SIDE_OFFSET = 50;
+const BANK_WIDTH = 3.2;
+const BANK_HEIGHT = 1.3;
+const HILL_SIZE = 8;
+const HILL_HEIGHT = 2.2;
+const BANK_FOOT_BELOW = 0.12;
+const BANK_TOP_ABOVE = 0.8;
+const BANK_ROCK_ABOVE = 0.48;
+const PROP_CELL = 1.1;
+const PROP_MIN_Z = -16;
+const PROP_MAX_Z = 36;
+const PROP_MAX_X = 28;
+const FOREST_SIZE = 6;
+const FOREST_ABOVE = 0.42;
+const TREE_RISE_ABOVE = 0.85;
+const TREE_CHANCE = 0.75;
+const ROCK_CHANCE = 0.07;
+const ROCK_CHUNK_CHANCE = 0.11;
+const DEBRIS_CHANCE = 0.025;
+const GRASS_TUFT_CHANCE = 0.32;
+const DEBRIS_RISE_BELOW = 0.4;
+const PROP_CLEARANCE = 1.1;
+const GRASS_TUFT_CLEARANCE = 0.35;
+const TREE_SCALE = { min: 0.85, max: 1.25 };
+const TREE_YAW_JITTER = 0.25;
+const PROP_SCALE = { min: 0.7, max: 1.1 };
+const SINK_DEPTH = 0.05;
+const TREES: PropId[] = ['tree0', 'tree1', 'tree2', 'tree3', 'tree4', 'tree5'];
+const ROCKS: PropId[] = ['rock0', 'rock1', 'rock2', 'rock3'];
+const ROCK_CHUNKS: PropId[] = ['rockChunks0', 'rockChunks1', 'rockChunks2'];
+const GRASS_TUFTS: PropId[] = ['grassTuft0', 'grassTuft1', 'grassTuft2', 'grassTuft3'];
+const DEBRIS: PropId[] = ['skullPile0', 'skullPile1', 'ribBones0', 'ribBones1', 'weapons', 'barricade0', 'barricade1'];
 const LANE_BRIGHTNESS = 0.62;
 const SURROUNDINGS_BRIGHTNESS = 0.55;
 const TILE_BRIGHTNESS = {
@@ -36,10 +72,34 @@ const SHAKE_DECAY = 1.8;
 const SHAKE_RATE_X = 71;
 const SHAKE_RATE_Z = 53;
 
+function bankRise(x: number, z: number) {
+    const side = x < 0 ? -1 : 1;
+    const wobble = patchNoise(z / BANK_WOBBLE_SIZE, side * BANK_SIDE_OFFSET, TERRAIN_SEED + 1);
+    const distance = Math.abs(x) - BANK_START - wobble * BANK_WOBBLE;
+
+    return smoothstep(Math.min(1, Math.max(0, distance / BANK_WIDTH)));
+}
+
+function groundHeightAt(x: number, z: number) {
+    const hill = patchNoise(x / HILL_SIZE, z / HILL_SIZE, TERRAIN_SEED + 2);
+    const rise = bankRise(x, z);
+
+    return rise * BANK_HEIGHT + rise * rise * hill * HILL_HEIGHT;
+}
+
 function tileAt(x: number, z: number): TileId {
     const patch = patchNoise(x / PATCH_SIZE, z / PATCH_SIZE, TERRAIN_SEED);
     if (Math.abs(x) < FIELD_HALF_WIDTH) {
         return patch > ROUGH_DIRT_ABOVE ? 'dirtRough' : 'dirt';
+    }
+
+    const rise = bankRise(x, z);
+    if (rise < BANK_FOOT_BELOW) {
+        return 'dirtGrass';
+    }
+
+    if (rise < BANK_TOP_ABOVE) {
+        return patch > BANK_ROCK_ABOVE ? 'rock' : 'dirtGrass';
     }
 
     if (patch > ROCK_ABOVE) {
@@ -49,7 +109,71 @@ function tileAt(x: number, z: number): TileId {
     return patch > GRASS_ABOVE ? 'grass' : 'grassDark';
 }
 
-export function createBattlefield(scene: Scene) {
+function pickVariant(variants: PropId[], roll: number) {
+    return variants[Math.floor(roll * variants.length)]!;
+}
+
+function pickProp(x: number, z: number, roll: number, variantRoll: number): PropId | undefined {
+    const clearance = Math.abs(x) - FIELD_HALF_WIDTH;
+    if (clearance < GRASS_TUFT_CLEARANCE) {
+        return undefined;
+    }
+
+    const rise = bankRise(x, z);
+    const forest = patchNoise(x / FOREST_SIZE, z / FOREST_SIZE, TERRAIN_SEED + 3);
+    if (rise > TREE_RISE_ABOVE && forest > FOREST_ABOVE && roll < TREE_CHANCE) {
+        return pickVariant(TREES, variantRoll);
+    }
+
+    if (clearance >= PROP_CLEARANCE) {
+        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHANCE) {
+            return pickVariant(ROCKS, variantRoll);
+        }
+
+        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHUNK_CHANCE) {
+            return pickVariant(ROCK_CHUNKS, variantRoll);
+        }
+
+        if (rise < DEBRIS_RISE_BELOW && roll < DEBRIS_CHANCE) {
+            return pickVariant(DEBRIS, variantRoll);
+        }
+    }
+
+    return roll < GRASS_TUFT_CHANCE ? pickVariant(GRASS_TUFTS, variantRoll) : undefined;
+}
+
+function scatterProps(surfaceHeightAt: (x: number, z: number) => number) {
+    const placements: PropPlacement[] = [];
+    const lastColumn = Math.ceil(PROP_MAX_X / PROP_CELL);
+    for (let row = Math.floor(PROP_MIN_Z / PROP_CELL); row <= PROP_MAX_Z / PROP_CELL; row++) {
+        for (let column = -lastColumn; column < lastColumn; column++) {
+            const x = (column + hashNoise(column, row, TERRAIN_SEED + 10)) * PROP_CELL;
+            const z = (row + hashNoise(column, row, TERRAIN_SEED + 11)) * PROP_CELL;
+            const roll = hashNoise(column, row, TERRAIN_SEED + 12);
+            const variantRoll = hashNoise(column, row, TERRAIN_SEED + 13);
+            const prop = pickProp(x, z, roll, variantRoll);
+            if (!prop) {
+                continue;
+            }
+
+            const isTree = TREES.includes(prop);
+            const scale = isTree ? TREE_SCALE : PROP_SCALE;
+            const yawRoll = hashNoise(column, row, TERRAIN_SEED + 14);
+            placements.push({
+                prop,
+                x,
+                y: surfaceHeightAt(x, z) - SINK_DEPTH,
+                z,
+                yaw: isTree ? (yawRoll - 0.5) * 2 * TREE_YAW_JITTER : yawRoll * 2 * Math.PI,
+                scale: lerp(scale.min, scale.max, hashNoise(column, row, TERRAIN_SEED + 15)),
+            });
+        }
+    }
+
+    return placements;
+}
+
+export async function createBattlefield(scene: Scene) {
     const engine = scene.getEngine();
     scene.clearColor = Color4.FromColor3(SKY_COLOR);
 
@@ -70,7 +194,10 @@ export function createBattlefield(scene: Scene) {
         seed: TERRAIN_SEED,
         brightness: TILE_BRIGHTNESS,
         tileAt,
+        heightAt: groundHeightAt,
     });
+    const placements = scatterProps(terrain.surfaceHeightAt);
+    const props = await createProps(scene, placements);
 
     let fittedAspect = 0;
     let cameraRestY = 0;
@@ -116,6 +243,7 @@ export function createBattlefield(scene: Scene) {
 
     function setEnabled(enabled: boolean) {
         terrain.setEnabled(enabled);
+        props.setEnabled(enabled);
         lighting.setEnabled(enabled);
         if (enabled) {
             shakeTrauma = 0;
