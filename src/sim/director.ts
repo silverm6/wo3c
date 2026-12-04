@@ -1,4 +1,3 @@
-import type { FixedWaves } from '../rulebook/battles';
 import { ENEMIES, type EnemyId } from '../rulebook/enemies';
 import {
     BOSS_INTERVAL,
@@ -15,10 +14,6 @@ import { FIELD_HALF_WIDTH, SPAWN_Z } from '../rulebook/rules';
 import type { Rng } from './rng';
 
 export type SpawnEnemy = (enemy: EnemyId, x: number, z: number, scaling: EnemyScaling, packId: number) => void;
-
-export interface WaveSpawner {
-    tick(deltaTime: number, spawn: SpawnEnemy, isPackClearOfSpawn: (pack: number) => boolean): void;
-}
 
 const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
 const BOSS_ENEMIES = ENEMY_IDS.filter((id) => ENEMIES[id].isBoss);
@@ -51,7 +46,7 @@ function placePack(rng: Rng, spawn: SpawnEnemy, { enemy, size, laneLeft, laneRig
     }
 }
 
-export function createEndlessWaves(rng: Rng): WaveSpawner {
+export function createEndlessWaves(rng: Rng) {
     let time = 0;
     let nextBossAt = BOSS_INTERVAL;
     let lastPackId = BOSS_PACK_ID;
@@ -90,29 +85,4 @@ export function createEndlessWaves(rng: Rng): WaveSpawner {
     return { tick };
 }
 
-export function createFixedWaves(rng: Rng, { secondsBetweenWaves, packSize, enemies }: FixedWaves): WaveSpawner {
-    let time = 0;
-    let nextWaveAt = 0;
-    let lastPackId = BOSS_PACK_ID;
-
-    function tick(deltaTime: number, spawn: SpawnEnemy) {
-        time += deltaTime;
-        if (time < nextWaveAt) {
-            return;
-        }
-
-        nextWaveAt += secondsBetweenWaves;
-        lastPackId++;
-        const enemy = rng.pick(enemies);
-        placePack(rng, spawn, {
-            enemy,
-            size: packSize,
-            laneLeft: -SPAWN_MAX_X,
-            laneRight: SPAWN_MAX_X,
-            scaling: enemyScaling(time),
-            id: lastPackId,
-        });
-    }
-
-    return { tick };
-}
+export type EndlessWaves = ReturnType<typeof createEndlessWaves>;

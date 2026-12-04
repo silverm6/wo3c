@@ -7,7 +7,6 @@ import { createKeyboardControls } from './keyboard_controls';
 import type { ScreenContext } from '../../engine/screen';
 import { createUnitViews, headingOf } from '../../render/unit_views';
 import { FLY_HEIGHT } from '../../rulebook/rules';
-import { BATTLES, type BattleId } from '../../rulebook/battles';
 import { definitionOf, type SimEvent, type Unit } from '../../sim/entities';
 import { createGame } from '../../sim/game';
 import type { Card } from '../../sim/progression';
@@ -24,7 +23,6 @@ const ENEMY_FLASH = Color3.White();
 const SQUAD_FLASH = new Color3(1, 0.25, 0.2);
 
 export interface BattleScreenOptions {
-    battle: BattleId;
     onRestart: () => void;
     onExit: () => void;
 }
@@ -32,7 +30,7 @@ export interface BattleScreenOptions {
 export function createBattleScreen(
     { scene, uiRoot, sfx, unitPool }: ScreenContext,
     stage: BattleStage,
-    { battle, onRestart, onExit }: BattleScreenOptions,
+    { onRestart, onExit }: BattleScreenOptions,
 ) {
     const { battlefield, overlays, gateViews, blobShadows, particles, damageNumbers, modelContainers } = stage;
     stage.show();
@@ -44,7 +42,7 @@ export function createBattleScreen(
         shake: battlefield.shake,
         squadX: () => game.squadX,
     });
-    const game = createGame({ seed: Date.now(), battle: BATTLES[battle], onEvent: handleSimEvent });
+    const game = createGame({ seed: Date.now(), onEvent: handleSimEvent });
     const { status, refresh: refreshStatus } = createBattleStatus(game);
     const [offeredCards, setOfferedCards] = createSignal<Card[]>();
     const [result, setResult] = createSignal<BattleResult>();

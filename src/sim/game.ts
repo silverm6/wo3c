@@ -1,8 +1,8 @@
 import { ORB_POP_TIME, ORB_PULL_SPEED, SCORE_PER_SECOND, SCORE_PER_XP, SQUAD_Z } from '../rulebook/rules';
-import type { BattleDefinition } from '../rulebook/battles';
+import { STARTING_SQUAD, type StartingSquad } from '../rulebook/squad';
 import { CHEST_PICKS } from '../rulebook/upgrades';
 import { createCombat } from './combat';
-import { createEndlessWaves, createFixedWaves } from './director';
+import { createEndlessWaves } from './director';
 import { moveByVelocity, type Emit, type Orb } from './entities';
 import { createGates } from './gates';
 import { createHorde } from './horde';
@@ -13,7 +13,7 @@ import { swapRemove } from '../util/swap_remove';
 
 export interface GameOptions {
     seed: number;
-    battle: BattleDefinition;
+    startingSquad?: StartingSquad;
     onEvent?: Emit;
 }
 
@@ -22,10 +22,10 @@ type ProgressionView = Pick<
     'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards'
 >;
 
-export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
+export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () => {} }: GameOptions) {
     const rng = createRng(seed);
-    const progression = createProgression(rng, battle.squad);
-    const director = battle.waves ? createFixedWaves(rng, battle.waves) : createEndlessWaves(rng);
+    const progression = createProgression(rng, startingSquad);
+    const director = createEndlessWaves(rng);
     const squad = createSquad(progression, onEvent);
     const gates = createGates(rng, progression, onEvent);
     const horde = createHorde(squad.members, onEvent);
@@ -56,7 +56,7 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
 
         squad.moveTowardFormation(deltaTime);
         squad.regenerate(deltaTime);
-        if (battle.upgradesEnabled && gates.tick(deltaTime, squad.gateSide)) {
+        if (gates.tick(deltaTime, squad.gateSide)) {
             squad.syncWithProgression();
         }
         combat.rebuildGrids();
@@ -125,10 +125,6 @@ export function createGame({ seed, battle, onEvent = () => {} }: GameOptions) {
 
     function collectOrb(orb: Orb) {
         onEvent({ kind: 'collected', orb });
-        if (!battle.upgradesEnabled) {
-            return;
-        }
-
         const levelBefore = progression.level;
         if (orb.kind === 'xp') {
             progression.addXp(orb.amount);

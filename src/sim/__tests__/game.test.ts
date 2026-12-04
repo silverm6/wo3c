@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BATTLES } from '../../rulebook/battles';
 import { SQUAD_Z } from '../../rulebook/rules';
 import type { SimEvent } from '../entities';
 import { createGame } from '../game';
@@ -8,7 +7,7 @@ const DT = 1 / 30;
 
 function play(seed: number, seconds: number) {
     const events: SimEvent[] = [];
-    const game = createGame({ seed, battle: BATTLES.endless, onEvent: (event) => events.push(event) });
+    const game = createGame({ seed, onEvent: (event) => events.push(event) });
     for (let n = 0; n < seconds / DT && !game.defeated; n++) {
         if (game.progression.offeredCards) {
             game.chooseCard(0);
@@ -74,7 +73,7 @@ describe('createGame', () => {
     });
 
     it('holds every enemy at the line in front of the squad', () => {
-        const game = createGame({ seed: 3, battle: { squad: { footmen: 2 }, upgradesEnabled: true } });
+        const game = createGame({ seed: 3, startingSquad: { footmen: 2 } });
         for (let n = 0; n < 120 / DT && !game.defeated; n++) {
             if (game.progression.offeredCards) {
                 game.chooseCard(0);
@@ -86,26 +85,8 @@ describe('createGame', () => {
         }
     });
 
-    it('keeps the test battle free of gates and upgrade choices', () => {
-        const events: SimEvent[] = [];
-        const game = createGame({ seed: 1, battle: BATTLES.test, onEvent: (event) => events.push(event) });
-        for (let n = 0; n < 120 / DT && !game.defeated; n++) {
-            game.tick(DT);
-            expect(game.progression.offeredCards).toBeUndefined();
-            expect(game.gates).toHaveLength(0);
-        }
-
-        expect(events.some((event) => event.kind === 'collected')).toBe(true);
-        expect(game.progression.level).toBe(1);
-        const bodies = game.progression.units.map((owned) => [owned.id, owned.bodies]);
-        expect(bodies).toEqual([
-            ['archers', 3],
-            ['huntresses', 1],
-        ]);
-    });
-
     it('pauses while an upgrade choice is pending', () => {
-        const game = createGame({ seed: 1, battle: BATTLES.endless });
+        const game = createGame({ seed: 1 });
         while (!game.progression.offeredCards) {
             game.tick(DT);
         }
@@ -121,7 +102,7 @@ describe('createGame', () => {
     });
 
     it('stays still while suspended', () => {
-        const game = createGame({ seed: 1, battle: BATTLES.endless });
+        const game = createGame({ seed: 1 });
         game.tick(DT);
         const time = game.time;
 

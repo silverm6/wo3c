@@ -26,7 +26,6 @@ along the bottom. Survive as long as you can and chase a high score. The run end
   full pack of them is affordable. A random boss arrives every 2.5 minutes and drops a chest of 1–3 free picks.
 - **Enemy roster:** 27 types, from murlocs to doom guards, each pack picking uniformly among the types it can
   afford. The first minute only sends ghouls and orc peons.
-- **Test battle:** the menu's second button. 2 Archers against a pack of 3 opening enemies every 10 s, no bosses.
 
 ## Upgrades
 

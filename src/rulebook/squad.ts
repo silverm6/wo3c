@@ -220,3 +220,5 @@ export const SQUAD_UNITS: { [Key in SquadUnitId]: SquadUnitDefinition } = squadU
 export const SQUAD_UNIT_IDS = Object.keys(squadUnits) as SquadUnitId[];
 
 export type StartingSquad = { [Key in SquadUnitId]?: number };
+
+export const STARTING_SQUAD: StartingSquad = { archers: SQUAD_UNITS.archers.bodiesPerPick };
