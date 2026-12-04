@@ -1,16 +1,17 @@
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { ParticleSystem } from '@babylonjs/core/Particles/particleSystem';
 import '@babylonjs/core/Particles/particleSystemComponent';
 import { Scene } from '@babylonjs/core/scene';
 import type { ModelId } from '../../rulebook/models';
-import type { ScreenContext } from '../../engine/screen';
 import { createBlobShadows } from '../../render/blob_shadows';
 import { createLighting } from '../../render/lighting';
-import { createTerrain, patchNoise, type TileId } from '../../render/terrain';
+import { createRadialTexture } from '../../render/materials';
+import type { UnitLoader } from '../../render/unit_loader';
+import { createTerrain, roadTile, tilePatch, wildTile, type TileId } from '../../render/terrain';
 import { createUnitViews, headingOf, type UnitPool, type UnitViews } from '../../render/unit_views';
 import { moveByVelocity, savePreviousPositions, type MovingEntity } from '../../sim/entities';
 import { createRng } from '../../sim/rng';
@@ -29,7 +30,7 @@ interface Army {
     maxZ: number;
 }
 
-interface LoadedArmy {
+export interface LoadedArmy {
     army: Army;
     troops: { troop: Troop; container: AssetContainer }[];
 }
@@ -85,11 +86,7 @@ const TILE_SIZE = 1.25;
 const GROUND_TILES = 120;
 const ROAD_NEAR_Z = -4;
 const ROAD_FAR_Z = 8;
-const PATCH_SIZE = 6;
 const TERRAIN_SEED = 3;
-const ROUGH_DIRT_ABOVE = 0.57;
-const ROCK_ABOVE = 0.66;
-const GRASS_ABOVE = 0.45;
 const GROUND_BRIGHTNESS = 0.6;
 const TILE_BRIGHTNESS = {
     dirt: GROUND_BRIGHTNESS,
@@ -100,30 +97,22 @@ const TILE_BRIGHTNESS = {
     grassDark: GROUND_BRIGHTNESS,
 };
 
-export async function loadMenuBackdrop({ scene, loadUnit, unitPool }: ScreenContext) {
-    async function loadTroop(troop: Troop) {
-        const container = await loadUnit(troop.model);
-
-        return { troop, container };
-    }
-
-    async function loadArmy(army: Army) {
-        const loading = army.troops.map(loadTroop);
-        const troops = await Promise.all(loading);
+export function loadMenuArmies(loadUnit: UnitLoader) {
+    const loading = ARMIES.map(async (army): Promise<LoadedArmy> => {
+        const loadingTroops = army.troops.map(async (troop) => ({ troop, container: await loadUnit(troop.model) }));
+        const troops = await Promise.all(loadingTroops);
 
         return { army, troops };
-    }
+    });
 
-    const loading = ARMIES.map(loadArmy);
-    const armies = await Promise.all(loading);
-
-    return () => createMenuBackdrop(scene, unitPool, armies);
+    return Promise.all(loading);
 }
 
-function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy[]) {
-    const scenery = createScenery(scene);
+export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy[]) {
+    const root = new TransformNode('menu', scene);
+    const scenery = createScenery(root);
     const embers = createEmbers(scene);
-    const shadows = createBlobShadows(scene);
+    const shadows = createBlobShadows(root);
     const unitViews = createUnitViews<MovingEntity>(unitPool, shadows);
     const marchers = spawnArmies(unitViews, armies);
 
@@ -149,9 +138,9 @@ function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy
 
     function dispose() {
         unitViews.dispose();
-        shadows.dispose();
         embers.dispose();
-        scenery.dispose();
+        root.dispose(false, true);
+        scene.fogMode = Scene.FOGMODE_NONE;
     }
 
     return { tick, render, dispose };
@@ -162,19 +151,13 @@ function flatGround() {
 }
 
 function tileAt(x: number, z: number): TileId {
-    const patch = patchNoise(x / PATCH_SIZE, z / PATCH_SIZE, TERRAIN_SEED);
-    if (z > ROAD_NEAR_Z && z < ROAD_FAR_Z) {
-        return patch > ROUGH_DIRT_ABOVE ? 'dirtRough' : 'dirt';
-    }
+    const patch = tilePatch(x, z, TERRAIN_SEED);
 
-    if (patch > ROCK_ABOVE) {
-        return 'rock';
-    }
-
-    return patch > GRASS_ABOVE ? 'grass' : 'grassDark';
+    return z > ROAD_NEAR_Z && z < ROAD_FAR_Z ? roadTile(patch) : wildTile(patch);
 }
 
-function createScenery(scene: Scene) {
+function createScenery(root: TransformNode) {
+    const scene = root.getScene();
     scene.clearColor = Color4.FromColor3(SKY_COLOR);
     scene.fogMode = Scene.FOGMODE_EXP2;
     scene.fogDensity = FOG_DENSITY;
@@ -186,11 +169,11 @@ function createScenery(scene: Scene) {
     camera.lockedTarget = target;
     camera.fov = CAMERA_FOV;
     camera.minZ = 0.1;
+    camera.parent = root;
     scene.activeCamera = camera;
 
-    const lighting = createLighting(scene);
-
-    const terrain = createTerrain(scene, {
+    createLighting(root);
+    createTerrain(root, {
         name: 'menu-ground',
         columns: GROUND_TILES,
         rows: GROUND_TILES,
@@ -206,14 +189,7 @@ function createScenery(scene: Scene) {
         target.x = camera.position.x * TARGET_FOLLOW_RATIO;
     }
 
-    function dispose() {
-        terrain.dispose();
-        lighting.dispose();
-        camera.dispose();
-        scene.fogMode = Scene.FOGMODE_NONE;
-    }
-
-    return { swayCamera, dispose };
+    return { swayCamera };
 }
 
 function spawnArmies(unitViews: UnitViews<MovingEntity>, armies: LoadedArmy[]) {
@@ -245,16 +221,11 @@ function spawnArmies(unitViews: UnitViews<MovingEntity>, armies: LoadedArmy[]) {
 }
 
 function createEmbers(scene: Scene) {
-    const texture = new DynamicTexture('ember', 64, scene, false);
-    const context = texture.getContext();
-    const emberGradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
-    emberGradient.addColorStop(0, 'rgba(255, 240, 200, 1)');
-    emberGradient.addColorStop(0.3, 'rgba(255, 170, 70, 0.9)');
-    emberGradient.addColorStop(1, 'rgba(255, 120, 20, 0)');
-    context.fillStyle = emberGradient;
-    context.fillRect(0, 0, 64, 64);
-    texture.hasAlpha = true;
-    texture.update();
+    const texture = createRadialTexture('ember', scene, 64, [
+        [0, 'rgba(255, 240, 200, 1)'],
+        [0.3, 'rgba(255, 170, 70, 0.9)'],
+        [1, 'rgba(255, 120, 20, 0)'],
+    ]);
 
     const embers = new ParticleSystem('embers', 400, scene);
     embers.particleTexture = texture;

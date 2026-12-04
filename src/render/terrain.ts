@@ -3,7 +3,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { lerp, smoothstep } from '../util/math';
 import atlas from '../../assets/terrain/atlas.json';
 // TODO: the tiles in assets/terrain are Warcraft III terrain textures, pulled from a local install by
@@ -28,6 +28,10 @@ const SHEET_COLUMNS = 4;
 const FULL_MASK = 15;
 const PLAIN_CELLS = [0, FULL_MASK];
 const FIRST_EXTENDED_CELL = 16;
+const TILE_PATCH_SIZE = 6;
+const ROUGH_DIRT_ABOVE = 0.57;
+const ROCK_ABOVE = 0.66;
+const GRASS_ABOVE = 0.45;
 const EXTENDED_CELLS = 16;
 const DECORATED_SHARE = 0.2;
 const DETAIL_SCALE = 2.7;
@@ -55,6 +59,22 @@ export function patchNoise(x: number, z: number, seed: number) {
     return lerp(valueNoise(x, z, seed), detail, DETAIL_WEIGHT);
 }
 
+export function tilePatch(x: number, z: number, seed: number) {
+    return patchNoise(x / TILE_PATCH_SIZE, z / TILE_PATCH_SIZE, seed);
+}
+
+export function roadTile(patch: number): TileId {
+    return patch > ROUGH_DIRT_ABOVE ? 'dirtRough' : 'dirt';
+}
+
+export function wildTile(patch: number): TileId {
+    if (patch > ROCK_ABOVE) {
+        return 'rock';
+    }
+
+    return patch > GRASS_ABOVE ? 'grass' : 'grassDark';
+}
+
 function valueNoise(x: number, z: number, seed: number) {
     const cellX = Math.floor(x);
     const cellZ = Math.floor(z);
@@ -66,7 +86,8 @@ function valueNoise(x: number, z: number, seed: number) {
     return lerp(near, far, blendZ);
 }
 
-export function createTerrain(scene: Scene, options: TerrainOptions) {
+export function createTerrain(root: TransformNode, options: TerrainOptions) {
+    const scene = root.getScene();
     const { name, columns, rows, tileSize, seed, brightness, tileAt, heightAt } = options;
     const minX = (-columns * tileSize) / 2;
     const minZ = (-rows * tileSize) / 2;
@@ -211,13 +232,8 @@ export function createTerrain(scene: Scene, options: TerrainOptions) {
     vertexData.applyToMesh(mesh);
     mesh.material = material;
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX;
+    mesh.parent = root;
     mesh.freezeWorldMatrix();
 
-    function dispose() {
-        mesh.dispose();
-        material.dispose();
-        texture.dispose();
-    }
-
-    return { surfaceHeightAt, setEnabled: (enabled: boolean) => mesh.setEnabled(enabled), dispose };
+    return { surfaceHeightAt };
 }

@@ -4,7 +4,7 @@ import type { Sfx } from '../../audio/sfx';
 import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '../../audio/death_sounds';
 import { WEAPON_SOUNDS } from '../../audio/weapon_sounds';
 import type { DamageNumbers, DamageNumberStyle } from '../../render/damage_numbers';
-import type { Particles } from '../../render/particles';
+import type { BurstStyle, Particles } from '../../render/particles';
 import { headingOf, type UnitViews } from '../../render/unit_views';
 import type { ModelId } from '../../rulebook/models';
 import { FLY_HEIGHT, SQUAD_Z } from '../../rulebook/rules';
@@ -47,7 +47,18 @@ const LEVEL_UP_COLOR = new Color3(1, 0.82, 0.3);
 const LIGHTNING_COLOR = new Color3(0.55, 0.8, 1);
 const BLAST_COLOR = new Color3(1, 0.5, 0.15);
 const LIGHTNING_Y = 0.8;
+const RING_Y = 0.15;
 const BLAST_RING_SPEED_PER_RADIUS = 4;
+
+const CRIT_SPARKS: BurstStyle = { count: 6, speed: 5, upwardSpeed: 4, size: 0.3, lifetime: 0.35 };
+const SQUAD_DEATH_BURST: BurstStyle = { count: 14, speed: 4, upwardSpeed: 5, size: 0.4, lifetime: 0.6 };
+const BOSS_DEATH_BURST: BurstStyle = { count: 80, speed: 9, upwardSpeed: 9, size: 0.8, lifetime: 1.2 };
+const BOSS_DEATH_RING: BurstStyle = { count: 48, speed: 10, upwardSpeed: 0, size: 0.6, lifetime: 1, isRing: true };
+const LIGHTNING_SPARKS: BurstStyle = { count: 8, speed: 6, upwardSpeed: 3, size: 0.25, lifetime: 0.25 };
+const LEVEL_UP_FOUNTAIN: BurstStyle = { count: 40, speed: 3, upwardSpeed: 11, size: 0.5, lifetime: 1 };
+const LEVEL_UP_RING: BurstStyle = { count: 40, speed: 9, upwardSpeed: 0, size: 0.6, lifetime: 0.8, isRing: true };
+const GATE_FOUNTAIN: BurstStyle = { count: 50, speed: 6, upwardSpeed: 7, size: 0.45, lifetime: 0.8 };
+const GATE_RING: BurstStyle = { count: 36, speed: 8, upwardSpeed: 0, size: 0.6, lifetime: 0.7, isRing: true };
 
 const PICKUP_GLOW_DURATION = 0.2;
 const PICKUP_GLOW_SIZE = 0.5;
@@ -95,17 +106,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         sfx.play(crit ? 'crit' : impact);
         if (crit) {
             shake(SHAKE_CRIT);
-            particles.burst({
-                x: target.x,
-                y: y - radius,
-                z: target.z,
-                count: 6,
-                speed: 5,
-                upwardSpeed: 4,
-                size: 0.3,
-                lifetime: 0.35,
-                color: CRIT_SPARK_COLOR,
-            });
+            particles.burst(CRIT_SPARKS, CRIT_SPARK_COLOR, target.x, y - radius, target.z);
         }
     }
 
@@ -114,79 +115,52 @@ export function createEventEffects(options: EventEffectsOptions) {
         const { radius, flying } = unit.stats;
         const y = (flying ? FLY_HEIGHT : 0) + radius;
         if (unit.kind === 'squad') {
-            particles.burst({
-                x: unit.x,
-                y,
-                z: unit.z,
-                count: 14,
-                speed: 4,
-                upwardSpeed: 5,
-                size: 0.4,
-                lifetime: 0.6,
-                color: SQUAD_BURST_COLOR,
-            });
+            particles.burst(SQUAD_DEATH_BURST, SQUAD_BURST_COLOR, unit.x, y, unit.z);
             shake(SHAKE_SQUAD_DEATH);
             sfx.play(SQUAD_DEATH_SOUNDS[unit.ownedUnit.id]);
             return;
         }
 
-        const { isBoss } = unit.definition;
-        particles.burst({
-            x: unit.x,
-            y,
-            z: unit.z,
-            count: isBoss ? 80 : Math.round(6 + radius * 12),
-            speed: isBoss ? 9 : 3 + radius * 3,
-            upwardSpeed: isBoss ? 9 : 5,
-            size: isBoss ? 0.8 : 0.4,
-            lifetime: isBoss ? 1.2 : 0.5,
-            color: isBoss ? BOSS_BURST_COLOR : ENEMY_BURST_COLOR,
-        });
-        if (isBoss) {
-            burstRing(unit.x, unit.z, 48, 10, 1, BOSS_BURST_COLOR);
+        if (unit.definition.isBoss) {
+            particles.burst(BOSS_DEATH_BURST, BOSS_BURST_COLOR, unit.x, y, unit.z);
+            particles.burst(BOSS_DEATH_RING, BOSS_BURST_COLOR, unit.x, RING_Y, unit.z);
+            shake(SHAKE_BOSS_DEATH);
+        } else {
+            const style = {
+                count: Math.round(6 + radius * 12),
+                speed: 3 + radius * 3,
+                upwardSpeed: 5,
+                size: 0.4,
+                lifetime: 0.5,
+            };
+            particles.burst(style, ENEMY_BURST_COLOR, unit.x, y, unit.z);
+            shake(SHAKE_DEATH);
         }
-        shake(isBoss ? SHAKE_BOSS_DEATH : SHAKE_DEATH);
         sfx.play(ENEMY_DEATH_SOUNDS[unit.id]);
-    }
-
-    function burstRing(x: number, z: number, count: number, speed: number, lifetime: number, color: Color3) {
-        particles.burst({ x, y: 0.15, z, count, speed, upwardSpeed: 0, size: 0.6, lifetime, color, isRing: true });
     }
 
     function onArc(from: Unit, to: Unit) {
         for (const unit of [from, to]) {
-            particles.burst({
-                x: unit.x,
-                y: LIGHTNING_Y,
-                z: unit.z,
-                count: 8,
-                speed: 6,
-                upwardSpeed: 3,
-                size: 0.25,
-                lifetime: 0.25,
-                color: LIGHTNING_COLOR,
-            });
+            particles.burst(LIGHTNING_SPARKS, LIGHTNING_COLOR, unit.x, LIGHTNING_Y, unit.z);
         }
     }
 
     function onBlast(x: number, z: number, radius: number) {
-        burstRing(x, z, 24, radius * BLAST_RING_SPEED_PER_RADIUS, 0.4, BLAST_COLOR);
+        const style = {
+            count: 24,
+            speed: radius * BLAST_RING_SPEED_PER_RADIUS,
+            upwardSpeed: 0,
+            size: 0.6,
+            lifetime: 0.4,
+            isRing: true,
+        };
+        particles.burst(style, BLAST_COLOR, x, RING_Y, z);
     }
 
     function onLevelUp() {
         const x = squadX();
-        burstRing(x, SQUAD_Z, 40, 9, 0.8, LEVEL_UP_COLOR);
-        particles.burst({
-            x,
-            y: 0.5,
-            z: SQUAD_Z,
-            count: 40,
-            speed: 3,
-            upwardSpeed: 11,
-            size: 0.5,
-            lifetime: 1,
-            color: LEVEL_UP_COLOR,
-        });
+        particles.burst(LEVEL_UP_RING, LEVEL_UP_COLOR, x, RING_Y, SQUAD_Z);
+        particles.burst(LEVEL_UP_FOUNTAIN, LEVEL_UP_COLOR, x, 0.5, SQUAD_Z);
         sfx.play('levelUp');
     }
 
@@ -196,19 +170,8 @@ export function createEventEffects(options: EventEffectsOptions) {
         }
 
         const color = GATE_COLORS[gate.sides[side].kind];
-        const x = gatePanelX(side);
-        particles.burst({
-            x,
-            y: 0.8,
-            z: SQUAD_Z,
-            count: 50,
-            speed: 6,
-            upwardSpeed: 7,
-            size: 0.45,
-            lifetime: 0.8,
-            color,
-        });
-        burstRing(squadX(), SQUAD_Z, 36, 8, 0.7, color);
+        particles.burst(GATE_FOUNTAIN, color, gatePanelX(side), 0.8, SQUAD_Z);
+        particles.burst(GATE_RING, color, squadX(), RING_Y, SQUAD_Z);
         sfx.play('gate');
     }
 

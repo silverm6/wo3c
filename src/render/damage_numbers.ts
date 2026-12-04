@@ -1,10 +1,11 @@
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { createInstanceBatch } from './instance_batch';
+import { createUnlitMaterial } from './materials';
 import { swapRemove } from '../util/swap_remove';
 
 interface FloatingNumber {
@@ -37,14 +38,11 @@ const FADE_START_PROGRESS = 0.7;
 const MAX_NUMBERS = 150;
 const OVERLAY_RENDERING_GROUP = 1;
 
-export function createDamageNumbers(scene: Scene, tilt: number) {
+export function createDamageNumbers(root: TransformNode, tilt: number) {
+    const scene = root.getScene();
     const texture = createDigitAtlas(scene);
-    const material = new StandardMaterial('damage-numbers', scene);
-    material.disableLighting = true;
-    material.emissiveColor = Color3.White();
-    material.diffuseTexture = texture;
+    const material = createUnlitMaterial('damage-numbers', scene, texture);
     material.useAlphaFromDiffuseTexture = true;
-    material.backFaceCulling = false;
 
     const batches = Array.from({ length: DIGIT_COUNT }, (_, digit) => {
         const mesh = CreatePlane(`digit-${digit}`, { size: 1 }, scene);
@@ -56,6 +54,7 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
         mesh.setVerticesData(VertexBuffer.UVKind, uvs);
         mesh.material = material;
         mesh.renderingGroupId = OVERLAY_RENDERING_GROUP;
+        mesh.parent = root;
 
         return createInstanceBatch(mesh, tilt);
     });
@@ -109,10 +108,6 @@ export function createDamageNumbers(scene: Scene, tilt: number) {
 
     function clear() {
         numbers.length = 0;
-        for (const batch of batches) {
-            batch.clear();
-            batch.flush();
-        }
     }
 
     return { add, update, clear };

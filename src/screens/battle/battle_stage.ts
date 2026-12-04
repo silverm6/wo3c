@@ -1,4 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScreenContext } from '../../engine/screen';
@@ -29,12 +30,13 @@ export async function createBattleStage(
     await loadingIcons;
     const entries = UNIT_MODELS.map((model, index) => [model, loadedModels[index]!] as const);
     const modelContainers = new Map(entries);
-    const battlefield = await createBattlefield(scene);
-    const overlays = createBattleOverlays(scene);
-    const gateViews = createGateViews(scene);
-    const blobShadows = createBlobShadows(scene);
-    const particles = createParticles(scene, CAMERA_PITCH);
-    const damageNumbers = createDamageNumbers(scene, CAMERA_PITCH);
+    const root = new TransformNode('battle', scene);
+    const battlefield = await createBattlefield(root);
+    const overlays = createBattleOverlays(root);
+    const gateViews = createGateViews(root);
+    const blobShadows = createBlobShadows(root);
+    const particles = createParticles(root, CAMERA_PITCH);
+    const damageNumbers = createDamageNumbers(root, CAMERA_PITCH);
     onLoadPhase('animations');
     await waitForPaint();
     const releaseWarmUpViews = unitPool.warmUp(loadedModels, WARMUP_Z, WARMUP_COLOR);
@@ -59,17 +61,14 @@ export async function createBattleStage(
     hide();
 
     function show() {
-        battlefield.setEnabled(true);
+        root.setEnabled(true);
+        battlefield.activate();
     }
 
     function hide() {
-        overlays.clear();
-        gateViews.clear();
-        blobShadows.clear();
-        blobShadows.flush();
+        root.setEnabled(false);
         particles.clear();
         damageNumbers.clear();
-        battlefield.setEnabled(false);
     }
 
     return { modelContainers, battlefield, overlays, gateViews, blobShadows, particles, damageNumbers, show, hide };

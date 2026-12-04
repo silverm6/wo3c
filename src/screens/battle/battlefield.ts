@@ -1,10 +1,10 @@
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createLighting, type Daylight } from '../../render/lighting';
 import { createProps, type PropId, type PropPlacement } from '../../render/props';
-import { createTerrain, hashNoise, patchNoise, type TileId } from '../../render/terrain';
+import { createTerrain, hashNoise, patchNoise, roadTile, tilePatch, wildTile, type TileId } from '../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
 import { clamp01, lerp, smoothstep } from '../../util/math';
 
@@ -17,11 +17,7 @@ const VIEW_HALF_WIDTH = FIELD_HALF_WIDTH + VIEW_MARGIN;
 const LANE_TILES = 7;
 const TILE_SIZE = (2 * FIELD_HALF_WIDTH) / LANE_TILES;
 const GROUND_TILES = 140;
-const PATCH_SIZE = 6;
 const TERRAIN_SEED = 7;
-const ROUGH_DIRT_ABOVE = 0.57;
-const ROCK_ABOVE = 0.66;
-const GRASS_ABOVE = 0.45;
 const BANK_START = FIELD_HALF_WIDTH + 0.7;
 const BANK_WOBBLE = 0.6;
 const BANK_WOBBLE_SIZE = 5;
@@ -89,9 +85,9 @@ function groundHeightAt(x: number, z: number) {
 }
 
 function tileAt(x: number, z: number): TileId {
-    const patch = patchNoise(x / PATCH_SIZE, z / PATCH_SIZE, TERRAIN_SEED);
+    const patch = tilePatch(x, z, TERRAIN_SEED);
     if (Math.abs(x) < FIELD_HALF_WIDTH) {
-        return patch > ROUGH_DIRT_ABOVE ? 'dirtRough' : 'dirt';
+        return roadTile(patch);
     }
 
     const rise = bankRise(x, z);
@@ -103,11 +99,7 @@ function tileAt(x: number, z: number): TileId {
         return patch > BANK_ROCK_ABOVE ? 'rock' : 'dirtGrass';
     }
 
-    if (patch > ROCK_ABOVE) {
-        return 'rock';
-    }
-
-    return patch > GRASS_ABOVE ? 'grass' : 'grassDark';
+    return wildTile(patch);
 }
 
 function pickVariant(variants: PropId[], roll: number) {
@@ -174,9 +166,9 @@ function scatterProps(surfaceHeightAt: (x: number, z: number) => number) {
     return placements;
 }
 
-export async function createBattlefield(scene: Scene) {
+export async function createBattlefield(root: TransformNode) {
+    const scene = root.getScene();
     const engine = scene.getEngine();
-    scene.clearColor = Color4.FromColor3(SKY_COLOR);
 
     const cameraPosition = Vector3.Zero();
     const camera = new TargetCamera('battle-camera', cameraPosition, scene);
@@ -186,8 +178,8 @@ export async function createBattlefield(scene: Scene) {
     camera.maxZ = 500;
     scene.activeCamera = camera;
 
-    const lighting = createLighting(scene);
-    const terrain = createTerrain(scene, {
+    const lighting = createLighting(root);
+    const terrain = createTerrain(root, {
         name: 'battle-ground',
         columns: GROUND_TILES,
         rows: GROUND_TILES,
@@ -198,7 +190,7 @@ export async function createBattlefield(scene: Scene) {
         heightAt: groundHeightAt,
     });
     const placements = scatterProps(terrain.surfaceHeightAt);
-    const props = await createProps(scene, placements);
+    await createProps(root, placements);
 
     let fittedAspect = 0;
     let cameraRestY = 0;
@@ -246,18 +238,14 @@ export async function createBattlefield(scene: Scene) {
         lighting.apply(daylight);
     }
 
-    function setEnabled(enabled: boolean) {
-        terrain.setEnabled(enabled);
-        props.setEnabled(enabled);
-        lighting.setEnabled(enabled);
-        if (enabled) {
-            shakeTrauma = 0;
-            scene.clearColor = Color4.FromColor3(SKY_COLOR);
-            scene.activeCamera = camera;
-        }
+    function activate() {
+        shakeTrauma = 0;
+        scene.clearColor = Color4.FromColor3(SKY_COLOR);
+        scene.activeCamera = camera;
     }
 
+    activate();
     update(0);
 
-    return { shake, update, setDaylight, setEnabled };
+    return { shake, update, setDaylight, activate };
 }

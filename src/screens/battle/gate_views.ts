@@ -1,10 +1,10 @@
 import { Material } from '@babylonjs/core/Materials/material';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { createUnlitMaterial } from '../../render/materials';
 import { TERRAIN_ALPHA_INDEX } from '../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
 import { SQUAD_UNITS } from '../../rulebook/squad';
@@ -51,12 +51,12 @@ function gateOfferLabel(offer: GateOffer) {
 
 interface Panel {
     mesh: Mesh;
-    material: StandardMaterial;
+    material: Material;
     texture: DynamicTexture;
 }
 
-export function createGateViews(scene: Scene) {
-    const panels = [createPanel(scene), createPanel(scene)];
+export function createGateViews(root: TransformNode) {
+    const panels = [createPanel(root), createPanel(root)];
     let shownGate: Gate | undefined;
 
     function draw(game: Game, interpolation: number) {
@@ -93,7 +93,7 @@ export function createGateViews(scene: Scene) {
         }
     }
 
-    return { draw, warmUp, clear };
+    return { draw, warmUp };
 }
 
 function placePanel(panel: Panel, x: number, z: number, opacity: number) {
@@ -102,22 +102,19 @@ function placePanel(panel: Panel, x: number, z: number, opacity: number) {
     panel.mesh.setEnabled(true);
 }
 
-function createPanel(scene: Scene): Panel {
+function createPanel(root: TransformNode): Panel {
+    const scene = root.getScene();
     const texture = new DynamicTexture('gate', { width: TEXTURE_WIDTH, height: TEXTURE_HEIGHT }, scene, true);
     texture.hasAlpha = true;
-    const material = new StandardMaterial('gate', scene);
-    material.disableLighting = true;
-    material.diffuseColor = Color3.Black();
-    material.specularColor = Color3.Black();
-    material.emissiveTexture = texture;
-    material.opacityTexture = texture;
+    const material = createUnlitMaterial('gate', scene, texture);
+    material.useAlphaFromDiffuseTexture = true;
     material.transparencyMode = Material.MATERIAL_ALPHABLEND;
-    material.backFaceCulling = false;
     material.disableDepthWrite = true;
 
     const mesh = CreatePlane('gate', { width: PANEL_WIDTH, height: PANEL_HEIGHT }, scene);
     mesh.material = material;
     mesh.rotation.x = Math.PI / 2;
+    mesh.parent = root;
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX + 2;
     mesh.setEnabled(false);
 

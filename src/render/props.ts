@@ -1,7 +1,7 @@
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MATRIX_SIZE, writeInstanceMatrix } from './instance_batch';
 // TODO: props.glb holds Warcraft III doodads, pulled from a local install by `pnpm props` as placeholders.
 // Replace them with original art before the game is shared.
@@ -45,11 +45,10 @@ export interface PropPlacement {
     scale: number;
 }
 
-export async function createProps(scene: Scene, placements: PropPlacement[]) {
-    const container = await LoadAssetContainerAsync(propsUrl, scene);
+export async function createProps(root: TransformNode, placements: PropPlacement[]) {
+    const container = await LoadAssetContainerAsync(propsUrl, root.getScene());
     container.addAllToScene();
 
-    const meshes: Mesh[] = [];
     for (const prop of PROP_IDS) {
         const node =
             container.meshes.find((candidate) => candidate.name === prop) ??
@@ -72,21 +71,13 @@ export async function createProps(scene: Scene, placements: PropPlacement[]) {
 
         const mesh = Mesh.MergeMeshes(sources, true, true, undefined, false, true)!;
         mesh.name = `prop-${prop}`;
+        mesh.parent = root;
         placeInstances(mesh, propPlacements);
-        meshes.push(mesh);
     }
 
-    for (const root of container.rootNodes) {
-        root.dispose(false, false);
+    for (const node of container.rootNodes) {
+        node.dispose(false, false);
     }
-
-    function setEnabled(enabled: boolean) {
-        for (const mesh of meshes) {
-            mesh.setEnabled(enabled && mesh.thinInstanceCount > 0);
-        }
-    }
-
-    return { setEnabled };
 }
 
 function placeInstances(mesh: Mesh, placements: PropPlacement[]) {

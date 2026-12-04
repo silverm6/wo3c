@@ -1,22 +1,18 @@
 import { mountUi } from '../../ui/mount_ui';
 import type { ScreenContext } from '../../engine/screen';
-import { loadMenuBackdrop } from './backdrop';
+import { createMenuBackdrop, type LoadedArmy } from './backdrop';
 import { MainMenu } from './main_menu';
 
-export async function loadMenuScreen(context: ScreenContext, onPlay: () => void) {
-    const startBackdrop = await loadMenuBackdrop(context);
+export function createMenuScreen(context: ScreenContext, armies: LoadedArmy[], onPlay: () => void) {
+    const backdrop = createMenuBackdrop(context.scene, context.unitPool, armies);
+    const unmount = mountUi(context.uiRoot, () => <MainMenu sfx={context.sfx} onPlay={onPlay} />);
 
-    return () => {
-        const backdrop = startBackdrop();
-        const unmount = mountUi(context.uiRoot, () => <MainMenu sfx={context.sfx} onPlay={onPlay} />);
-
-        return {
-            tick: backdrop.tick,
-            render: backdrop.render,
-            dispose() {
-                unmount();
-                backdrop.dispose();
-            },
-        };
+    return {
+        tick: backdrop.tick,
+        render: backdrop.render,
+        dispose() {
+            unmount();
+            backdrop.dispose();
+        },
     };
 }

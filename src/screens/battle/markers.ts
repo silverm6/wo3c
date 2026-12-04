@@ -1,13 +1,13 @@
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { CAMERA_PITCH } from './battlefield';
 import { SIM_STEP_SECONDS } from '../../engine/loop';
 import { createGemMesh } from '../../render/gem';
 import { createInstanceBatch } from '../../render/instance_batch';
+import { createUnlitMaterial } from '../../render/materials';
 import { createMissiles } from '../../render/missiles';
 import { FLY_HEIGHT, ORB_POP_TIME } from '../../rulebook/rules';
 import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '../../sim/entities';
@@ -41,14 +41,13 @@ function barHeight(radius: number, flying: boolean) {
     return (flying ? FLY_HEIGHT : 0) + BAR_BASE_Y + radius * BAR_Y_PER_RADIUS;
 }
 
-export function createBattleOverlays(scene: Scene) {
-    const unlitMaterial = new StandardMaterial('marker-flat', scene);
-    unlitMaterial.disableLighting = true;
-    unlitMaterial.emissiveColor = WHITE;
-    unlitMaterial.backFaceCulling = false;
+export function createBattleOverlays(root: TransformNode) {
+    const scene = root.getScene();
+    const unlitMaterial = createUnlitMaterial('marker-flat', scene);
 
     function unlitBatch(mesh: Mesh, tilt = 0) {
         mesh.material = unlitMaterial;
+        mesh.parent = root;
 
         return createInstanceBatch(mesh, tilt);
     }
@@ -58,8 +57,9 @@ export function createBattleOverlays(scene: Scene) {
     const chestMesh = CreateSphere('chests', { diameter: 1, segments: 8 }, scene);
     const chests = unlitBatch(chestMesh);
     const gemMesh = createGemMesh('gems', ORB_COLORS.xp, scene);
+    gemMesh.parent = root;
     const gems = createInstanceBatch(gemMesh);
-    const missiles = createMissiles(scene);
+    const missiles = createMissiles(root);
     const batches = [bars, chests, gems];
     const fillLiftY = Math.sin(CAMERA_PITCH) * BAR_FILL_LIFT;
     const fillLiftZ = -Math.cos(CAMERA_PITCH) * BAR_FILL_LIFT;
@@ -178,14 +178,5 @@ export function createBattleOverlays(scene: Scene) {
         missiles.warmUp(y, z);
     }
 
-    function clear() {
-        for (const batch of batches) {
-            batch.clear();
-            batch.flush();
-        }
-        missiles.clear();
-        missiles.flush();
-    }
-
-    return { draw, warmUp, clear };
+    return { draw, warmUp };
 }

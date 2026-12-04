@@ -1,5 +1,5 @@
 import './loading_screen.css';
-import { createSignal, type Accessor } from 'solid-js';
+import { createSignal } from 'solid-js';
 import { mountUi } from './mount_ui';
 
 export type LoadPhase = 'models' | 'animations' | 'shaders';
@@ -9,52 +9,40 @@ const PHASE_LABELS: { [Key in Exclude<LoadPhase, 'models'>]: string } = {
     shaders: 'Compiling shaders',
 };
 
-interface LoadingProgress {
-    phase: Accessor<LoadPhase>;
-    loaded: Accessor<number>;
-    total: Accessor<number>;
-}
+export function mountLoadingScreen(root: HTMLElement) {
+    const [phase, setPhase] = createSignal<LoadPhase>('models');
+    const [loaded, setLoaded] = createSignal(0);
+    const [total, setTotal] = createSignal(0);
+    const [finished, setFinished] = createSignal(false);
 
-interface LoadingScreenProps {
-    phase: LoadPhase;
-    loaded: number;
-    total: number;
-    finished: boolean;
-    onFadedOut: () => void;
-}
-
-function LoadingScreen(props: LoadingScreenProps) {
     function onFadeEnd(event: TransitionEvent) {
-        if (props.finished && event.target === event.currentTarget) {
-            props.onFadedOut();
+        if (finished() && event.target === event.currentTarget) {
+            unmount();
         }
     }
 
-    return (
-        <div class="overlay loading" classList={{ 'loading-done': props.finished }} onTransitionEnd={onFadeEnd}>
+    function label() {
+        const current = phase();
+        return current === 'models' ? `Loading models ${loaded()} / ${total()}` : PHASE_LABELS[current];
+    }
+
+    const unmount = mountUi(root, () => (
+        <div class="overlay loading" classList={{ 'loading-done': finished() }} onTransitionEnd={onFadeEnd}>
             <div class="loading-label" role="status">
-                {props.phase === 'models'
-                    ? `Loading models ${props.loaded} / ${props.total}`
-                    : PHASE_LABELS[props.phase]}
+                {label()}
             </div>
             <div class="loading-bar">
-                <div class="bar-fill" style={{ '--progress': props.total > 0 ? props.loaded / props.total : 0 }} />
+                <div class="bar-fill" style={{ '--progress': total() > 0 ? loaded() / total() : 0 }} />
             </div>
         </div>
-    );
-}
-
-export function mountLoadingScreen(root: HTMLElement, progress: LoadingProgress) {
-    const [finished, setDone] = createSignal(false);
-    const unmount = mountUi(root, () => (
-        <LoadingScreen
-            phase={progress.phase()}
-            loaded={progress.loaded()}
-            total={progress.total()}
-            finished={finished()}
-            onFadedOut={() => unmount()}
-        />
     ));
 
-    return () => setDone(true);
+    return {
+        setPhase,
+        setProgress(loadedCount: number, totalCount: number) {
+            setLoaded(loadedCount);
+            setTotal(totalCount);
+        },
+        finish: () => setFinished(true),
+    };
 }

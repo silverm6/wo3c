@@ -1,6 +1,5 @@
 import { Scene } from '@babylonjs/core/scene';
-import { createSignal } from 'solid-js';
-import { mountLoadingScreen, type LoadPhase } from './ui/loading_screen';
+import { mountLoadingScreen } from './ui/loading_screen';
 import { createBattleScreen } from './screens/battle/battle_screen';
 import { createBattleStage } from './screens/battle/battle_stage';
 import { createUnitLoader } from './render/unit_loader';
@@ -8,7 +7,8 @@ import { createUnitPool } from './render/unit_views';
 import { createEngine } from './engine/create_engine';
 import { startFixedStepLoop } from './engine/loop';
 import type { Screen, ScreenContext } from './engine/screen';
-import { loadMenuScreen } from './screens/menu/menu_screen';
+import { loadMenuArmies } from './screens/menu/backdrop';
+import { createMenuScreen } from './screens/menu/menu_screen';
 import { mountFpsDisplay } from './ui/fps_display';
 import { mountSoundControl } from './ui/sound_control';
 import { createAudioSettings } from './audio/audio_settings';
@@ -24,13 +24,9 @@ scene.skipPointerDownPicking = true;
 scene.skipPointerUpPicking = true;
 const audioOutput = createAudioOutput();
 const sfx = createSfx(audioOutput);
-const [loadPhase, setLoadPhase] = createSignal<LoadPhase>('models');
-const [modelsLoaded, setModelsLoaded] = createSignal(0);
-const [modelsTotal, setModelsTotal] = createSignal(0);
-const loadUnit = createUnitLoader(scene, (loaded, total) => {
-    setModelsLoaded(loaded);
-    setModelsTotal(total);
-});
+const hudRoot = document.getElementById('hud')!;
+const loading = mountLoadingScreen(hudRoot);
+const loadUnit = createUnitLoader(scene, loading.setProgress);
 const screenContext: ScreenContext = {
     scene,
     uiRoot: document.getElementById('ui')!,
@@ -38,39 +34,30 @@ const screenContext: ScreenContext = {
     unitPool: createUnitPool(scene),
     sfx,
 };
-const hudRoot = document.getElementById('hud')!;
-const finishLoading = mountLoadingScreen(hudRoot, { phase: loadPhase, loaded: modelsLoaded, total: modelsTotal });
 const updateFps = mountFpsDisplay(hudRoot);
 const audioSettings = createAudioSettings(audioOutput);
 mountSoundControl(hudRoot, audioSettings);
 
 let screen: Screen | undefined;
 
-async function showScreen(loading: Promise<() => Screen>) {
-    const createScreen = await loading;
-    screen?.dispose();
-    screen = createScreen();
-}
-
 function showMenu() {
-    return showScreen(loadMenuScreen(screenContext, startBattle));
+    screen?.dispose();
+    screen = createMenuScreen(screenContext, menuArmies, startBattle);
 }
 
 function startBattle() {
     screen?.dispose();
-    screen = createBattleScreen(screenContext, battleStage, {
-        onRestart: startBattle,
-        onExit: () => void showMenu(),
-    });
+    screen = createBattleScreen(screenContext, battleStage, { onRestart: startBattle, onExit: showMenu });
 }
 
-const menuLoading = loadMenuScreen(screenContext, startBattle);
+const menuArmiesLoading = loadMenuArmies(loadUnit);
 const sfxLoading = sfx.load();
-const battleStage = await createBattleStage(screenContext, setLoadPhase);
-const menuShowing = showScreen(menuLoading);
-await Promise.all([menuShowing, sfxLoading]);
+const battleStage = await createBattleStage(screenContext, loading.setPhase);
+const menuArmies = await menuArmiesLoading;
+showMenu();
+await sfxLoading;
 await scene.whenReadyAsync();
-finishLoading();
+loading.finish();
 
 createMusic(audioOutput);
 document.addEventListener('visibilitychange', () => audioOutput.setPaused(document.hidden));

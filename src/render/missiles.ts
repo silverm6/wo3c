@@ -1,10 +1,10 @@
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createInstanceBatch, type InstanceBatch } from './instance_batch';
+import { createUnlitMaterial } from './materials';
 import type { WeaponId } from '../rulebook/combat';
 
 interface MissileMesh {
@@ -41,7 +41,8 @@ const MISSILE_STYLES: { [Key in WeaponId]?: MissileStyle } = {
 
 const WHITE = Color3.White();
 
-export function createMissiles(scene: Scene) {
+export function createMissiles(root: TransformNode) {
+    const scene = root.getScene();
     const batches = new Map<WeaponId, InstanceBatch>();
 
     for (const weapon of Object.keys(MISSILE_STYLES) as WeaponId[]) {
@@ -58,12 +59,8 @@ export function createMissiles(scene: Scene) {
             samplingMode: alphaCutout ? Texture.NEAREST_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE,
         });
         texture.hasAlpha = alphaCutout;
-        const material = new StandardMaterial(`missile-${weapon}`, scene);
-        material.disableLighting = true;
-        material.emissiveColor = WHITE;
-        material.backFaceCulling = false;
-        material.diffuseTexture = texture;
-        mesh.material = material;
+        mesh.material = createUnlitMaterial(`missile-${weapon}`, scene, texture);
+        mesh.parent = root;
         const batch = createInstanceBatch(mesh);
         batches.set(weapon, batch);
     }

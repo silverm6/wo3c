@@ -254,7 +254,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     function reflectThorns(attacker: Unit, target: Unit, amount: number) {
         const { thorns } = target.stats;
         const meleeAttack = attacker.stats.projectileSpeed <= 0;
-        if (target.kind === 'squad' && attacker.kind === 'enemy' && meleeAttack && thorns > 0 && isAlive(attacker)) {
+        if (thorns > 0 && meleeAttack && isAlive(attacker)) {
             dealBonusDamage(target, attacker, amount * thorns);
         }
     }
@@ -282,7 +282,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
     function blastIfSlain(killer: Unit, target: Unit, wasAlive: boolean) {
         const { deathBurst } = killer.stats;
-        if (!wasAlive || isAlive(target) || target.kind !== 'enemy' || killer.kind !== 'squad' || deathBurst <= 0) {
+        if (deathBurst <= 0 || !wasAlive || isAlive(target)) {
             return;
         }
 
@@ -403,10 +403,11 @@ function stealLife(attacker: Unit, dealt: number) {
 }
 
 function executeIfLow(attacker: Unit, target: Unit) {
-    if (attacker.kind !== 'squad' || target.kind !== 'enemy' || target.definition.isBoss || !isAlive(target)) {
+    const { executeThreshold } = attacker.stats;
+    if (executeThreshold <= 0 || target.kind !== 'enemy' || target.definition.isBoss || !isAlive(target)) {
         return 0;
     }
-    if (target.hp >= target.stats.hp * attacker.stats.executeThreshold) {
+    if (target.hp >= target.stats.hp * executeThreshold) {
         return 0;
     }
 

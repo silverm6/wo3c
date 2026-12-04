@@ -1,11 +1,10 @@
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { Material } from '@babylonjs/core/Materials/material';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createInstanceBatch } from './instance_batch';
+import { createRadialTexture, createUnlitMaterial } from './materials';
 import { swapRemove } from '../util/swap_remove';
 
 interface Particle {
@@ -22,16 +21,12 @@ interface Particle {
     color: Color3;
 }
 
-interface Burst {
-    x: number;
-    y: number;
-    z: number;
+export interface BurstStyle {
     count: number;
     speed: number;
     upwardSpeed: number;
     size: number;
     lifetime: number;
-    color: Color3;
     isRing?: boolean;
 }
 
@@ -40,23 +35,26 @@ const DRAG = 2.5;
 const MAX_PARTICLES = 800;
 const GLOW_PIXELS = 64;
 
-export function createParticles(scene: Scene, tilt: number) {
-    const texture = createGlowTexture(scene);
-    const material = new StandardMaterial('particles', scene);
-    material.disableLighting = true;
-    material.emissiveColor = Color3.White();
-    material.diffuseTexture = texture;
+export function createParticles(root: TransformNode, tilt: number) {
+    const scene = root.getScene();
+    const texture = createRadialTexture('particle-glow', scene, GLOW_PIXELS, [
+        [0, '#ffffff'],
+        [0.25, '#bbbbbb'],
+        [1, '#000000'],
+    ]);
+    const material = createUnlitMaterial('particles', scene, texture);
     material.alphaMode = Constants.ALPHA_ADD;
     material.transparencyMode = Material.MATERIAL_ALPHABLEND;
-    material.backFaceCulling = false;
 
     const mesh = CreatePlane('particles', { size: 1 }, scene);
     mesh.material = material;
+    mesh.parent = root;
 
     const batch = createInstanceBatch(mesh, tilt);
     const particles: Particle[] = [];
 
-    function burst({ x, y, z, count, speed, upwardSpeed, size, lifetime, color, isRing = false }: Burst) {
+    function burst(style: BurstStyle, color: Color3, x: number, y: number, z: number) {
+        const { count, speed, upwardSpeed, size, lifetime, isRing = false } = style;
         for (let index = 0; index < count && particles.length < MAX_PARTICLES; index++) {
             const angle = (isRing ? index / count : Math.random()) * Math.PI * 2;
             const speedFactor = isRing ? 1 : 0.3 + Math.random() * 0.7;
@@ -109,26 +107,9 @@ export function createParticles(scene: Scene, tilt: number) {
 
     function clear() {
         particles.length = 0;
-        batch.clear();
-        batch.flush();
     }
 
     return { burst, update, drawGlow, flush: batch.flush, clear };
 }
 
 export type Particles = ReturnType<typeof createParticles>;
-
-function createGlowTexture(scene: Scene) {
-    const texture = new DynamicTexture('particle-glow', GLOW_PIXELS, scene, false);
-    const context = texture.getContext();
-    const half = GLOW_PIXELS / 2;
-    const gradient = context.createRadialGradient(half, half, 0, half, half, half);
-    gradient.addColorStop(0, '#ffffff');
-    gradient.addColorStop(0.25, '#bbbbbb');
-    gradient.addColorStop(1, '#000000');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, GLOW_PIXELS, GLOW_PIXELS);
-    texture.update();
-
-    return texture;
-}

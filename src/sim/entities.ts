@@ -147,19 +147,10 @@ export function damageUnit(unit: Unit, amount: number) {
     const { group } = unit;
     group.hp = Math.max(0, group.hp - amount);
     let living = countLiving(group);
-    if (living > 0 && group.hp <= (living - 1) * group.hpPerBody) {
-        unit.alive = false;
+    while (living > 0 && group.hp <= (living - 1) * group.hpPerBody) {
+        const victim = unit.alive ? unit : group.members.find((member) => member.alive)!;
+        victim.alive = false;
         living--;
-    }
-
-    for (const member of group.members) {
-        if (living === 0 || group.hp > (living - 1) * group.hpPerBody) {
-            break;
-        }
-        if (member.alive) {
-            member.alive = false;
-            living--;
-        }
     }
 }
 

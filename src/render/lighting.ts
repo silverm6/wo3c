@@ -2,7 +2,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { lerp } from '../util/math';
 
 export interface Daylight {
@@ -47,11 +47,13 @@ export function blendDaylight(from: Daylight, to: Daylight, amount: number, targ
     target.shadowOpacity = lerp(from.shadowOpacity, to.shadowOpacity, amount);
 }
 
-export function createLighting(scene: Scene) {
+export function createLighting(root: TransformNode) {
     const up = new Vector3(0, 1, 0);
-    const ambient = new HemisphericLight('ambient', up, scene);
+    const ambient = new HemisphericLight('ambient', up, root.getScene());
     const sunDirection = AFTERNOON.sunDirection.clone();
-    const sun = new DirectionalLight('sun', sunDirection, scene);
+    const sun = new DirectionalLight('sun', sunDirection, root.getScene());
+    ambient.parent = root;
+    sun.parent = root;
 
     function apply(daylight: Daylight) {
         ambient.intensity = daylight.ambientIntensity;
@@ -62,17 +64,7 @@ export function createLighting(scene: Scene) {
         sun.direction.copyFrom(daylight.sunDirection);
     }
 
-    function setEnabled(enabled: boolean) {
-        ambient.setEnabled(enabled);
-        sun.setEnabled(enabled);
-    }
-
-    function dispose() {
-        sun.dispose();
-        ambient.dispose();
-    }
-
     apply(AFTERNOON);
 
-    return { apply, setEnabled, dispose };
+    return { apply };
 }

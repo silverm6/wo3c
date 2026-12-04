@@ -1,11 +1,11 @@
 import { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
-import type { Scene } from '@babylonjs/core/scene';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createInstanceBatch } from './instance_batch';
 import { AFTERNOON, type Daylight } from './lighting';
+import { createRadialTexture } from './materials';
 import { TERRAIN_ALPHA_INDEX } from './terrain';
 
 const TEXTURE_PIXELS = 64;
@@ -25,8 +25,13 @@ function shadowSlope({ sunDirection }: Daylight) {
 
 const AFTERNOON_SLOPE = shadowSlope(AFTERNOON);
 
-export function createBlobShadows(scene: Scene) {
-    const texture = createBlobTexture(scene);
+export function createBlobShadows(root: TransformNode) {
+    const scene = root.getScene();
+    const texture = createRadialTexture('blob-shadow', scene, TEXTURE_PIXELS, [
+        [0, 'rgba(0, 0, 0, 1)'],
+        [0.45, 'rgba(0, 0, 0, 0.75)'],
+        [1, 'rgba(0, 0, 0, 0)'],
+    ]);
     const material = new StandardMaterial('blob-shadows', scene);
     material.disableLighting = true;
     material.diffuseColor = Color3.Black();
@@ -38,6 +43,7 @@ export function createBlobShadows(scene: Scene) {
     const mesh = CreateGround('blob-shadows', { width: 1, height: 1 }, scene);
     mesh.material = material;
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX + 1;
+    mesh.parent = root;
 
     const batch = createInstanceBatch(mesh);
     let sunX = 0;
@@ -74,29 +80,7 @@ export function createBlobShadows(scene: Scene) {
         );
     }
 
-    function dispose() {
-        mesh.dispose();
-        material.dispose();
-        texture.dispose();
-    }
-
-    return { followSun, add, clear: batch.clear, flush: batch.flush, dispose };
+    return { followSun, add, clear: batch.clear, flush: batch.flush };
 }
 
 export type BlobShadows = ReturnType<typeof createBlobShadows>;
-
-function createBlobTexture(scene: Scene) {
-    const texture = new DynamicTexture('blob-shadow', TEXTURE_PIXELS, scene, true);
-    const context = texture.getContext();
-    const half = TEXTURE_PIXELS / 2;
-    const gradient = context.createRadialGradient(half, half, 0, half, half, half);
-    gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
-    gradient.addColorStop(0.45, 'rgba(0, 0, 0, 0.75)');
-    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, TEXTURE_PIXELS, TEXTURE_PIXELS);
-    texture.hasAlpha = true;
-    texture.update();
-
-    return texture;
-}
