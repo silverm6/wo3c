@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ATTACK_SPEED_BONUS, attackRateMultiplier } from '../../rulebook/combat';
-import { UNIQUE_MAX_LEVEL, UNIT_MAX_LEVEL, xpToLevelUp } from '../../rulebook/upgrades';
+import { SQUAD_UNITS } from '../../rulebook/squad';
+import { PERKS, UNIQUE_MAX_LEVEL, UNIT_MAX_LEVEL, xpToLevelUp } from '../../rulebook/upgrades';
 import { createProgression, type Card } from '../progression';
 import { createRng } from '../rng';
 
@@ -75,5 +76,22 @@ describe('createProgression', () => {
 
         expect(owned.uniqueLevel).toBe(UNIQUE_MAX_LEVEL);
         expect(progression.unitStats(owned).critChance).toBeGreaterThan(base.critChance + 0.3);
+    });
+
+    it('scales the item cards of a unit type by its perk power', () => {
+        const rng = createRng(4);
+        const progression = createProgression(rng, { giants: 1 });
+        let found: Extract<Card, { kind: 'train' }> | undefined;
+        for (let pick = 0; pick < 40 && !found; pick++) {
+            progression.grantPicks(1);
+            const cards = progression.offeredCards ?? [];
+            found = cards.find((card): card is Extract<Card, { kind: 'train' }> => card.kind === 'train');
+            progression.chooseCard(0);
+        }
+
+        expect(found).toBeDefined();
+        const expected = PERKS[found!.perk].amount * found!.rarity.power * SQUAD_UNITS.giants.perkPower;
+        expect(SQUAD_UNITS.giants.perkPower).toBeLessThan(1);
+        expect(found!.amount).toBeCloseTo(expected);
     });
 });

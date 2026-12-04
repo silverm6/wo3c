@@ -19,11 +19,13 @@ export interface GateRules {
     offerWeight: number;
 }
 
+export type FormationLine = 'front' | 'back' | 'rear';
+
 export interface SquadUnitDefinition {
     name: string;
     model: ModelId;
     modelScale: number;
-    formationLine: 'front' | 'back';
+    formationLine: FormationLine;
     bodiesPerPick: number;
     gate: GateRules;
     attack: AttackKind;
@@ -31,13 +33,14 @@ export interface SquadUnitDefinition {
     stats: CombatStats;
     perkItemNames: { [Key in UnitPerk]?: string };
     perks: UnitPerk[];
+    perkPower: number;
     uniqueUpgrade: UniqueUpgrade;
 }
 
 type SquadUnitInput = UnitCombat &
     Pick<SquadUnitDefinition, 'perkItemNames' | 'uniqueUpgrade'> & {
         unit: Pick<SquadUnitDefinition, 'name' | 'model' | 'formationLine' | 'bodiesPerPick'> &
-            Partial<Pick<SquadUnitDefinition, 'modelScale'>>;
+            Partial<Pick<SquadUnitDefinition, 'modelScale' | 'perkPower'>>;
         gate?: Partial<GateRules>;
     };
 
@@ -47,6 +50,7 @@ function defineSquadUnit({ unit, gate, perkItemNames, uniqueUpgrade, ...combat }
 
     return {
         modelScale: 1,
+        perkPower: 1,
         ...unit,
         gate: gateRules,
         perkItemNames,
@@ -189,9 +193,15 @@ const squadUnits = {
         },
     }),
     giants: defineSquadUnit({
-        unit: { name: 'Rock Giants', model: 'rock_giant', formationLine: 'back', bodiesPerPick: 1 },
-        gate: { maxBodies: 1, canMultiply: false, offerWeight: 0.7 },
-        body: { hp: 315, armorType: 'fortified', armor: 2, radius: 0.8 },
+        unit: {
+            name: 'Rock Giants',
+            model: 'rock_giant',
+            formationLine: 'rear',
+            bodiesPerPick: 1,
+            perkPower: 0.65,
+        },
+        gate: { maxBodies: 1, canMultiply: false, offerWeight: 0.525 },
+        body: { hp: 220, armorType: 'fortified', armor: 2, radius: 0.8 },
         weapon: { attack: 'ranged', id: 'boulder', range: 6.5, projectileSpeed: 9 },
         hit: {
             damageType: 'siege',
@@ -208,9 +218,9 @@ const squadUnits = {
         },
         uniqueUpgrade: {
             name: 'War Club',
-            effect: '+25% damage, +20% splash radius',
+            effect: '+16% damage, +13% splash radius',
             flatBonus: {},
-            percentBonus: { damage: 0.25, splashRadius: 0.2 },
+            percentBonus: { damage: 0.16, splashRadius: 0.13 },
         },
     }),
 };

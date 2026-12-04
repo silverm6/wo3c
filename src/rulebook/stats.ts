@@ -18,6 +18,13 @@ const stats = {
     lifesteal: { label: 'life steal', format: 'percent' },
     regen: { label: 'health regen per second', format: 'percent' },
     slow: { label: 'slow on hit', format: 'percent' },
+    chain: { label: 'chance to arc lightning', format: 'percent' },
+    thorns: { label: 'damage reflected onto melee attackers', format: 'percent' },
+    burst: { label: 'of their health as a blast when enemies die', format: 'percent' },
+    execute: { label: 'health threshold to execute enemies', format: 'percent' },
+    multishot: { label: 'chance of an extra shot', format: 'percent' },
+    gates: { label: 'bodies from gates', format: 'percent' },
+    frenzy: { label: 'damage as a unit type loses health', format: 'percent' },
 } satisfies { [key: string]: StatDefinition };
 
 export type StatId = keyof typeof stats;

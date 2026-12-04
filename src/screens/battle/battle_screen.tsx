@@ -120,6 +120,8 @@ export function createBattleScreen(
                 unitViews.flash(event.target, event.target.kind === 'squad' ? SQUAD_FLASH : ENEMY_FLASH);
                 break;
             case 'fired':
+            case 'arced':
+            case 'blasted':
             case 'collected':
             case 'leveled':
             case 'passedGate':

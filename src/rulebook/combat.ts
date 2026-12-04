@@ -13,6 +13,12 @@ export const CRIT_MULTIPLIER = 2;
 export const STRIKE_SWING_FRACTION = 0.45;
 export const MAX_ATTACK_SPEED_BONUS = 1.5;
 export const MAX_PROJECTILE_BLOCK = 0.8;
+export const SPLASH_LIFESTEAL_SHARE = 0.25;
+export const CHAIN_DAMAGE_RATIO = 0.6;
+export const CHAIN_RANGE = 2.5;
+export const DEATH_BURST_RADIUS = 1.6;
+export const MAX_EXECUTE_THRESHOLD = 0.25;
+export const MULTISHOT_RANGE = 3;
 
 export interface CombatStats {
     hp: number;
@@ -38,6 +44,12 @@ export interface CombatStats {
     slowOnHit: number;
     regenRate: number;
     projectileBlock: number;
+    chainChance: number;
+    thorns: number;
+    deathBurst: number;
+    executeThreshold: number;
+    multishotChance: number;
+    frenzy: number;
 }
 
 const DEFAULT_MELEE_RANGE = 0.5;
@@ -61,6 +73,12 @@ const DEFAULT_COMBAT_STATS = {
     slowOnHit: 0,
     regenRate: 0,
     projectileBlock: 0,
+    chainChance: 0,
+    thorns: 0,
+    deathBurst: 0,
+    executeThreshold: 0,
+    multishotChance: 0,
+    frenzy: 0,
 } satisfies Partial<CombatStats>;
 
 export type AttackKind = 'melee' | 'ranged';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GATE_FIRST_AT, GATE_SPEED, MAX_SQUAD_BODIES } from '../../rulebook/gates';
+import { GATE_FIRST_AT, GATE_SPEED, MAX_SQUAD_BODIES, gateBodyCount } from '../../rulebook/gates';
+import { SQUAD_UNITS } from '../../rulebook/squad';
 import { SPAWN_Z, SQUAD_Z } from '../../rulebook/rules';
 import type { GateOffer, GateSide, SimEvent } from '../entities';
 import { createGates } from '../gates';
@@ -112,5 +113,15 @@ describe('level-up cards', () => {
         }
         expect(progression.units).toHaveLength(1);
         expect(progression.totalBodies).toBe(2);
+    });
+});
+
+describe('gateBodyCount', () => {
+    it('adds the gate bonus on top of the time growth, within the unit cap', () => {
+        const footmen = SQUAD_UNITS.footmen;
+        const giants = SQUAD_UNITS.giants;
+        expect(gateBodyCount(footmen.bodiesPerPick, footmen.gate, 0, 0)).toBe(2);
+        expect(gateBodyCount(footmen.bodiesPerPick, footmen.gate, 0, 0.5)).toBe(3);
+        expect(gateBodyCount(giants.bodiesPerPick, giants.gate, 600, 1)).toBe(1);
     });
 });

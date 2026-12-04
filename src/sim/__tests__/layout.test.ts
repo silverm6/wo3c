@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { layoutFormation } from '../formation';
+import { layoutFormation, type FormationMember } from '../formation';
 import { createSpatialGrid } from '../grid';
 
 describe('layoutFormation', () => {
-    const members = [
-        ...Array.from({ length: 7 }, () => ({ radius: 0.5, frontLine: true })),
-        ...Array.from({ length: 5 }, () => ({ radius: 0.3, frontLine: false })),
-    ];
+    const frontMembers = Array.from({ length: 7 }, (): FormationMember => ({ radius: 0.5, line: 'front' }));
+    const backMembers = Array.from({ length: 5 }, (): FormationMember => ({ radius: 0.3, line: 'back' }));
+    const members = [...frontMembers, ...backMembers];
     const { slots, halfWidth, depth } = layoutFormation(members, 4, 8);
 
     it('keeps every row inside the width and centred', () => {
@@ -38,6 +37,16 @@ describe('layoutFormation', () => {
         const reserveZs = reserve.map((slot) => slot.z);
         const backZs = back.map((slot) => slot.z);
         expect(Math.max(...reserveZs)).toBeLessThan(Math.min(...backZs));
+    });
+
+    it('puts the rear line behind every other row, reserve included', () => {
+        const rearMember: FormationMember = { radius: 0.8, line: 'rear' };
+        const withRear = [rearMember, ...members];
+        const crowded = layoutFormation(withRear, 4, 4).slots;
+        const rearZ = crowded[0]!.z;
+        const otherZs = crowded.slice(1).map((slot) => slot.z);
+        expect(rearZ).toBeLessThan(Math.min(...otherZs));
+        expect(crowded[0]!.frontRow).toBe(false);
     });
 
     it('does not overlap members', () => {

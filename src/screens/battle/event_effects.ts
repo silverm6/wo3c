@@ -34,6 +34,10 @@ const ENEMY_BURST_COLOR = new Color3(1, 0.4, 0.15);
 const BOSS_BURST_COLOR = new Color3(1, 0.55, 0.9);
 const SQUAD_BURST_COLOR = new Color3(0.5, 0.75, 1);
 const LEVEL_UP_COLOR = new Color3(1, 0.82, 0.3);
+const LIGHTNING_COLOR = new Color3(0.55, 0.8, 1);
+const BLAST_COLOR = new Color3(1, 0.5, 0.15);
+const LIGHTNING_Y = 0.8;
+const BLAST_RING_SPEED_PER_RADIUS = 4;
 
 const PICKUP_GLOW_DURATION = 0.2;
 const PICKUP_GLOW_SIZE = 0.5;
@@ -124,6 +128,26 @@ export function createEventEffects({ particles, damageNumbers, sfx, shake, squad
         particles.burst({ x, y: 0.15, z, count, speed, upwardSpeed: 0, size: 0.6, lifetime, color, isRing: true });
     }
 
+    function onArc(from: Unit, to: Unit) {
+        for (const unit of [from, to]) {
+            particles.burst({
+                x: unit.x,
+                y: LIGHTNING_Y,
+                z: unit.z,
+                count: 8,
+                speed: 6,
+                upwardSpeed: 3,
+                size: 0.25,
+                lifetime: 0.25,
+                color: LIGHTNING_COLOR,
+            });
+        }
+    }
+
+    function onBlast(x: number, z: number, radius: number) {
+        burstRing(x, z, 24, radius * BLAST_RING_SPEED_PER_RADIUS, 0.4, BLAST_COLOR);
+    }
+
     function onLevelUp() {
         const x = squadX();
         burstRing(x, SQUAD_Z, 40, 9, 0.8, LEVEL_UP_COLOR);
@@ -186,6 +210,12 @@ export function createEventEffects({ particles, damageNumbers, sfx, shake, squad
                 break;
             case 'fired':
                 onFired(event.unit);
+                break;
+            case 'arced':
+                onArc(event.from, event.to);
+                break;
+            case 'blasted':
+                onBlast(event.x, event.z, event.radius);
                 break;
             case 'spawned':
             case 'attacked':

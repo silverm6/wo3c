@@ -1,5 +1,5 @@
 import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '../rulebook/rules';
-import { SQUAD_UNIT_IDS } from '../rulebook/squad';
+import { SQUAD_UNIT_IDS, type FormationLine } from '../rulebook/squad';
 import type { Combat } from './combat';
 import { groupMaxHp, countLiving, type Emit, type GateSide, type SquadGroup, type SquadMember } from './entities';
 import { layoutFormation } from './formation';
@@ -68,7 +68,7 @@ export function createSquad(progression: Progression, emit: Emit) {
         const membersByRank = members.toSorted((first, second) => formationRank(first) - formationRank(second));
         const bodies = membersByRank.map((member) => ({
             radius: member.stats.radius,
-            frontLine: member.ownedUnit.definition.formationLine === 'front',
+            line: member.ownedUnit.definition.formationLine,
         }));
         const formation = layoutFormation(bodies, FORMATION_WIDTH, FIELD_HALF_WIDTH * 2);
         membersByRank.forEach((member, index) => {
@@ -180,9 +180,11 @@ function attackReach(member: SquadMember) {
     return member.ownedUnit.definition.attack === 'ranged' ? range - member.slotZ : range;
 }
 
+const LINE_ORDER: { [Line in FormationLine]: number } = { front: 0, back: 1, rear: 2 };
+
 function formationRank(member: SquadMember) {
     return (
-        (member.ownedUnit.definition.formationLine === 'front' ? 0 : SQUAD_UNIT_IDS.length) +
+        LINE_ORDER[member.ownedUnit.definition.formationLine] * SQUAD_UNIT_IDS.length +
         SQUAD_UNIT_IDS.indexOf(member.ownedUnit.id)
     );
 }

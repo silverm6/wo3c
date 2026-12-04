@@ -28,7 +28,7 @@ export function createGates(rng: Rng, progression: Progression, emit: Emit) {
         for (const unit of SQUAD_UNIT_IDS) {
             const owned = progression.ownedUnit(unit);
             const { bodiesPerPick, gate } = SQUAD_UNITS[unit];
-            const amount = gateBodyCount(bodiesPerPick, gate, time);
+            const amount = gateBodyCount(bodiesPerPick, gate, time, progression.globalBonus('gates'));
             if (!owned) {
                 if (progression.hasFreeUnitSlot) {
                     list.push({ kind: 'recruit', unit, amount });

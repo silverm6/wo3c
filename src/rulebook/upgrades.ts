@@ -49,6 +49,13 @@ const globalUpgrades = {
     chimes: { name: 'Scourge Bone Chimes', stat: 'lifesteal', amount: 0.03 },
     regeneration: { name: 'Ring of Regeneration', stat: 'regen', amount: 0.004 },
     frost: { name: 'Orb of Frost', stat: 'slow', amount: 0.06 },
+    lightning: { name: 'Orb of Lightning', stat: 'chain', amount: 0.08 },
+    barricades: { name: 'Spiked Barricades', stat: 'thorns', amount: 0.15 },
+    fire: { name: 'Orb of Fire', stat: 'burst', amount: 0.05 },
+    death: { name: 'Orb of Death', stat: 'execute', amount: 0.04 },
+    barrage: { name: 'Barrage', stat: 'multishot', amount: 0.1, only: 'ranged' },
+    callToArms: { name: 'Call to Arms', stat: 'gates', amount: 0.12 },
+    unholyFrenzy: { name: 'Unholy Frenzy', stat: 'frenzy', amount: 0.2 },
 } satisfies { [key: string]: GlobalUpgrade };
 
 export type GlobalUpgradeId = keyof typeof globalUpgrades;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { STRIKE_SWING_FRACTION, effectiveSwingTime } from '../../rulebook/combat';
+import {
+    CHAIN_DAMAGE_RATIO,
+    SPLASH_LIFESTEAL_SHARE,
+    STRIKE_SWING_FRACTION,
+    effectiveSwingTime,
+} from '../../rulebook/combat';
 import { enemyScaling } from '../../rulebook/difficulty';
 import { MAX_SQUAD_BODIES } from '../../rulebook/gates';
 import { ENEMIES } from '../../rulebook/enemies';
@@ -11,7 +16,7 @@ import {
     SPAWN_Z,
     SQUAD_Z,
 } from '../../rulebook/rules';
-import { moveByVelocity } from '../entities';
+import { groupMaxHp, moveByVelocity } from '../entities';
 import { SQUAD_UNITS, type SquadUnitId } from '../../rulebook/squad';
 import { createCombat } from '../combat';
 import type { Enemy, SimEvent } from '../entities';
@@ -270,6 +275,134 @@ describe('createCombat', () => {
 
         expect(hits).toHaveLength(0);
         expect(member.pendingStrike).toBeUndefined();
+    });
+
+    it('heals from splash at a reduced share, never more than the main hit heals', () => {
+        const { member, horde, combat, hits, fly } = setup('knights');
+        member.stats = { ...member.stats, lifesteal: 0.5 };
+        member.group.hp = 1;
+        horde.spawn('grunt', member.x, member.z + 1, EASY_SCALING, 1);
+        const primary = horde.enemies[0]!;
+        for (const [offsetX, offsetZ] of [
+            [0.5, 0],
+            [-0.5, 0],
+            [0, 0.5],
+            [0.4, 0.4],
+            [-0.4, 0.4],
+        ]) {
+            horde.spawn('grunt', primary.x + offsetX!, primary.z + offsetZ!, EASY_SCALING, 1);
+        }
+
+        combat.rebuildGrids();
+        combat.startAttack(member, primary);
+        fly(2);
+
+        const primaryDealt = hits.find((event) => event.target === primary)!.amount;
+        const splashHits = hits.filter((event) => event.target !== primary);
+        const splashDealt = splashHits.reduce((total, event) => total + event.amount, 0);
+        const expected = 0.5 * (primaryDealt + Math.min(splashDealt * SPLASH_LIFESTEAL_SHARE, primaryDealt));
+        expect(splashHits.length).toBeGreaterThan(3);
+        expect(member.group.hp - 1).toBeCloseTo(expected);
+        expect(member.group.hp - 1).toBeLessThanOrEqual(0.5 * primaryDealt * 2 + 1e-9);
+    });
+
+    it('reflects part of a melee hit back onto the attacker', () => {
+        const { member, horde, combat, hits, fly } = setup('footmen');
+        member.stats = { ...member.stats, thorns: 0.5 };
+        horde.spawn('grunt', member.x, member.z + 0.8, EASY_SCALING, 1);
+        const grunt = horde.enemies[0]!;
+        combat.rebuildGrids();
+        combat.startAttack(grunt, member);
+        fly(2);
+
+        const taken = hits.find((event) => event.target === member)!.amount;
+        const reflected = hits.find((event) => event.target === grunt)!.amount;
+        expect(reflected).toBeCloseTo(taken * 0.5);
+    });
+
+    it('executes a wounded enemy below the threshold but never a boss', () => {
+        const { squad, horde, combat, fly } = setup('footmen');
+        const [first, second] = squad.members;
+        for (const footman of squad.members) {
+            footman.stats = { ...footman.stats, executeThreshold: 0.25 };
+        }
+        horde.spawn('abomination', first!.x, first!.z + 1, EASY_SCALING, 1);
+        horde.spawn('pit_lord', second!.x + 3, second!.z + 1, EASY_SCALING, 2);
+        const [abomination, boss] = horde.enemies;
+        abomination!.hp = abomination!.stats.hp * 0.2;
+        boss!.hp = boss!.stats.hp * 0.05;
+        const bossHpBefore = boss!.hp;
+
+        combat.rebuildGrids();
+        combat.startAttack(first!, abomination!);
+        combat.startAttack(second!, boss!);
+        fly(2);
+
+        expect(abomination!.hp).toBeLessThanOrEqual(0);
+        expect(boss!.hp).toBeGreaterThan(0);
+        expect(boss!.hp).toBeLessThan(bossHpBefore);
+    });
+
+    it('blasts nearby enemies when an enemy is slain', () => {
+        const { member, horde, combat, fly } = setup('footmen');
+        member.stats = { ...member.stats, deathBurst: 0.5 };
+        horde.spawn('grunt', member.x, member.z + 1, EASY_SCALING, 1);
+        horde.spawn('abomination', member.x + 1, member.z + 1, EASY_SCALING, 1);
+        horde.spawn('abomination', member.x + 5, member.z + 1, EASY_SCALING, 1);
+        const [slain, near, far] = horde.enemies;
+        slain!.hp = 1;
+        const nearHp = near!.hp;
+        const farHp = far!.hp;
+
+        combat.rebuildGrids();
+        combat.startAttack(member, slain!);
+        fly(2);
+
+        expect(near!.hp).toBeCloseTo(nearHp - slain!.stats.hp * 0.5);
+        expect(far!.hp).toBe(farHp);
+    });
+
+    it('arcs lightning from the target to a nearby enemy', () => {
+        const { member, horde, combat, hits, fly } = setup('footmen');
+        member.stats = { ...member.stats, chainChance: 1 };
+        horde.spawn('abomination', member.x, member.z + 1, EASY_SCALING, 1);
+        horde.spawn('abomination', member.x + 1.5, member.z + 1, EASY_SCALING, 1);
+        const neighbor = horde.enemies[1]!;
+
+        combat.rebuildGrids();
+        combat.startAttack(member, horde.enemies[0]!);
+        fly(2);
+
+        const arc = hits.find((event) => event.target === neighbor)!;
+        expect(arc.amount).toBeCloseTo(member.stats.damage * CHAIN_DAMAGE_RATIO);
+    });
+
+    it('fires an extra shot at an enemy near the target', () => {
+        const { member, horde, combat, hits, fly } = setup('archers');
+        member.stats = { ...member.stats, multishotChance: 1 };
+        horde.spawn('abomination', 0, 5, EASY_SCALING, 1);
+        horde.spawn('abomination', 1.5, 5, EASY_SCALING, 1);
+
+        combat.rebuildGrids();
+        combat.startAttack(member, horde.enemies[0]!);
+        fly(2);
+
+        const hitTargets = hits.map((event) => event.target);
+        const uniqueHitTargets = new Set(hitTargets);
+        const both = new Set(horde.enemies);
+        expect(uniqueHitTargets).toEqual(both);
+    });
+
+    it('hits harder as the unit type loses health', () => {
+        const { member, horde, combat } = setup('footmen');
+        member.stats = { ...member.stats, frenzy: 1 };
+        horde.spawn('abomination', member.x, member.z + 1, EASY_SCALING, 1);
+        member.group.hp = groupMaxHp(member.group) / 2;
+
+        combat.rebuildGrids();
+        combat.startAttack(member, horde.enemies[0]!);
+
+        expect(member.pendingStrike!.damage).toBeCloseTo(member.stats.damage * 1.5);
     });
 
     it('lets melee units target flyers', () => {

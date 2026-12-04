@@ -1,8 +1,9 @@
 import { FORMATION_GAP } from '../rulebook/rules';
+import type { FormationLine } from '../rulebook/squad';
 
 export interface FormationMember {
     radius: number;
-    frontLine: boolean;
+    line: FormationLine;
 }
 
 export interface Slot {
@@ -11,7 +12,7 @@ export interface Slot {
     frontRow: boolean;
 }
 
-type RowGroup = 'front' | 'back' | 'reserve';
+type RowGroup = 'front' | 'back' | 'reserve' | 'rear';
 
 interface Row {
     group: RowGroup;
@@ -24,6 +25,7 @@ export function layoutFormation(members: FormationMember[], maxWidth: number, ma
     const rows: Row[] = [];
     const back: number[] = [];
     const reserve: number[] = [];
+    const rear: number[] = [];
 
     function rowWidthWith(row: Row, index: number) {
         return row.width + FORMATION_GAP + members[index]!.radius * 2;
@@ -53,8 +55,12 @@ export function layoutFormation(members: FormationMember[], maxWidth: number, ma
     }
 
     members.forEach((member, index) => {
-        if (!member.frontLine) {
+        if (member.line === 'back') {
             back.push(index);
+            return;
+        }
+        if (member.line === 'rear') {
+            rear.push(index);
             return;
         }
 
@@ -67,6 +73,7 @@ export function layoutFormation(members: FormationMember[], maxWidth: number, ma
     });
     fillRows(back, 'back');
     fillRows(reserve, 'reserve');
+    fillRows(rear, 'rear');
 
     const slots: Slot[] = Array.from({ length: members.length }, () => ({ x: 0, z: 0, frontRow: false }));
     let halfWidth = 0;

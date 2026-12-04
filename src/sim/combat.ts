@@ -1,9 +1,20 @@
-import { CRIT_MULTIPLIER, MAX_PROJECTILE_BLOCK, STRIKE_SWING_FRACTION, effectiveSwingTime } from '../rulebook/combat';
+import {
+    CHAIN_DAMAGE_RATIO,
+    CHAIN_RANGE,
+    CRIT_MULTIPLIER,
+    DEATH_BURST_RADIUS,
+    MAX_PROJECTILE_BLOCK,
+    MULTISHOT_RANGE,
+    SPLASH_LIFESTEAL_SHARE,
+    STRIKE_SWING_FRACTION,
+    effectiveSwingTime,
+} from '../rulebook/combat';
 import { BOUNCE_FALLOFF, BOUNCE_RANGE, RETARGET_RANGE, SLOW_DURATION } from '../rulebook/rules';
 import { damageAfterArmor } from './damage';
 import {
     isAlive,
     MAX_UNIT_RADIUS,
+    groupMaxHp,
     healUnit,
     damageUnit,
     type Aim,
@@ -57,6 +68,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     const projectiles: Projectile[] = [];
     const nearbyScratch: Unit[] = [];
     const splashScratch: Unit[] = [];
+    const chainScratch: Unit[] = [];
 
     function rebuildGrids() {
         grids.squad.rebuild(squad);
@@ -98,7 +110,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     function startAttack(source: Unit, target: Unit) {
         const { stats } = source;
         const crit = rng.next() < stats.critChance;
-        const damage = stats.damage * (crit ? CRIT_MULTIPLIER : 1);
+        const frenzyBonus = source.kind === 'squad' ? stats.frenzy * missingHealthShare(source) : 0;
+        const damage = stats.damage * (crit ? CRIT_MULTIPLIER : 1) * (1 + frenzyBonus);
         const swingTime = effectiveSwingTime(stats);
         source.cooldownLeft = stats.attackCooldown;
         source.pendingStrike = {
@@ -142,18 +155,39 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
         updateAim(source, aim);
         emit({ kind: 'fired', unit: source });
+        launchProjectile(source, aim, damage, crit);
+        if (stats.multishotChance > 0 && rng.next() < stats.multishotChance) {
+            fireExtraShot(source, aim, damage, crit);
+        }
+    }
+
+    function fireExtraShot(source: Unit, aim: Aim, damage: number, crit: boolean) {
+        const skip = new Set<Unit>();
+        if (aim.target) {
+            skip.add(aim.target);
+        }
+
+        const extraTarget = closestFoe(source, aim.x, aim.z, MULTISHOT_RANGE, skip);
+        if (extraTarget) {
+            launchProjectile(source, { target: extraTarget, x: extraTarget.x, z: extraTarget.z }, damage, crit);
+        }
+    }
+
+    function launchProjectile(source: Unit, aim: Aim, damage: number, crit: boolean) {
+        const { stats } = source;
         const straight = stats.pierceCount > 0;
         const speed = stats.projectileSpeed;
         const deltaX = aim.x - source.x;
         const deltaZ = aim.z - source.z;
         const length = Math.hypot(deltaX, deltaZ);
         const distance = length === 0 ? 1 : length;
+        const alreadyHit = new Set<Unit>();
         projectiles.push({
             source,
             crit,
             straight,
             speed,
-            alreadyHit: new Set(),
+            alreadyHit,
             aim,
             x: source.x,
             z: source.z,
@@ -177,38 +211,100 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         z: number,
     ) {
         const { stats } = source;
+        let primaryDealt = 0;
+        let splashDealt = 0;
         if (primary) {
-            applyHit(source, primary, damage, crit);
+            primaryDealt = applyHit(source, primary, damage, crit);
+            arcLightning(source, primary, damage);
         }
-        if (stats.splashRadius <= 0 || stats.splashDamageRatio <= 0) {
-            return;
-        }
-
-        for (const candidate of foeGrid(source).findNear(x, z, stats.splashRadius + MAX_UNIT_RADIUS, splashScratch)) {
-            if (
-                candidate !== primary &&
-                isAlive(candidate) &&
-                Math.hypot(candidate.x - x, candidate.z - z) - candidate.stats.radius <= stats.splashRadius
-            ) {
-                applyHit(source, candidate, damage * stats.splashDamageRatio, crit);
+        if (stats.splashRadius > 0 && stats.splashDamageRatio > 0) {
+            const reach = stats.splashRadius + MAX_UNIT_RADIUS;
+            for (const candidate of foeGrid(source).findNear(x, z, reach, splashScratch)) {
+                if (
+                    candidate !== primary &&
+                    isAlive(candidate) &&
+                    Math.hypot(candidate.x - x, candidate.z - z) - candidate.stats.radius <= stats.splashRadius
+                ) {
+                    splashDealt += applyHit(source, candidate, damage * stats.splashDamageRatio, crit);
+                }
             }
         }
+
+        const splashHealed = Math.min(splashDealt * SPLASH_LIFESTEAL_SHARE, primaryDealt);
+        stealLife(source, primaryDealt + splashHealed);
     }
 
     function applyHit(attacker: Unit, target: Unit, rawDamage: number, crit: boolean) {
         const blockedFraction =
             attacker.stats.projectileSpeed > 0 ? Math.min(MAX_PROJECTILE_BLOCK, target.stats.projectileBlock) : 0;
-        const amount = damageAfterArmor(rawDamage, attacker.stats, target.stats) * (1 - blockedFraction);
-        const { lifesteal, slowOnHit } = attacker.stats;
-        damageUnit(target, amount);
-        if (lifesteal > 0 && isAlive(attacker)) {
-            healUnit(attacker, amount * lifesteal);
-        }
+        const wasAlive = isAlive(target);
+        const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats) * (1 - blockedFraction);
+        damageUnit(target, dealt);
+        const amount = dealt + executeIfLow(attacker, target);
+        const { slowOnHit } = attacker.stats;
         if (slowOnHit > 0 && target.kind === 'enemy') {
             target.slowAmount = Math.min(MAX_SLOW, slowOnHit);
             target.slowTimeLeft = SLOW_DURATION;
         }
         emit({ kind: 'hit', target, attacker, amount, crit });
+        reflectThorns(attacker, target, amount);
+        blastIfSlain(attacker, target, wasAlive);
+
+        return amount;
+    }
+
+    function reflectThorns(attacker: Unit, target: Unit, amount: number) {
+        const { thorns } = target.stats;
+        const meleeAttack = attacker.stats.projectileSpeed <= 0;
+        if (target.kind === 'squad' && attacker.kind === 'enemy' && meleeAttack && thorns > 0 && isAlive(attacker)) {
+            dealBonusDamage(target, attacker, amount * thorns);
+        }
+    }
+
+    function arcLightning(source: Unit, primary: Unit, damage: number) {
+        const { chainChance } = source.stats;
+        if (chainChance <= 0 || rng.next() >= chainChance) {
+            return;
+        }
+
+        let closest: Unit | undefined;
+        let closestDistance = Infinity;
+        for (const candidate of foeGrid(source).findNear(primary.x, primary.z, CHAIN_RANGE, chainScratch)) {
+            const distance = Math.hypot(candidate.x - primary.x, candidate.z - primary.z);
+            if (candidate !== primary && isAlive(candidate) && distance <= CHAIN_RANGE && distance < closestDistance) {
+                closest = candidate;
+                closestDistance = distance;
+            }
+        }
+        if (closest) {
+            emit({ kind: 'arced', from: primary, to: closest });
+            dealBonusDamage(source, closest, damage * CHAIN_DAMAGE_RATIO);
+        }
+    }
+
+    function blastIfSlain(killer: Unit, target: Unit, wasAlive: boolean) {
+        const { deathBurst } = killer.stats;
+        if (!wasAlive || isAlive(target) || target.kind !== 'enemy' || killer.kind !== 'squad' || deathBurst <= 0) {
+            return;
+        }
+
+        const blast = target.stats.hp * deathBurst;
+        const victims: Unit[] = [];
+        foeGrid(killer).findNear(target.x, target.z, DEATH_BURST_RADIUS + MAX_UNIT_RADIUS, victims);
+        emit({ kind: 'blasted', x: target.x, z: target.z, radius: DEATH_BURST_RADIUS });
+        for (const victim of victims) {
+            const distance = Math.hypot(victim.x - target.x, victim.z - target.z) - victim.stats.radius;
+            if (victim !== target && isAlive(victim) && distance <= DEATH_BURST_RADIUS) {
+                dealBonusDamage(killer, victim, blast);
+            }
+        }
+    }
+
+    function dealBonusDamage(source: Unit, target: Unit, amount: number) {
+        const wasAlive = isAlive(target);
+        damageUnit(target, amount);
+        emit({ kind: 'hit', target, attacker: source, amount, crit: false });
+        blastIfSlain(source, target, wasAlive);
     }
 
     function tickProjectiles(deltaTime: number) {
@@ -296,3 +392,30 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 }
 
 export type Combat = ReturnType<typeof createCombat>;
+
+function missingHealthShare(member: SquadMember) {
+    const maxHp = groupMaxHp(member.group);
+
+    return maxHp > 0 ? 1 - member.group.hp / maxHp : 0;
+}
+
+function stealLife(attacker: Unit, dealt: number) {
+    const { lifesteal } = attacker.stats;
+    if (lifesteal > 0 && dealt > 0 && isAlive(attacker)) {
+        healUnit(attacker, dealt * lifesteal);
+    }
+}
+
+function executeIfLow(attacker: Unit, target: Unit) {
+    if (attacker.kind !== 'squad' || target.kind !== 'enemy' || target.definition.isBoss || !isAlive(target)) {
+        return 0;
+    }
+    if (target.hp >= target.stats.hp * attacker.stats.executeThreshold) {
+        return 0;
+    }
+
+    const remaining = target.hp;
+    damageUnit(target, remaining);
+
+    return remaining;
+}

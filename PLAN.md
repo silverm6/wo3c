@@ -7,6 +7,7 @@ along the bottom. Survive as long as you can and chase a high score. The run end
 
 - **Squad:** sits near the bottom in formation, melee in front and ranged behind. Melee units only stand in the
   first row; any that do not fit wait in reserve behind the ranged rows and step forward when a front unit dies.
+  Rock Giants always stand in the last row, behind the reserve.
   The keyboard slides it left and right, and units attack whatever is in range on their own. Ranged range counts
   from the squad's front line, so deep rows still reach. Each unit type shares one health pool with one bar: every
   time the pool loses one body's worth, a body dies. Nothing revives a unit; only gates add bodies.
@@ -14,7 +15,8 @@ along the bottom. Survive as long as you can and chase a high score. The run end
   row, so the front line tanks for the rows behind. Ranged enemies stop at 85% of their range and shoot any unit.
 - **Gates:** every `GATE_INTERVAL` a gate scrolls down the lane, split into two halves with different offers: **+N**
   bodies of an owned type, **×2** an owned type, or **+N** of a new type while a unit slot is free. N grows with
-  time played, and a type's gate rules can cap N or rule out ×2 (Rock Giants come one at a time). The half the squad
+  time played, and a type's gate rules can cap N or rule out ×2 (Rock Giants come one at a time and are offered
+  rarely). Call to Arms adds to N. The half the squad
   stands in when the gate reaches the line is applied, so picking a gate means leaving the fight's best spot. No
   gates spawn while the squad is at `MAX_SQUAD_BODIES`.
 - **XP orbs:** a dying enemy pops out a gem that flies into the squad a moment later. Nothing is ever lost and
@@ -37,9 +39,17 @@ along the bottom. Survive as long as you can and chase a high score. The run end
   bodies have all died.
     - **Item for one unit type:** its own Warcraft III–named item per stat, never shared with another type.
     - **Item for the whole squad** ("Global"): a different item giving about half the per-unit amount. Health is
-      only ever raised per unit type.
+      only ever raised per unit type. Besides plain stats, some globals add a mechanic: Orb of Lightning (chance to
+      arc 60% of a hit to a nearby enemy), Spiked Barricades (reflect melee damage), Orb of Fire (slain enemies
+      blast their neighbours for a share of their health), Orb of Death (execute non-boss enemies below a health
+      threshold, capped at 25%), Barrage (ranged chance of an extra shot), Call to Arms (more bodies from gates)
+      and Unholy Frenzy (more damage as a unit type loses health). Their bonus damage never triggers life steal or
+      further procs, except that a blast kill can set off another blast.
     - **Unique upgrade** for one unit type, up to 3 times, offered once its items are maxed.
 - **Attack speed** has diminishing returns, `1 + 1.5 × bonus / (bonus + 1.5)`, capping at 2.5×.
+- **Life steal on splash:** splash hits heal at a quarter of the life steal rate, and one strike's splash never heals
+  more than its main hit.
+- **Rock Giants** are deliberately weak per pick: their items and War Club give 35% less than other types'.
 
 ## Counters
 

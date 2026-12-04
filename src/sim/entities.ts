@@ -100,6 +100,8 @@ export type SimEvent =
     | { kind: 'attacked'; attacker: Unit; target: Unit; swingTime: number }
     | { kind: 'fired'; unit: Unit }
     | { kind: 'hit'; target: Unit; attacker: Unit; amount: number; crit: boolean }
+    | { kind: 'arced'; from: Unit; to: Unit }
+    | { kind: 'blasted'; x: number; z: number; radius: number }
     | { kind: 'collected'; orb: Orb }
     | { kind: 'leveled'; level: number }
     | { kind: 'passedGate'; gate: Gate; side: GateSide; bodiesAdded: number }
