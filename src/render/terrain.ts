@@ -4,6 +4,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { lerp, smoothstep } from '../util/math';
 import atlas from '../../assets/terrain/atlas.json';
 // TODO: the tiles in assets/terrain are Warcraft III terrain textures, pulled from a local install by
 // `pnpm terrain` as placeholders. Replace them with original art before the game is shared.
@@ -63,14 +64,6 @@ function valueNoise(x: number, z: number, seed: number) {
     const far = lerp(hashNoise(cellX, cellZ + 1, seed), hashNoise(cellX + 1, cellZ + 1, seed), blendX);
 
     return lerp(near, far, blendZ);
-}
-
-export function smoothstep(value: number) {
-    return value * value * (3 - 2 * value);
-}
-
-export function lerp(from: number, to: number, amount: number) {
-    return from + (to - from) * amount;
 }
 
 export function createTerrain(scene: Scene, options: TerrainOptions) {

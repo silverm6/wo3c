@@ -16,6 +16,7 @@ import { CardPicker } from './card_picker';
 import { GameOver, type BattleResult } from './game_over';
 import { highScore, setHighScore } from './high_score';
 import { PauseMenu } from './pause_menu';
+import { createTimeOfDay } from './time_of_day';
 
 const SQUAD_HEADING = headingOf(0, 1);
 const ENEMY_HEADING = headingOf(0, -1);
@@ -44,6 +45,7 @@ export function createBattleScreen(
     });
     const game = createGame({ seed: Date.now(), onEvent: handleSimEvent });
     const { status, refresh: refreshStatus } = createBattleStatus(game);
+    const timeOfDay = createTimeOfDay();
     const [offeredCards, setOfferedCards] = createSignal<Card[]>();
     const [result, setResult] = createSignal<BattleResult>();
     const [pauseOpen, setPauseOpen] = createSignal(false);
@@ -141,6 +143,9 @@ export function createBattleScreen(
         scene.animationsEnabled = !paused;
         const frameTime = paused ? 0 : deltaTime;
         battlefield.update(frameTime);
+        const daylight = timeOfDay.daylightAt(game.time);
+        battlefield.setDaylight(daylight);
+        blobShadows.followSun(daylight);
         unitViews.update(paused ? 1 : interpolation, frameTime);
         overlays.draw(game, paused ? 1 : interpolation);
         gateViews.draw(game, paused ? 1 : interpolation);

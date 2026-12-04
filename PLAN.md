@@ -83,7 +83,9 @@ before the game is shared; each loader carries a TODO.
 6. **Crowd rendering** (started): pooled unit models and GPU-baked animations. Next, only if swarms still run slow:
    draw every copy of a unit type as thin instances of one mesh.
 7. **Polish** (started): XP gems are done. The battlefield has raised banks and rolling hills outside the flat lane,
-   with trees, rocks, grass tufts and battle debris scattered on them. Next: a proper chest pickup, and a battlefield
-   that changes during a run (lasting battle scars, light and tiles shifting with each boss).
+   with trees, rocks, grass tufts and battle debris scattered on them. The light follows the boss clock: afternoon,
+   then a low red dusk after the first boss and a blue night after the second, which lasts for the rest of the run,
+   with blob shadows following the sun. Next: a proper chest pickup, lasting battle scars, and tiles that shift with
+   each boss.
 
 Update the statuses here when a step moves.

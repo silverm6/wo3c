@@ -5,7 +5,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { Scene } from '@babylonjs/core/scene';
 import { createInstanceBatch } from './instance_batch';
-import { SUN_DIRECTION } from './lighting';
+import { AFTERNOON, type Daylight } from './lighting';
 import { TERRAIN_ALPHA_INDEX } from './terrain';
 
 const TEXTURE_PIXELS = 64;
@@ -17,9 +17,13 @@ const HEIGHT_SHIFT = 0.3;
 const HEIGHT_SHRINK = 0.12;
 const HEIGHT_FADE = 0.25;
 const SHADOW_COLOR = Color3.Black();
-const SUN_LENGTH = Math.hypot(SUN_DIRECTION.x, SUN_DIRECTION.z);
-const SUN_X = SUN_DIRECTION.x / SUN_LENGTH;
-const SUN_Z = SUN_DIRECTION.z / SUN_LENGTH;
+const LENGTH_SCALE = { min: 0.6, max: 2.4 };
+
+function shadowSlope({ sunDirection }: Daylight) {
+    return Math.hypot(sunDirection.x, sunDirection.z) / Math.max(Math.abs(sunDirection.y), Number.EPSILON);
+}
+
+const AFTERNOON_SLOPE = shadowSlope(AFTERNOON);
 
 export function createBlobShadows(scene: Scene) {
     const texture = createBlobTexture(scene);
@@ -37,21 +41,37 @@ export function createBlobShadows(scene: Scene) {
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX + 1;
 
     const batch = createInstanceBatch(mesh);
+    let sunX = 0;
+    let sunZ = 0;
+    let lengthScale = 1;
+    let opacityScale = 1;
+    followSun(AFTERNOON);
+
+    function followSun(daylight: Daylight) {
+        const { sunDirection } = daylight;
+        const horizontal = Math.max(Math.hypot(sunDirection.x, sunDirection.z), Number.EPSILON);
+        sunX = sunDirection.x / horizontal;
+        sunZ = sunDirection.z / horizontal;
+        const slope = shadowSlope(daylight) / AFTERNOON_SLOPE;
+        lengthScale = Math.min(LENGTH_SCALE.max, Math.max(LENGTH_SCALE.min, slope));
+        opacityScale = daylight.shadowOpacity;
+    }
 
     function add(x: number, z: number, radius: number, height: number, opacity: number) {
-        const sunOffset = radius * SUN_SHIFT + height * HEIGHT_SHIFT;
+        const sunOffset = (radius * SUN_SHIFT + height * HEIGHT_SHIFT) * lengthScale;
         const width = (2 * radius) / (1 + height * HEIGHT_SHRINK);
+        const stretch = 1 + (SUN_STRETCH - 1) * lengthScale;
         batch.addFacing(
-            x + SUN_X * sunOffset,
+            x + sunX * sunOffset,
             GROUND_LIFT,
-            z + SUN_Z * sunOffset,
+            z + sunZ * sunOffset,
             width,
             1,
-            width * SUN_STRETCH,
-            SUN_X,
-            SUN_Z,
+            width * stretch,
+            sunX,
+            sunZ,
             SHADOW_COLOR,
-            (BASE_OPACITY * opacity) / (1 + height * HEIGHT_FADE),
+            (BASE_OPACITY * opacity * opacityScale) / (1 + height * HEIGHT_FADE),
         );
     }
 
@@ -61,7 +81,7 @@ export function createBlobShadows(scene: Scene) {
         texture.dispose();
     }
 
-    return { add, clear: batch.clear, flush: batch.flush, dispose };
+    return { followSun, add, clear: batch.clear, flush: batch.flush, dispose };
 }
 
 export type BlobShadows = ReturnType<typeof createBlobShadows>;

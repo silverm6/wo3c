@@ -2,10 +2,11 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import { createLighting } from '../../render/lighting';
+import { createLighting, type Daylight } from '../../render/lighting';
 import { createProps, type PropId, type PropPlacement } from '../../render/props';
-import { createTerrain, hashNoise, lerp, patchNoise, smoothstep, type TileId } from '../../render/terrain';
+import { createTerrain, hashNoise, patchNoise, type TileId } from '../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
+import { clamp01, lerp, smoothstep } from '../../util/math';
 
 export const CAMERA_PITCH = 0.8;
 const CAMERA_FOV = 0.5;
@@ -77,7 +78,7 @@ function bankRise(x: number, z: number) {
     const wobble = patchNoise(z / BANK_WOBBLE_SIZE, side * BANK_SIDE_OFFSET, TERRAIN_SEED + 1);
     const distance = Math.abs(x) - BANK_START - wobble * BANK_WOBBLE;
 
-    return smoothstep(Math.min(1, Math.max(0, distance / BANK_WIDTH)));
+    return smoothstep(clamp01(distance / BANK_WIDTH));
 }
 
 function groundHeightAt(x: number, z: number) {
@@ -241,6 +242,10 @@ export async function createBattlefield(scene: Scene) {
         );
     }
 
+    function setDaylight(daylight: Daylight) {
+        lighting.apply(daylight);
+    }
+
     function setEnabled(enabled: boolean) {
         terrain.setEnabled(enabled);
         props.setEnabled(enabled);
@@ -254,5 +259,5 @@ export async function createBattlefield(scene: Scene) {
 
     update(0);
 
-    return { shake, update, setEnabled };
+    return { shake, update, setDaylight, setEnabled };
 }
