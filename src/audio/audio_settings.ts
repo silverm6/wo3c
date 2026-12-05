@@ -2,6 +2,8 @@ import { createSignal } from 'solid-js';
 import type { AudioOutput } from './audio_output';
 import { localStorageSignal } from '../util/local_storage_signal';
 
+export type AudioSettings = ReturnType<typeof createAudioSettings>;
+
 const DEFAULT_VOLUME = 1;
 
 export function createAudioSettings(output: AudioOutput) {
@@ -15,7 +17,8 @@ export function createAudioSettings(output: AudioOutput) {
     function setVolume(volume: number) {
         setSavedVolume(Math.min(1, Math.max(0, volume)));
         setMuted(false);
-        output.setVolume(audibleVolume());
+        const audible = audibleVolume();
+        output.setVolume(audible);
     }
 
     function toggleMuted() {
@@ -28,9 +31,8 @@ export function createAudioSettings(output: AudioOutput) {
         setVolume(savedVolume() === 0 ? DEFAULT_VOLUME : savedVolume());
     }
 
-    output.setVolume(audibleVolume());
+    const initialVolume = audibleVolume();
+    output.setVolume(initialVolume);
 
     return { audibleVolume, setVolume, toggleMuted };
 }
-
-export type AudioSettings = ReturnType<typeof createAudioSettings>;

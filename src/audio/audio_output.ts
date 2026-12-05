@@ -1,36 +1,44 @@
-const FULL_GAIN = 0.4;
+export type AudioOutput = ReturnType<typeof createAudioOutput>;
+
+const FULL_VOLUME_GAIN = 0.4;
 const VOLUME_GLIDE = 0.015;
 
 export function createAudioOutput() {
     const context = new AudioContext();
     const master = new GainNode(context, { gain: 0 });
-    const compressor = new DynamicsCompressorNode(context);
-    master.connect(compressor).connect(context.destination);
-    let paused = false;
+    // Stops clipping when many sounds play at once.
+    const limiter = new DynamicsCompressorNode(context, {
+        threshold: -6,
+        knee: 0,
+        ratio: 20,
+        attack: 0.001,
+        release: 0.1,
+    });
+    master.connect(limiter).connect(context.destination);
 
-    function isPaused() {
-        return paused;
-    }
-
-    function resume() {
-        if (!paused && context.state === 'suspended') {
+    // Browsers create the context suspended until the user interacts with the page (autoplay policy),
+    // and only a resume() called from inside a click or key press handler can start it.
+    function resumeIfSuspended() {
+        if (context.state === 'suspended') {
             void context.resume();
         }
     }
 
     function setVolume(volume: number) {
-        master.gain.setTargetAtTime(FULL_GAIN * volume ** 2, context.currentTime, VOLUME_GLIDE);
+        const gain = sliderToGain(volume);
+        master.gain.setTargetAtTime(gain, context.currentTime, VOLUME_GLIDE);
     }
 
-    function setPaused(next: boolean) {
-        paused = next;
-        void (paused ? context.suspend() : context.resume());
-    }
+    window.addEventListener('pointerdown', resumeIfSuspended);
+    window.addEventListener('keydown', resumeIfSuspended);
 
-    window.addEventListener('pointerdown', resume);
-    window.addEventListener('keydown', resume);
-
-    return { context, master, isPaused, setVolume, setPaused };
+    return { context, master, setVolume };
 }
 
-export type AudioOutput = ReturnType<typeof createAudioOutput>;
+// Ears hear volume unevenly, so squaring makes each part of the slider change loudness by a similar amount.
+// Full volume stops at 0.4 to leave room before many sounds playing at once add up and distort.
+function sliderToGain(sliderPosition: number) {
+    const sliderSquared = sliderPosition * sliderPosition;
+
+    return sliderSquared * FULL_VOLUME_GAIN;
+}

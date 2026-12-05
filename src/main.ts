@@ -16,57 +16,61 @@ import { createSfx } from './audio/sfx';
 import { createAudioOutput } from './audio/audio_output';
 import { createMusic } from './audio/music';
 
-const canvas = document.getElementById('game') as HTMLCanvasElement;
-const engine = createEngine(canvas);
-const scene = new Scene(engine);
-scene.skipPointerMovePicking = true;
-scene.skipPointerDownPicking = true;
-scene.skipPointerUpPicking = true;
-const audioOutput = createAudioOutput();
-const sfx = createSfx(audioOutput);
-const hudRoot = document.getElementById('hud')!;
-const loading = mountLoadingScreen(hudRoot);
-const loadUnit = createUnitLoader(scene, loading.setProgress);
-const screenContext: ScreenContext = {
-    scene,
-    uiRoot: document.getElementById('ui')!,
-    loadUnit,
-    unitPool: createUnitPool(scene),
-    sfx,
-};
-const updateFps = mountFpsDisplay(hudRoot);
-const audioSettings = createAudioSettings(audioOutput);
-mountSoundControl(hudRoot, audioSettings);
+async function start() {
+    const canvas = document.getElementById('game') as HTMLCanvasElement;
+    const engine = createEngine(canvas);
+    const scene = new Scene(engine);
 
-let screen: Screen | undefined;
+    const audioOutput = createAudioOutput();
+    const sfx = createSfx(audioOutput);
+    const audioSettings = createAudioSettings(audioOutput);
 
-function showMenu() {
-    screen?.dispose();
-    screen = createMenuScreen(screenContext, menuArmies, startBattle);
+    const hudRoot = document.getElementById('hud')!;
+    const loading = mountLoadingScreen(hudRoot);
+    const updateFps = mountFpsDisplay(hudRoot);
+    mountSoundControl(hudRoot, audioSettings);
+
+    const loadUnit = createUnitLoader(scene, loading.setProgress);
+    const screenContext: ScreenContext = {
+        scene,
+        uiRoot: document.getElementById('ui')!,
+        loadUnit,
+        unitPool: createUnitPool(scene),
+        sfx,
+    };
+
+    const menuArmiesLoading = loadMenuArmies(loadUnit);
+    const sfxLoading = sfx.load();
+    const battleStage = await createBattleStage(screenContext, loading.setPhase);
+    const menuArmies = await menuArmiesLoading;
+
+    let screen: Screen | undefined;
+
+    function showMenu() {
+        screen?.dispose();
+        screen = createMenuScreen(screenContext, menuArmies, startBattle);
+    }
+
+    function startBattle() {
+        screen?.dispose();
+        screen = createBattleScreen(screenContext, battleStage, { onRestart: startBattle, onExit: showMenu });
+    }
+
+    showMenu();
+    await sfxLoading;
+    await scene.whenReadyAsync();
+    loading.finish();
+
+    createMusic(audioOutput);
+
+    startFixedStepLoop(engine, {
+        tick: (deltaTime) => screen?.tick(deltaTime),
+        render: (interpolation, deltaTime) => {
+            screen?.render(interpolation, deltaTime);
+            scene.render();
+            updateFps(deltaTime);
+        },
+    });
 }
 
-function startBattle() {
-    screen?.dispose();
-    screen = createBattleScreen(screenContext, battleStage, { onRestart: startBattle, onExit: showMenu });
-}
-
-const menuArmiesLoading = loadMenuArmies(loadUnit);
-const sfxLoading = sfx.load();
-const battleStage = await createBattleStage(screenContext, loading.setPhase);
-const menuArmies = await menuArmiesLoading;
-showMenu();
-await sfxLoading;
-await scene.whenReadyAsync();
-loading.finish();
-
-createMusic(audioOutput);
-document.addEventListener('visibilitychange', () => audioOutput.setPaused(document.hidden));
-
-startFixedStepLoop(engine, {
-    tick: (deltaTime) => screen?.tick(deltaTime),
-    render: (interpolation, deltaTime) => {
-        screen?.render(interpolation, deltaTime);
-        scene.render();
-        updateFps(deltaTime);
-    },
-});
+await start();

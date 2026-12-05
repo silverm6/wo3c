@@ -7,8 +7,14 @@ interface SoundControlProps {
     audio: AudioSettings;
 }
 
+export function mountSoundControl(root: HTMLElement, audio: AudioSettings) {
+    render(() => <SoundControl audio={audio} />, root);
+}
+
 function SoundControl(props: SoundControlProps) {
-    const silent = () => props.audio.audibleVolume() === 0;
+    function silent() {
+        return props.audio.audibleVolume() === 0;
+    }
 
     return (
         <div class="sound-control">
@@ -38,8 +44,4 @@ function SoundControl(props: SoundControlProps) {
             </button>
         </div>
     );
-}
-
-export function mountSoundControl(root: HTMLElement, audio: AudioSettings) {
-    render(() => <SoundControl audio={audio} />, root);
 }
