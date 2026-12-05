@@ -2,7 +2,7 @@ import './battle_hud.css';
 import { createEffect, For, on } from 'solid-js';
 import { GLOBAL_UPGRADES } from '../../rulebook/upgrades';
 import type { BattleStatus } from './battle_status';
-import { formatScore, formatTime } from './format';
+import { describeGlobalUpgrade, formatScore, formatTime } from './format';
 import { globalUpgradeIcon } from './icons';
 
 interface BattleHudProps {
@@ -69,7 +69,13 @@ export function BattleHud(props: BattleHudProps) {
                         {(owned) => (
                             <div class="battle-upgrade" aria-label={GLOBAL_UPGRADES[owned.id].name}>
                                 <img src={globalUpgradeIcon(owned.id)} alt="" draggable={false} />
-                                <span>{owned.level}</span>
+                                <span class="battle-upgrade-level">{owned.level}</span>
+                                <div class="battle-upgrade-tooltip" role="tooltip">
+                                    <div class="battle-upgrade-name">{GLOBAL_UPGRADES[owned.id].name}</div>
+                                    <div class="battle-upgrade-total">
+                                        {describeGlobalUpgrade(owned.id, owned.bonus)}
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </For>

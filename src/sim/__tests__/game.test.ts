@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SQUAD_Z } from '../../rulebook/rules';
 import type { SimEvent } from '../entities';
-import { createGame } from '../game';
+import { xpToLevelUp } from '../../rulebook/upgrades';
+import { createGame, type Game } from '../game';
 
 const DT = 1 / 30;
 const FULL_GAME_TIMEOUT = 30_000;
@@ -30,6 +31,28 @@ describe('createGame', () => {
         expect(game.kills).toBeGreaterThan(0);
         expect(game.score).toBeGreaterThan(0);
         expect(game.progression.level).toBeGreaterThan(1);
+    });
+
+    it('turns every collected xp orb into progression xp', () => {
+        let expectedXp = 0;
+        const game: Game = createGame({
+            seed: 5,
+            onEvent: (event) => {
+                if (event.kind === 'collected' && event.orb.kind === 'xp') {
+                    const tome = game.progression.globalUpgrades.find((owned) => owned.id === 'tome');
+                    expectedXp += event.orb.amount * (1 + (tome?.bonus ?? 0));
+                }
+            },
+        });
+        for (let n = 0; n < 180 / DT && !game.defeated; n++) {
+            if (game.progression.offeredCards) {
+                game.chooseCard(0);
+            }
+            game.tick(DT);
+        }
+
+        expect(expectedXp).toBeGreaterThan(0);
+        expect(totalXp(game)).toBeCloseTo(expectedXp, 6);
     });
 
     it('reports every unit that enters and leaves the field', () => {
@@ -153,6 +176,15 @@ function play(seed: number, seconds: number) {
     }
 
     return { game, events };
+}
+
+function totalXp(game: Game) {
+    let total = game.progression.xp;
+    for (let level = 1; level < game.progression.level; level++) {
+        total += xpToLevelUp(level);
+    }
+
+    return total;
 }
 
 function count(events: SimEvent[], kind: SimEvent['kind'], unitKind: 'squad' | 'enemy') {

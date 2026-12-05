@@ -34,13 +34,6 @@ const PROP_IDS = [
     'grassTuft1',
     'grassTuft2',
     'grassTuft3',
-    'skullPile0',
-    'skullPile1',
-    'ribBones0',
-    'ribBones1',
-    'weapons',
-    'barricade0',
-    'barricade1',
 ] as const;
 
 export async function createProps(root: TransformNode, placements: PropPlacement[]) {

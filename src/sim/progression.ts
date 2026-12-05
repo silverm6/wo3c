@@ -118,6 +118,19 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return stats;
     }
 
+    function currentBonus(card: Card) {
+        switch (card.kind) {
+            case 'train': {
+                const owned = ownedUnit(card.unit)!;
+                return unitBonus(owned, card.perk);
+            }
+            case 'globalUpgrade':
+                return ownedGlobalUpgrade(card.upgrade)?.bonus ?? 0;
+            case 'heal':
+                return 0;
+        }
+    }
+
     function rollRarity() {
         return rng.pickWeighted(RARITIES, (rarity) => rarity.weight);
     }
@@ -285,6 +298,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         ownedUnit,
         unitStats,
         globalBonus,
+        currentBonus,
         enlist,
         addXp,
         grantPicks,

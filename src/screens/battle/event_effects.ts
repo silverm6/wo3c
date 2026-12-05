@@ -33,7 +33,7 @@ interface EventEffectsOptions {
     unitViews: UnitViews<Unit>;
     modelContainers: Map<ModelId, AssetContainer>;
     sfx: Sfx;
-    shake: (amount: number) => void;
+    shake: (amount: number, limit: number) => void;
     squadX: () => number;
 }
 
@@ -76,6 +76,9 @@ const SHAKE_CRIT = 0.06;
 const SHAKE_DEATH = 0.05;
 const SHAKE_SQUAD_DEATH = 0.3;
 const SHAKE_BOSS_DEATH = 0.8;
+const SHAKE_LIMIT_SMALL = 0.35;
+const SHAKE_LIMIT_SQUAD_DEATH = 0.6;
+const SHAKE_LIMIT_BOSS_DEATH = 1;
 
 export function createEventEffects(options: EventEffectsOptions) {
     const { particles, damageNumbers, bolts, unitViews, modelContainers, sfx, shake, squadX } = options;
@@ -116,7 +119,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         damageNumbers.add(target.x, y, target.z, amount, crit ? CRIT_HIT_NUMBER : ENEMY_HIT_NUMBER);
         sfx.play(crit ? 'crit' : impact);
         if (crit) {
-            shake(SHAKE_CRIT);
+            shake(SHAKE_CRIT, SHAKE_LIMIT_SMALL);
             particles.burst(CRIT_SPARKS, CRIT_SPARK_COLOR, target.x, y - radius, target.z);
         }
     }
@@ -129,7 +132,7 @@ export function createEventEffects(options: EventEffectsOptions) {
 
         if (unit.kind === 'squad') {
             particles.burst(SQUAD_DEATH_BURST, SQUAD_BURST_COLOR, unit.x, y, unit.z);
-            shake(SHAKE_SQUAD_DEATH);
+            shake(SHAKE_SQUAD_DEATH, SHAKE_LIMIT_SQUAD_DEATH);
             sfx.play(SQUAD_DEATH_SOUNDS[unit.ownedUnit.id]);
             return;
         }
@@ -137,7 +140,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         if (unit.definition.isBoss) {
             particles.burst(BOSS_DEATH_BURST, BOSS_BURST_COLOR, unit.x, y, unit.z);
             particles.burst(BOSS_DEATH_RING, BOSS_BURST_COLOR, unit.x, RING_Y, unit.z);
-            shake(SHAKE_BOSS_DEATH);
+            shake(SHAKE_BOSS_DEATH, SHAKE_LIMIT_BOSS_DEATH);
         } else {
             const style = {
                 count: Math.round(6 + radius * 12),
@@ -147,7 +150,7 @@ export function createEventEffects(options: EventEffectsOptions) {
                 lifetime: 0.5,
             };
             particles.burst(style, ENEMY_BURST_COLOR, unit.x, y, unit.z);
-            shake(SHAKE_DEATH);
+            shake(SHAKE_DEATH, SHAKE_LIMIT_SMALL);
         }
 
         sfx.play(ENEMY_DEATH_SOUNDS[unit.id]);

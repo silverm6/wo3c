@@ -13,6 +13,7 @@ export function mountLoadingScreen(root: HTMLElement) {
     const [phase, setPhase] = createSignal<LoadPhase>('models');
     const [loaded, setLoaded] = createSignal(0);
     const [total, setTotal] = createSignal(0);
+    const [filled, setFilled] = createSignal(false);
     const [finished, setFinished] = createSignal(false);
 
     function onFadeEnd(event: TransitionEvent) {
@@ -27,13 +28,23 @@ export function mountLoadingScreen(root: HTMLElement) {
         return current === 'models' ? `Loading models ${loaded()} / ${total()}` : PHASE_LABELS[current];
     }
 
+    function onFillEnd(event: TransitionEvent) {
+        if (event.propertyName === 'width' && progress() === 1) {
+            setFilled(true);
+        }
+    }
+
+    function progress() {
+        return total() > 0 ? loaded() / total() : 0;
+    }
+
     const unmount = mountUi(root, () => (
         <div class="overlay loading" classList={{ 'loading-done': finished() }} onTransitionEnd={onFadeEnd}>
             <div class="loading-label" role="status">
                 {label()}
             </div>
-            <div class="loading-bar" classList={{ 'loading-bar-busy': phase() !== 'models' }}>
-                <div class="bar-fill" style={{ '--progress': total() > 0 ? loaded() / total() : 0 }} />
+            <div class="loading-bar" classList={{ 'loading-bar-busy': filled() }}>
+                <div class="bar-fill" style={{ '--progress': progress() }} onTransitionEnd={onFillEnd} />
             </div>
         </div>
     ));

@@ -39,9 +39,7 @@ const TREE_RISE_ABOVE = 0.85;
 const TREE_CHANCE = 0.75;
 const ROCK_CHANCE = 0.07;
 const ROCK_CHUNK_CHANCE = 0.11;
-const DEBRIS_CHANCE = 0.025;
 const GRASS_TUFT_CHANCE = 0.32;
-const DEBRIS_RISE_BELOW = 0.4;
 const PROP_CLEARANCE = 1.1;
 const GRASS_TUFT_CLEARANCE = 0.35;
 const TREE_SCALE = { min: 0.85, max: 1.25 };
@@ -52,7 +50,6 @@ const TREES: PropId[] = ['tree0', 'tree1', 'tree2', 'tree3', 'tree4', 'tree5'];
 const ROCKS: PropId[] = ['rock0', 'rock1', 'rock2', 'rock3'];
 const ROCK_CHUNKS: PropId[] = ['rockChunks0', 'rockChunks1', 'rockChunks2'];
 const GRASS_TUFTS: PropId[] = ['grassTuft0', 'grassTuft1', 'grassTuft2', 'grassTuft3'];
-const DEBRIS: PropId[] = ['skullPile0', 'skullPile1', 'ribBones0', 'ribBones1', 'weapons', 'barricade0', 'barricade1'];
 const LANE_BRIGHTNESS = 0.62;
 const SURROUNDINGS_BRIGHTNESS = 0.55;
 const TILE_BRIGHTNESS = {
@@ -121,8 +118,10 @@ export async function createBattlefield(root: TransformNode) {
         cameraRestZ = NEAR_EDGE_Z - nearDepth * (cos - tanVertical * sin);
     }
 
-    function shake(amount: number) {
-        shakeTrauma = Math.min(1, shakeTrauma + amount);
+    function shake(amount: number, limit: number) {
+        if (shakeTrauma < limit) {
+            shakeTrauma = Math.min(limit, shakeTrauma + amount);
+        }
     }
 
     function update(deltaTime: number) {
@@ -213,10 +212,6 @@ function pickProp(x: number, z: number, roll: number, variantRoll: number): Prop
 
         if (rise > BANK_FOOT_BELOW && roll < ROCK_CHUNK_CHANCE) {
             return pickVariant(ROCK_CHUNKS, variantRoll);
-        }
-
-        if (rise < DEBRIS_RISE_BELOW && roll < DEBRIS_CHANCE) {
-            return pickVariant(DEBRIS, variantRoll);
         }
     }
 

@@ -19,7 +19,7 @@ interface GameOptions {
 
 type ProgressionView = Pick<
     Progression,
-    'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards'
+    'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards' | 'currentBonus'
 >;
 
 export type Game = ReturnType<typeof createGame>;
