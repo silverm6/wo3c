@@ -10,19 +10,23 @@ describe('createGame', () => {
     it('plays out identically for the same seed', () => {
         const first = play(7, 120).game;
         const second = play(7, 120).game;
+
         expect([second.time, second.score, second.kills, second.squadMembers.length]).toEqual([
             first.time,
             first.score,
             first.kills,
             first.squadMembers.length,
         ]);
+
         const firstEnemies = first.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]);
         const secondEnemies = second.enemies.map((enemy) => [enemy.x, enemy.z, enemy.hp]);
+
         expect(secondEnemies).toEqual(firstEnemies);
     });
 
     it('lets the squad kill enemies, earn score and level up', () => {
         const { game } = play(1, 60);
+
         expect(game.kills).toBeGreaterThan(0);
         expect(game.score).toBeGreaterThan(0);
         expect(game.progression.level).toBeGreaterThan(1);
@@ -34,6 +38,7 @@ describe('createGame', () => {
         const enemiesDied = count(events, 'died', 'enemy');
         const squadSpawned = count(events, 'spawned', 'squad');
         const squadDied = count(events, 'died', 'squad');
+
         expect(enemiesSpawned).toBe(enemiesDied + game.enemies.length);
         expect(enemiesDied).toBe(game.kills);
         expect(squadSpawned).toBe(squadDied + game.squadMembers.length);
@@ -45,8 +50,11 @@ describe('createGame', () => {
             const { game, events } = play(1, 3600);
             const levels = events.filter((event) => event.kind === 'leveled').map((event) => event.level);
             const everyLevel = Array.from({ length: game.progression.level - 1 }, (_, index) => index + 2);
+
             expect(levels).toEqual(everyLevel);
+
             const collectedAny = events.some((event) => event.kind === 'collected');
+
             expect(collectedAny).toBe(true);
         },
         FULL_GAME_TIMEOUT,
@@ -56,15 +64,22 @@ describe('createGame', () => {
         'ends when the whole squad is dead and then stops advancing',
         () => {
             const { game, events } = play(1, 3600);
+
             expect(game.defeated).toBe(true);
             expect(game.squadMembers).toHaveLength(0);
+
             const allTroopsLost = game.progression.units.every((owned) => owned.troops === 0);
+
             expect(allTroopsLost).toBe(true);
+
             const defeats = events.filter((event) => event.kind === 'defeated');
+
             expect(defeats).toHaveLength(1);
 
             const time = game.time;
+
             game.tick(DT);
+
             expect(game.time).toBe(time);
         },
         FULL_GAME_TIMEOUT,
@@ -72,6 +87,7 @@ describe('createGame', () => {
 
     it('holds every enemy at the line in front of the squad', () => {
         const game = createGame({ seed: 3, startingSquad: { footmen: 2 } });
+
         for (let n = 0; n < 120 / DT && !game.defeated; n++) {
             if (game.progression.offeredCards) {
                 game.chooseCard(0);
@@ -90,12 +106,16 @@ describe('createGame', () => {
         }
 
         const time = game.time;
+
         expect(game.paused).toBe(true);
+
         game.tick(DT);
+
         expect(game.time).toBe(time);
 
         game.chooseCard(0);
         game.tick(DT);
+
         expect(game.time).toBeGreaterThan(time);
     });
 
@@ -105,13 +125,19 @@ describe('createGame', () => {
         const time = game.time;
 
         game.setPausedByPlayer(true);
+
         expect(game.paused).toBe(true);
+
         game.tick(DT);
+
         expect(game.time).toBe(time);
 
         game.setPausedByPlayer(false);
+
         expect(game.paused).toBe(false);
+
         game.tick(DT);
+
         expect(game.time).toBeGreaterThan(time);
     });
 });

@@ -78,12 +78,14 @@ export function wildTile(patch: number): TileId {
 export function createTerrain(root: TransformNode, options: TerrainOptions) {
     const scene = root.getScene();
     const { name, columns, rows, tileSize, seed, brightness, tileAt, heightAt } = options;
+
     const minX = (-columns * tileSize) / 2;
     const minZ = (-rows * tileSize) / 2;
     const cornersPerRow = columns + 1;
     const cornerCount = cornersPerRow * (rows + 1);
     const cornerLayers = new Uint8Array(cornerCount);
     const cornerHeights = new Float32Array(cornerCount);
+
     for (let row = 0; row <= rows; row++) {
         for (let column = 0; column <= columns; column++) {
             const x = minX + column * tileSize;
@@ -121,10 +123,12 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         const row = Math.min(rows - 1, Math.floor(gridZ));
         const blendX = gridX - column;
         const blendZ = gridZ - row;
+
         const nearLeft = cornerHeight(column, row);
         const nearRight = cornerHeight(column + 1, row);
         const farLeft = cornerHeight(column, row + 1);
         const farRight = cornerHeight(column + 1, row + 1);
+
         const near = lerp(nearLeft, nearRight, blendX);
         const far = lerp(farLeft, farRight, blendX);
 
@@ -142,10 +146,12 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         const sheetColumn =
             sheetCell < FIRST_EXTENDED_CELL ? sheetCell % SHEET_COLUMNS : SHEET_COLUMNS + (sheetCell % SHEET_COLUMNS);
         const sheetRow = atlas.tiles[tile].row + (Math.floor(sheetCell / SHEET_COLUMNS) % SHEET_COLUMNS);
+
         const uLeft = (sheetColumn * atlas.pitch + atlas.gutter) / atlas.width;
         const uRight = uLeft + atlas.cell / atlas.width;
         const vTop = 1 - (sheetRow * atlas.pitch + atlas.gutter) / atlas.height;
         const vBottom = vTop - atlas.cell / atlas.height;
+
         const tileBrightness = brightness[tile] ?? 1;
         const firstVertex = positions.length / 3;
 
@@ -188,6 +194,7 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
             const bottomRight = cornerLayers[row * cornersPerRow + column + 1]!;
             const topLeft = cornerLayers[(row + 1) * cornersPerRow + column]!;
             const topRight = cornerLayers[(row + 1) * cornersPerRow + column + 1]!;
+
             const baseLayer = Math.min(bottomLeft, bottomRight, topLeft, topRight);
             const baseCell = baseSheetCell(column, row, baseLayer);
             addQuad(column, row, baseLayer, baseCell);
@@ -238,10 +245,12 @@ function valueNoise(x: number, z: number, seed: number) {
     const cellZ = Math.floor(z);
     const blendX = smoothstep(x - cellX);
     const blendZ = smoothstep(z - cellZ);
+
     const nearLeft = hashNoise(cellX, cellZ, seed);
     const nearRight = hashNoise(cellX + 1, cellZ, seed);
     const farLeft = hashNoise(cellX, cellZ + 1, seed);
     const farRight = hashNoise(cellX + 1, cellZ + 1, seed);
+
     const near = lerp(nearLeft, nearRight, blendX);
     const far = lerp(farLeft, farRight, blendX);
 

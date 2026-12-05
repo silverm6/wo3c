@@ -44,6 +44,7 @@ export function createParticles(root: TransformNode, tilt: number) {
         [0.25, '#bbbbbb'],
         [1, '#000000'],
     ]);
+
     const material = createUnlitMaterial('particles', scene, texture);
     material.alphaMode = Constants.ALPHA_ADD;
     material.transparencyMode = Material.MATERIAL_ALPHABLEND;
@@ -90,6 +91,7 @@ export function createParticles(root: TransformNode, tilt: number) {
             particle.velocityX *= drag;
             particle.velocityZ *= drag;
             particle.velocityY -= particle.gravity * deltaTime;
+
             particle.x += particle.velocityX * deltaTime;
             particle.y += particle.velocityY * deltaTime;
             particle.z += particle.velocityZ * deltaTime;

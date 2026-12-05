@@ -9,12 +9,17 @@ describe('createProgression', () => {
     it('offers one choice per level gained', () => {
         const rng = createRng(1);
         const progression = createProgression(rng, { footmen: 2 });
+
         progression.addXp(xpToLevelUp(1) + xpToLevelUp(2));
+
         expect(progression.level).toBe(3);
 
         const firstChoice = progression.chooseCard(0);
+
         expect(firstChoice).toBeDefined();
+
         const secondChoice = progression.chooseCard(0);
+
         expect(secondChoice).toBeDefined();
         expect(progression.offeredCards).toBeUndefined();
     });
@@ -26,7 +31,9 @@ describe('createProgression', () => {
             progression.grantPicks(1);
             const subjects = progression.offeredCards!.map(subject);
             const unique = new Set(subjects);
+
             expect(unique.size).toBe(subjects.length);
+
             progression.chooseCard(0);
         }
     });
@@ -72,6 +79,7 @@ describe('createProgression', () => {
         const progression = createProgression(rng, { archers: 3 });
         const owned = progression.units[0]!;
         const base = progression.unitStats(owned);
+
         progression.grantPicks(200);
         while (progression.offeredCards) {
             const train = progression.offeredCards.findIndex(
@@ -81,6 +89,7 @@ describe('createProgression', () => {
         }
 
         const trained = progression.unitStats(owned);
+
         expect(owned.level).toBe(UNIT_MAX_LEVEL);
         expect(trained.damage * owned.troops).toBeGreaterThan(base.damage * 3);
     });
@@ -91,6 +100,7 @@ describe('createProgression', () => {
         const halfBonus = attackRateMultiplier(0.5);
         const fullBonus = attackRateMultiplier(1);
         const hugeBonus = attackRateMultiplier(100);
+
         expect(withoutBonus).toBe(1);
         expect(smallBonus).toBeGreaterThan(1.13);
         expect(fullBonus - halfBonus).toBeLessThan(halfBonus - withoutBonus);
@@ -109,7 +119,9 @@ describe('createProgression', () => {
         }
 
         expect(found).toBeDefined();
+
         const expected = PERKS[found!.perk].amount * found!.rarity.power * SQUAD_UNITS.giants.perkPower;
+
         expect(SQUAD_UNITS.giants.perkPower).toBeLessThan(1);
         expect(found!.amount).toBeCloseTo(expected);
     });
@@ -119,5 +131,6 @@ function subject(card: Card) {
     if (card.kind === 'heal') {
         return undefined;
     }
+
     return card.kind === 'globalUpgrade' ? card.upgrade : card.unit;
 }

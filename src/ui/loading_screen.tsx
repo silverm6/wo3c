@@ -23,6 +23,7 @@ export function mountLoadingScreen(root: HTMLElement) {
 
     function label() {
         const current = phase();
+
         return current === 'models' ? `Loading models ${loaded()} / ${total()}` : PHASE_LABELS[current];
     }
 

@@ -127,8 +127,10 @@ export async function createBattlefield(root: TransformNode) {
 
     function update(deltaTime: number) {
         fitCameraToField();
+
         shakeTrauma = Math.max(0, shakeTrauma - SHAKE_DECAY * deltaTime);
         shakeTime += deltaTime;
+
         const shakeOffset = shakeTrauma * shakeTrauma * SHAKE_DISTANCE;
         camera.position.set(
             shakeOffset * Math.sin(shakeTime * SHAKE_RATE_X),

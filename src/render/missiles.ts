@@ -46,6 +46,7 @@ export function createMissiles(root: TransformNode) {
     for (const weapon of Object.keys(MISSILE_STYLES) as WeaponId[]) {
         const meshData = MISSILE_MESHES[`../../assets/missiles/${weapon}.json`]!;
         const mesh = new Mesh(`missile-${weapon}`, scene);
+
         const vertexData = new VertexData();
         vertexData.positions = meshData.positions;
         vertexData.uvs = meshData.uvs;
@@ -57,8 +58,10 @@ export function createMissiles(root: TransformNode) {
             samplingMode: alphaCutout ? Texture.NEAREST_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE,
         });
         texture.hasAlpha = alphaCutout;
+
         mesh.material = createUnlitMaterial(`missile-${weapon}`, scene, texture);
         mesh.parent = root;
+
         const batch = createInstanceBatch(mesh);
         batches.set(weapon, batch);
     }

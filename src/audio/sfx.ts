@@ -64,8 +64,8 @@ const sounds = {
     start: { volume: 0.8, minGap: 0, pitchSpread: 0 },
 } satisfies { [key: string]: Sound };
 
-const SOUNDS: { [Key in SoundId]: Sound } = sounds;
-const SOUND_IDS = Object.keys(sounds) as SoundId[];
+const SOUND_KEYS = Object.keys(sounds);
+const SOUND_IDS = SOUND_KEYS.filter(isSoundId);
 const SOUND_FILES = import.meta.glob<string>('../../assets/sfx/*/*.wav', {
     eager: true,
     import: 'default',
@@ -117,11 +117,11 @@ export function createSfx(output: AudioOutput) {
     function randomPitch(id: SoundId) {
         const offset = Math.random() * 2 - 1;
 
-        return 1 + offset * SOUNDS[id].pitchSpread;
+        return 1 + offset * sounds[id].pitchSpread;
     }
 
     function play(id: SoundId) {
-        const { volume, minGap } = SOUNDS[id];
+        const { volume, minGap } = sounds[id];
         const buffers = soundBuffers.get(id);
         const now = context.currentTime;
         const sinceLast = now - (lastPlayed.get(id) ?? -Infinity);
@@ -129,10 +129,11 @@ export function createSfx(output: AudioOutput) {
             return;
         }
 
-        const buffer = buffers[Math.floor(Math.random() * buffers.length)]!;
-        const playbackRate = id === 'xpPickup' ? advanceXpPickupPitch(sinceLast) : randomPitch(id);
-        const source = new AudioBufferSourceNode(context, { buffer, playbackRate });
+        const buffer = buffers[Math.floor(Math.random() * buffers.length)];
+        const pitch = id === 'xpPickup' ? advanceXpPickupPitch(sinceLast) : randomPitch(id);
+        const source = new AudioBufferSourceNode(context, { buffer, playbackRate: pitch });
         const gain = new GainNode(context, { gain: volume });
+
         source.connect(gain).connect(bus);
         source.start();
         lastPlayed.set(id, now);

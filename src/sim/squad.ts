@@ -30,6 +30,7 @@ export function createSquad(progression: Progression, emit: Emit) {
         for (const ownedUnit of progression.units) {
             const stats = progression.unitStats(ownedUnit);
             const group = findOrCreateGroup(ownedUnit, stats.hp);
+
             group.hp *= stats.hp / group.hpPerTroop;
             group.hpPerTroop = stats.hp;
             for (const member of group.members) {
@@ -61,6 +62,7 @@ export function createSquad(progression: Progression, emit: Emit) {
                 emit({ kind: 'spawned', unit: member });
             }
         }
+
         arrangeFormation();
     }
 
@@ -81,12 +83,14 @@ export function createSquad(progression: Progression, emit: Emit) {
             line: member.ownedUnit.definition.formationLine,
         }));
         const formation = layoutFormation(troops, FORMATION_WIDTH, FIELD_HALF_WIDTH * 2);
+
         membersByRank.forEach((member, index) => {
             const slot = formation.slots[index]!;
             member.slotX = slot.x;
             member.slotZ = slot.z;
             member.frontRow = slot.frontRow;
         });
+
         halfWidth = formation.halfWidth;
         depth = formation.depth;
     }

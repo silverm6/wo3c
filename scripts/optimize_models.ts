@@ -15,21 +15,25 @@ await mkdir(OUT, { recursive: true });
 const only = process.argv.slice(2).map((id) => `${id}.glb`);
 const sourceFiles = await readdir(SRC);
 const files = sourceFiles.filter((f) => f.endsWith('.glb') && (only.length === 0 || only.includes(f)));
+
 const transforms = [
     dedup(),
     prune({ keepLeaves: true, keepAttributes: true }),
     resample(),
     textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [MAX_TEXTURE, MAX_TEXTURE] }),
 ];
+
 let before = 0;
 let after = 0;
 
 for (const file of files) {
     const sourcePath = join(SRC, file);
     const outputPath = join(OUT, file);
+
     const doc = await io.read(sourcePath);
     await doc.transform(...transforms);
     await io.write(outputPath, doc);
+
     const sourceStats = await stat(sourcePath);
     const outputStats = await stat(outputPath);
     const a = sourceStats.size;

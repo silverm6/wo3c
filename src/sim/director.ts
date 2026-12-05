@@ -55,6 +55,7 @@ export function createEndlessWaves(rng: Rng) {
         const affordable = pool.filter((id) => threatBudget / ENEMIES[id].threat >= PACK_SIZE.min);
         const enemy = affordable.length > 0 ? rng.pick(affordable) : cheapestOf(pool);
         const size = Math.min(PACK_SIZE.max, Math.max(PACK_SIZE.min, Math.floor(threatBudget / ENEMIES[enemy].threat)));
+
         lastPackId++;
         placePack(rng, spawn, { enemy, size, laneLeft, laneRight, scaling: enemyScaling(time), id: lastPackId });
     }

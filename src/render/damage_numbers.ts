@@ -59,6 +59,7 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
 
         return createInstanceBatch(mesh, tilt);
     });
+
     const numbers: FloatingNumber[] = [];
 
     function add(x: number, y: number, z: number, amount: number, { size, lifetime, color }: DamageNumberStyle) {
@@ -140,6 +141,7 @@ function createDigitAtlas(scene: Scene) {
     function drawDigits() {
         const context = texture.getContext() as CanvasRenderingContext2D;
         context.clearRect(0, 0, DIGIT_CELL_PIXELS * DIGIT_COUNT, DIGIT_CELL_PIXELS);
+
         context.font = FONT;
         context.textAlign = 'center';
         context.textBaseline = 'middle';
@@ -147,6 +149,7 @@ function createDigitAtlas(scene: Scene) {
         context.lineWidth = DIGIT_CELL_PIXELS * 0.16;
         context.strokeStyle = '#0b0806';
         context.fillStyle = '#ffffff';
+
         for (let digit = 0; digit < DIGIT_COUNT; digit++) {
             const x = (digit + 0.5) * DIGIT_CELL_PIXELS;
             const y = DIGIT_CELL_PIXELS * 0.54;
@@ -154,6 +157,7 @@ function createDigitAtlas(scene: Scene) {
             context.strokeText(label, x, y);
             context.fillText(label, x, y);
         }
+
         texture.update();
     }
 

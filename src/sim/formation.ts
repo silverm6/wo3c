@@ -71,6 +71,7 @@ export function layoutFormation(members: FormationMember[], maxWidth: number, ma
             reserve.push(index);
         }
     });
+
     fillRows(back, 'back');
     fillRows(reserve, 'reserve');
     fillRows(rear, 'rear');

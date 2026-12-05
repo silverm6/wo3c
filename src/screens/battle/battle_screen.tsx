@@ -30,6 +30,7 @@ export function createBattleScreen(
     const { battlefield, overlays, reinforcementViews, blobShadows, particles, damageNumbers, bolts, modelContainers } =
         stage;
     stage.show();
+
     const unitViews = createUnitViews<Unit>(unitPool, blobShadows);
     const wildlife = createWildlife(unitPool, blobShadows, modelContainers, battlefield.groundHeightAt);
     const eventEffects = createEventEffects({
@@ -42,9 +43,11 @@ export function createBattleScreen(
         shake: battlefield.shake,
         squadX: () => game.squadX,
     });
+
     const game = createGame({ seed: Date.now(), onEvent: eventEffects.onEvent });
     const { status, refresh: refreshStatus } = createBattleStatus(game);
     const timeOfDay = createTimeOfDay();
+
     const [offeredCards, setOfferedCards] = createSignal<Card[]>();
     const [result, setResult] = createSignal<BattleResult>();
     const [pauseOpen, setPauseOpen] = createSignal(false);
@@ -101,6 +104,7 @@ export function createBattleScreen(
         if (!game.paused) {
             wildlife.tick(deltaTime);
         }
+
         setOfferedCards(game.defeated ? undefined : game.progression.offeredCards);
         refreshStatus();
         if (game.defeated && !result()) {
@@ -113,13 +117,16 @@ export function createBattleScreen(
         scene.animationsEnabled = !paused;
         const frameTime = paused ? 0 : deltaTime;
         battlefield.update(frameTime);
+
         const daylight = timeOfDay.daylightAt(game.time);
         battlefield.setDaylight(daylight);
         blobShadows.followSun(daylight);
+
         blobShadows.clear();
         unitViews.update(paused ? 1 : interpolation, frameTime);
         wildlife.update(paused ? 1 : interpolation, frameTime);
         blobShadows.flush();
+
         overlays.draw(game, paused ? 1 : interpolation);
         reinforcementViews.draw(game, paused ? 1 : interpolation);
         eventEffects.update(frameTime);

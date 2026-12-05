@@ -1,4 +1,5 @@
 import { Scene } from '@babylonjs/core/scene';
+import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import { mountLoadingScreen } from './ui/loading_screen';
 import { createBattleScreen } from './screens/battle/battle_screen';
 import { createBattleStage } from './screens/battle/battle_stage';
@@ -17,6 +18,7 @@ import { createAudioOutput } from './audio/audio_output';
 import { createMusic } from './audio/music';
 
 async function start() {
+    registerBuiltInLoaders();
     const canvas = document.getElementById('game') as HTMLCanvasElement;
     const engine = createEngine(canvas);
     const scene = new Scene(engine);
@@ -44,19 +46,18 @@ async function start() {
     const battleStage = await createBattleStage(screenContext, loading.setPhase);
     const menuArmies = await menuArmiesLoading;
 
-    let screen: Screen | undefined;
+    let screen: Screen = createMenuScreen(screenContext, menuArmies, startBattle);
 
     function showMenu() {
-        screen?.dispose();
+        screen.dispose();
         screen = createMenuScreen(screenContext, menuArmies, startBattle);
     }
 
     function startBattle() {
-        screen?.dispose();
+        screen.dispose();
         screen = createBattleScreen(screenContext, battleStage, { onRestart: startBattle, onExit: showMenu });
     }
 
-    showMenu();
     await sfxLoading;
     await scene.whenReadyAsync();
     loading.finish();
@@ -64,9 +65,9 @@ async function start() {
     createMusic(audioOutput);
 
     startFixedStepLoop(engine, {
-        tick: (deltaTime) => screen?.tick(deltaTime),
+        tick: (deltaTime) => screen.tick(deltaTime),
         render: (interpolation, deltaTime) => {
-            screen?.render(interpolation, deltaTime);
+            screen.render(interpolation, deltaTime);
             scene.render();
             updateFps(deltaTime);
         },

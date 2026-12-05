@@ -30,6 +30,7 @@ export function createBlobShadows(root: TransformNode) {
         [0.45, 'rgba(0, 0, 0, 0.75)'],
         [1, 'rgba(0, 0, 0, 0)'],
     ]);
+
     const material = new StandardMaterial('blob-shadows', scene);
     material.disableLighting = true;
     material.diffuseColor = Color3.Black();
@@ -44,10 +45,12 @@ export function createBlobShadows(root: TransformNode) {
     mesh.parent = root;
 
     const batch = createInstanceBatch(mesh);
+
     let sunX = 0;
     let sunZ = 0;
     let lengthScale = 1;
     let opacityScale = 1;
+
     followSun(AFTERNOON);
 
     function followSun(daylight: Daylight) {
@@ -55,8 +58,10 @@ export function createBlobShadows(root: TransformNode) {
         const horizontal = Math.max(Math.hypot(sunDirection.x, sunDirection.z), Number.EPSILON);
         sunX = sunDirection.x / horizontal;
         sunZ = sunDirection.z / horizontal;
+
         const slope = shadowSlope(daylight) / AFTERNOON_SLOPE;
         lengthScale = Math.min(LENGTH_SCALE.max, Math.max(LENGTH_SCALE.min, slope));
+
         opacityScale = daylight.shadowOpacity;
     }
 

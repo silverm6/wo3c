@@ -5,13 +5,7 @@ import type { ModelId } from '../../rulebook/models';
 import type { MovingEntity } from '../../sim/entities';
 import { createRng } from '../../sim/rng';
 
-interface Rat {
-    x: number;
-    z: number;
-    previousX: number;
-    previousZ: number;
-    velocityX: number;
-    velocityZ: number;
+interface Rat extends MovingEntity {
     targetX: number;
     targetZ: number;
     restTimeLeft: number;
@@ -108,7 +102,9 @@ export function createWildlife(
     function tick(deltaTime: number) {
         rat.previousX = rat.x;
         rat.previousZ = rat.z;
+
         steer(deltaTime);
+
         rat.x += rat.velocityX * deltaTime;
         rat.z += rat.velocityZ * deltaTime;
     }

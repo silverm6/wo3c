@@ -104,6 +104,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         const { impact } = WEAPON_SOUNDS[definitionOf(attacker).weapon];
         const { radius, flying } = target.stats;
         const y = (flying ? FLY_HEIGHT : 0) + NUMBER_BASE_Y + radius * NUMBER_Y_PER_RADIUS;
+
         if (target.kind === 'squad') {
             unitViews.flash(target, SQUAD_FLASH);
             damageNumbers.add(target.x, y, target.z, amount, SQUAD_HIT_NUMBER);
@@ -122,8 +123,10 @@ export function createEventEffects(options: EventEffectsOptions) {
 
     function onDeath(unit: Unit) {
         unitViews.playDeath(unit);
+
         const { radius, flying } = unit.stats;
         const y = (flying ? FLY_HEIGHT : 0) + radius;
+
         if (unit.kind === 'squad') {
             particles.burst(SQUAD_DEATH_BURST, SQUAD_BURST_COLOR, unit.x, y, unit.z);
             shake(SHAKE_SQUAD_DEATH);
@@ -146,6 +149,7 @@ export function createEventEffects(options: EventEffectsOptions) {
             particles.burst(style, ENEMY_BURST_COLOR, unit.x, y, unit.z);
             shake(SHAKE_DEATH);
         }
+
         sfx.play(ENEMY_DEATH_SOUNDS[unit.id]);
     }
 
@@ -183,6 +187,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         const color = REINFORCEMENT_COLORS[reinforcement.sides[side].kind];
         const panelX = reinforcementPanelX(side);
         const ringX = squadX();
+
         particles.burst(REINFORCEMENT_FOUNTAIN, color, panelX, 0.8, SQUAD_Z);
         particles.burst(REINFORCEMENT_RING, color, ringX, RING_Y, SQUAD_Z);
         sfx.play('reinforcement');
@@ -229,6 +234,7 @@ export function createEventEffects(options: EventEffectsOptions) {
 
     function update(deltaTime: number) {
         particles.update(deltaTime);
+
         const squadPositionX = squadX();
         for (let index = pickups.length - 1; index >= 0; index--) {
             const pickup = pickups[index]!;
@@ -250,6 +256,7 @@ export function createEventEffects(options: EventEffectsOptions) {
                 ORB_COLORS[orb.kind],
             );
         }
+
         particles.flush();
         damageNumbers.update(deltaTime);
         bolts.update(deltaTime);

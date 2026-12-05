@@ -42,6 +42,7 @@ export function blendDaylight(from: Daylight, to: Daylight, amount: number, targ
     Vector3.LerpToRef(from.sunDirection, to.sunDirection, amount, target.sunDirection);
     Color3.LerpToRef(from.ambientColor, to.ambientColor, amount, target.ambientColor);
     Color3.LerpToRef(from.ambientGroundColor, to.ambientGroundColor, amount, target.ambientGroundColor);
+
     target.sunIntensity = lerp(from.sunIntensity, to.sunIntensity, amount);
     target.ambientIntensity = lerp(from.ambientIntensity, to.ambientIntensity, amount);
     target.shadowOpacity = lerp(from.shadowOpacity, to.shadowOpacity, amount);
@@ -51,8 +52,10 @@ export function createLighting(root: TransformNode) {
     const scene = root.getScene();
     const up = new Vector3(0, 1, 0);
     const ambient = new HemisphericLight('ambient', up, scene);
+
     const sunDirection = AFTERNOON.sunDirection.clone();
     const sun = new DirectionalLight('sun', sunDirection, scene);
+
     ambient.parent = root;
     sun.parent = root;
 
@@ -60,6 +63,7 @@ export function createLighting(root: TransformNode) {
         ambient.intensity = daylight.ambientIntensity;
         ambient.diffuse.copyFrom(daylight.ambientColor);
         ambient.groundColor.copyFrom(daylight.ambientGroundColor);
+
         sun.intensity = daylight.sunIntensity;
         sun.diffuse.copyFrom(daylight.sunColor);
         sun.direction.copyFrom(daylight.sunDirection);

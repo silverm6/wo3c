@@ -74,5 +74,6 @@ export const CHEST_PICKS = { min: 1, max: 3 };
 
 export function xpToLevelUp(level: number) {
     const levelsGained = level - 1;
+
     return Math.round(5 + 5 * levelsGained + 0.6 * levelsGained * levelsGained);
 }

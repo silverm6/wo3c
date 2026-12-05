@@ -14,6 +14,8 @@ import type { Game } from '../../sim/game';
 import { lerp } from '../../util/math';
 
 interface Panel {
+    side: ReinforcementSide;
+    x: number;
     mesh: Mesh;
     material: Material;
     texture: DynamicTexture;
@@ -52,7 +54,7 @@ export function reinforcementPanelX(side: ReinforcementSide) {
 }
 
 export function createReinforcementViews(root: TransformNode) {
-    const panels = [createPanel(root), createPanel(root)];
+    const panels = [createPanel(root, 0), createPanel(root, 1)];
     let shownReinforcement: Reinforcement | undefined;
 
     function draw(game: Game, interpolation: number) {
@@ -64,24 +66,24 @@ export function createReinforcementViews(root: TransformNode) {
 
         if (reinforcement !== shownReinforcement) {
             shownReinforcement = reinforcement;
-            panels.forEach((panel, side) => drawReinforcementTexture(panel.texture, reinforcement.sides[side]!));
+            for (const panel of panels) {
+                drawReinforcementTexture(panel.texture, reinforcement.sides[panel.side]);
+            }
         }
 
         const z = lerp(reinforcement.previousZ, reinforcement.z, interpolation);
         const fadeIn = Math.min(1, (SPAWN_Z - z) / FADE_DISTANCE);
-        panels.forEach((panel, side) => {
-            const opacity = side === game.reinforcementSide ? CHOSEN_OPACITY : UNCHOSEN_OPACITY;
-            const x = reinforcementPanelX(side as ReinforcementSide);
-            placePanel(panel, x, z, fadeIn * opacity);
-        });
+        for (const panel of panels) {
+            const opacity = panel.side === game.reinforcementSide ? CHOSEN_OPACITY : UNCHOSEN_OPACITY;
+            placePanel(panel, z, fadeIn * opacity);
+        }
     }
 
     function warmUp(z: number) {
-        panels.forEach((panel, side) => {
+        for (const panel of panels) {
             drawReinforcementTexture(panel.texture, { kind: 'recruit', unit: 'footmen', amount: 2 });
-            const x = reinforcementPanelX(side as ReinforcementSide);
-            placePanel(panel, x, z, 1);
-        });
+            placePanel(panel, z, 1);
+        }
     }
 
     function clear() {
@@ -98,16 +100,17 @@ function reinforcementOfferLabel(offer: ReinforcementOffer) {
     return offer.kind === 'multiply' ? `×${offer.factor}` : `+${offer.amount}`;
 }
 
-function placePanel(panel: Panel, x: number, z: number, opacity: number) {
-    panel.mesh.position.set(x, GROUND_LIFT, z + PANEL_HEIGHT / 2);
+function placePanel(panel: Panel, z: number, opacity: number) {
+    panel.mesh.position.set(panel.x, GROUND_LIFT, z + PANEL_HEIGHT / 2);
     panel.material.alpha = opacity;
     panel.mesh.setEnabled(true);
 }
 
-function createPanel(root: TransformNode): Panel {
+function createPanel(root: TransformNode, side: ReinforcementSide) {
     const scene = root.getScene();
     const texture = new DynamicTexture('reinforcement', { width: TEXTURE_WIDTH, height: TEXTURE_HEIGHT }, scene, true);
     texture.hasAlpha = true;
+
     const material = createUnlitMaterial('reinforcement', scene, texture);
     material.useAlphaFromDiffuseTexture = true;
     material.transparencyMode = Material.MATERIAL_ALPHABLEND;
@@ -120,13 +123,16 @@ function createPanel(root: TransformNode): Panel {
     mesh.alphaIndex = TERRAIN_ALPHA_INDEX + 2;
     mesh.setEnabled(false);
 
-    return { mesh, material, texture };
+    const x = reinforcementPanelX(side);
+
+    return { side, x, mesh, material, texture };
 }
 
 function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementOffer) {
     const iconUrl = unitIcon(offer.unit);
     const icon = preloadedIconImage(iconUrl);
     const context = texture.getContext() as CanvasRenderingContext2D;
+
     const color = REINFORCEMENT_COLORS[offer.kind];
     const glowColor = rgba(color, 1);
     const light = mixColor(color, 1, 0.75);
@@ -136,11 +142,13 @@ function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementO
     const curtainBottom = rgba(color, 0.4);
     const edgeInner = rgba(color, 0.55);
     const edgeOuter = rgba(color, 0);
+
     context.clearRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT);
     context.save();
 
     const left = PILLAR_INSET + PILLAR_WIDTH / 2;
     const right = TEXTURE_WIDTH - left;
+
     const curtain = context.createLinearGradient(0, BEAM_TOP, 0, TEXTURE_HEIGHT);
     curtain.addColorStop(0, curtainTop);
     curtain.addColorStop(0.5, curtainMiddle);
@@ -177,10 +185,12 @@ function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementO
     const name = SQUAD_UNITS[offer.unit].name;
     const amountFont = `bold ${AMOUNT_FONT_SIZE}px ${FONT_FAMILY}`;
     const nameFont = `bold ${NAME_FONT_SIZE}px ${FONT_FAMILY}`;
+
     context.font = amountFont;
     const amountWidth = context.measureText(amount).width;
     context.font = nameFont;
     const nameWidth = context.measureText(name).width;
+
     const maxTextWidth = right - left - PILLAR_WIDTH * 2 - PORTRAIT_SIZE - CONTENT_GAP;
     const textWidth = Math.min(maxTextWidth, Math.max(amountWidth, nameWidth));
     const contentLeft = (TEXTURE_WIDTH - (PORTRAIT_SIZE + CONTENT_GAP + textWidth)) / 2;
@@ -192,6 +202,7 @@ function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementO
     context.lineWidth = PORTRAIT_RING_WIDTH;
     context.strokeStyle = lightColor;
     context.stroke();
+
     context.shadowBlur = 0;
     context.save();
     context.beginPath();
@@ -203,12 +214,14 @@ function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementO
     context.restore();
 
     const textX = contentLeft + PORTRAIT_SIZE + CONTENT_GAP;
+
     context.textBaseline = 'alphabetic';
     context.shadowColor = glowColor;
     context.shadowBlur = GLOW_BLUR;
     context.fillStyle = '#ffffff';
     context.font = amountFont;
     context.fillText(amount, textX, centerY + AMOUNT_FONT_SIZE * 0.28, textWidth);
+
     context.shadowColor = 'rgba(0, 0, 0, 0.9)';
     context.shadowBlur = 10;
     context.font = nameFont;

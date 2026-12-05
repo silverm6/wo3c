@@ -24,12 +24,15 @@ export function writeInstanceMatrix(
 ) {
     matrices[offset] = scaleX * facingZ;
     matrices[offset + 2] = -scaleX * facingX;
+
     matrices[offset + 4] = scaleY * tiltSin * facingX;
     matrices[offset + 5] = scaleY * tiltCos;
     matrices[offset + 6] = scaleY * tiltSin * facingZ;
+
     matrices[offset + 8] = scaleZ * tiltCos * facingX;
     matrices[offset + 9] = -scaleZ * tiltSin;
     matrices[offset + 10] = scaleZ * tiltCos * facingZ;
+
     matrices[offset + 12] = x;
     matrices[offset + 13] = y;
     matrices[offset + 14] = z;
@@ -53,9 +56,11 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         const grownColors = new Float32Array(size * COLOR_SIZE);
         grownMatrices.set(matrices);
         grownColors.set(colors);
+
         matrices = grownMatrices;
         colors = grownColors;
         capacity = size;
+
         mesh.thinInstanceSetBuffer('matrix', matrices, MATRIX_SIZE, false);
         mesh.thinInstanceSetBuffer('color', colors, COLOR_SIZE, false);
     }

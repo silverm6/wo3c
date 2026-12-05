@@ -24,8 +24,10 @@ export function createRadialTexture(name: string, scene: Scene, pixels: number, 
     for (const [offset, color] of stops) {
         gradient.addColorStop(offset, color);
     }
+
     context.fillStyle = gradient;
     context.fillRect(0, 0, pixels, pixels);
+
     texture.hasAlpha = true;
     texture.update();
 

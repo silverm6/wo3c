@@ -36,6 +36,7 @@ const WHITE = Color3.White();
 export function createBolts(root: TransformNode) {
     const scene = root.getScene();
     const texture = new Texture(boltUrl, scene);
+
     const material = createUnlitMaterial('bolts', scene, texture);
     material.useAlphaFromDiffuseTexture = true;
     material.alphaMode = Constants.ALPHA_ADD;
@@ -48,6 +49,7 @@ export function createBolts(root: TransformNode) {
     vertexData.uvs = [0, 0, 0, 1, 1, 1, 1, 0];
     vertexData.indices = [0, 1, 2, 0, 2, 3];
     vertexData.applyToMesh(mesh);
+
     mesh.material = material;
     mesh.renderingGroupId = OVERLAY_RENDERING_GROUP;
     mesh.parent = root;
@@ -87,6 +89,7 @@ export function createBolts(root: TransformNode) {
                 deltaZ / length,
             );
         }
+
         batch.flush();
     }
 

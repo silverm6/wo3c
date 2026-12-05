@@ -12,8 +12,11 @@ describe('createDirector', () => {
             const rng = createRng(seed);
             const director = createEndlessWaves(rng);
             const early = run(director, OPENING_DURATION - 1);
+
             expect(early.length).toBeGreaterThan(0);
+
             const onlyOpeningEnemies = early.every(({ enemy }) => OPENING_ENEMIES.includes(enemy));
+
             expect(onlyOpeningEnemies).toBe(true);
         }
     });
@@ -24,6 +27,7 @@ describe('createDirector', () => {
         const spawned = run(director, OPENING_DURATION * 4);
         const later = spawned.filter(({ time }) => time > OPENING_DURATION);
         const hasNewEnemies = later.some(({ enemy }) => !OPENING_ENEMIES.includes(enemy));
+
         expect(hasNewEnemies).toBe(true);
     });
 });

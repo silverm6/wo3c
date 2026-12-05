@@ -35,9 +35,11 @@ export function createTimeOfDay() {
         const phase = Math.min(LAST_PHASE, Math.floor(runTime / BOSS_INTERVAL));
         const from = PHASES[Math.max(0, phase - 1)]!;
         const to = PHASES[phase]!;
+
         const sincePhaseStart = runTime - phase * BOSS_INTERVAL;
         const progress = clamp01(sincePhaseStart / TRANSITION_SECONDS);
         const blend = smoothstep(progress);
+
         blendDaylight(from, to, blend, daylight);
 
         return daylight;

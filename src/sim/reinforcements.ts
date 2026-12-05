@@ -74,9 +74,11 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
         const freeTroopRoom = Math.max(0, MAX_SQUAD_TROOPS - progression.totalTroops);
         const offered = troopsOffered(offer);
         const troopsAdded = Math.min(freeTroopRoom, offered);
+
         if (troopsAdded > 0) {
             progression.enlist(offer.unit, troopsAdded);
         }
+
         emit({ kind: 'passedReinforcement', reinforcement, side, troopsAdded });
     }
 

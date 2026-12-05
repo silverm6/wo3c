@@ -33,8 +33,10 @@ export async function createBattleStage(
     const loadingIcons = preloadIcons();
     const loadedModels = await Promise.all(loadingModels);
     await loadingIcons;
+
     const entries = STAGE_MODELS.map((model, index) => [model, loadedModels[index]!] as const);
     const modelContainers = new Map(entries);
+
     const root = new TransformNode('battle', scene);
     const battlefield = await createBattlefield(root);
     const overlays = createBattleOverlays(root);
@@ -43,6 +45,7 @@ export async function createBattleStage(
     const particles = createParticles(root, CAMERA_PITCH);
     const damageNumbers = createDamageNumbers(root, CAMERA_PITCH);
     const bolts = createBolts(root);
+
     onLoadPhase('animations');
     await waitForPaint();
     const releaseWarmUpViews = unitPool.warmUp(loadedModels, WARMUP_Z, WARMUP_COLOR);
@@ -51,13 +54,17 @@ export async function createBattleStage(
 
     overlays.warmUp(WARMUP_Y, WARMUP_Z);
     reinforcementViews.warmUp(WARMUP_Z);
+
     blobShadows.add(0, 0, WARMUP_Z, 1, 0, 1);
     blobShadows.flush();
+
     particles.update(0);
     particles.drawGlow(0, WARMUP_Y, WARMUP_Z, 1, WARMUP_COLOR);
     particles.flush();
+
     damageNumbers.add(0, WARMUP_Y, WARMUP_Z, 1_234_567_890, { size: 1, lifetime: 1, color: WARMUP_COLOR });
     damageNumbers.update(0.5);
+
     bolts.warmUp(WARMUP_Y, WARMUP_Z);
     battlefield.update(0);
 

@@ -119,6 +119,7 @@ export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: Loa
     function tick(deltaTime: number) {
         savePreviousPositions(marchers);
         moveByVelocity(marchers, deltaTime);
+
         for (const marcher of marchers) {
             if (Math.abs(marcher.x) > MARCH_HALF_LENGTH) {
                 const wrapOffset = -2 * MARCH_HALF_LENGTH * Math.sign(marcher.x);
@@ -212,6 +213,7 @@ function spawnArmies(unitViews: UnitViews<MovingEntity>, armies: LoadedArmy[]) {
                 velocityX: army.marchDirection * troop.speed,
                 velocityZ: 0,
             };
+
             marchers.push(marcher);
             unitViews.addUnit(marcher, container, {
                 flyHeight: troop.flyHeight,
@@ -233,24 +235,30 @@ function createEmbers(scene: Scene) {
     const embers = new ParticleSystem('embers', 400, scene);
     embers.particleTexture = texture;
     embers.blendMode = ParticleSystem.BLENDMODE_ADD;
+
     embers.emitter = new Vector3(0, 0, 3);
     embers.minEmitBox = new Vector3(-14, 0, -6);
     embers.maxEmitBox = new Vector3(14, 0.5, 10);
+
     embers.direction1 = new Vector3(-0.3, 1, -0.1);
     embers.direction2 = new Vector3(0.3, 1, 0.1);
     embers.gravity = new Vector3(0, 0.05, 0);
     embers.minEmitPower = 0.3;
     embers.maxEmitPower = 0.7;
+
     embers.minLifeTime = 6;
     embers.maxLifeTime = 12;
     embers.minSize = 0.03;
     embers.maxSize = 0.08;
+
     embers.emitRate = 25;
     embers.color1 = new Color4(1, 0.75, 0.4, 1);
     embers.color2 = new Color4(1, 0.5, 0.15, 0.8);
     embers.colorDead = new Color4(1, 0.3, 0, 0);
+
     embers.preWarmCycles = 400;
     embers.preWarmStepOffset = 5;
+
     embers.start();
 
     return embers;

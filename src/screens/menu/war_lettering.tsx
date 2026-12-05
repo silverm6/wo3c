@@ -21,6 +21,7 @@ const boundsBottom = Math.max(...letterBottoms);
 export function WarLettering() {
     const width = boundsRight - boundsLeft;
     const height = boundsBottom - boundsTop;
+
     return (
         <span class="menu-war" style={{ 'aspect-ratio': `${width} / ${height}` }} aria-hidden="true">
             <For each={LETTERS}>

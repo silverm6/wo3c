@@ -104,6 +104,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         const attackSpeedBonus = unitBonus(owned, 'attackSpeed');
         const attackRate = attackRateMultiplier(attackSpeedBonus);
         const stats: CombatStats = { ...base, attackCooldown: base.attackCooldown / attackRate };
+
         for (const stat of SCALED_STATS) {
             stats[stat] *= 1 + unitBonus(owned, stat);
         }
@@ -170,6 +171,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
             const card = option.make();
             cards.push(card);
         }
+
         return cards.length > 0 ? cards : [{ kind: 'heal' }];
     }
 
@@ -258,6 +260,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         pendingPicks--;
         offeredCards = undefined;
         offerCardsIfPicksPending();
+
         return card;
     }
 

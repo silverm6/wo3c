@@ -58,9 +58,11 @@ export function bakeAnimations(
         clipGroups.push(animationGroups.death);
     }
     clipGroups.push(...animationGroups.attacks);
+
     const uniqueGroups = new Set(clipGroups);
     const usedGroups = [...uniqueGroups];
     const targets = morphTargetsOf(meshes);
+
     const floatsPerFrame = (skeleton.bones.length + 1) * FLOATS_PER_MATRIX;
     const frameCounts = usedGroups.map((group) => Math.max(1, Math.round(group.getLength() * BAKE_FPS)) + 1);
     const totalFrames = frameCounts.reduce((total, frames) => total + frames, 0);
@@ -72,17 +74,20 @@ export function bakeAnimations(
         const frameCount = frameCounts[index]!;
         const keysPerSecond = group.targetedAnimations[0]?.animation.framePerSecond ?? BAKE_FPS;
         const morphWeights = new Float32Array(frameCount * targets.length);
+
         group.start(false, 1, group.from, group.to);
         group.pause();
         for (let frame = 0; frame < frameCount; frame++) {
             group.goToFrame(Math.min(group.to, group.from + (frame / BAKE_FPS) * keysPerSecond));
             skeleton.prepare(true);
+
             const frameMatrices = skeleton.getTransformMatrices(skinnedMesh);
             boneMatrices.set(frameMatrices, (startFrame + frame) * floatsPerFrame);
             targets.forEach((target, targetIndex) => {
                 morphWeights[frame * targets.length + targetIndex] = target.influence;
             });
         }
+
         group.stop();
         bakedClips.set(group, { startFrame, frameCount, duration: group.getLength(), morphWeights });
         startFrame += frameCount;

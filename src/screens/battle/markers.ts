@@ -50,13 +50,17 @@ export function createBattleOverlays(root: TransformNode) {
 
     const barMesh = CreatePlane('health-bars', { size: 1 }, scene);
     const bars = unlitBatch(barMesh, CAMERA_PITCH);
+
     const chestMesh = CreateSphere('chests', { diameter: 1, segments: 8 }, scene);
     const chests = unlitBatch(chestMesh);
+
     const gemMesh = createGemMesh('gems', ORB_COLORS.xp, scene);
     gemMesh.parent = root;
     const gems = createInstanceBatch(gemMesh);
+
     const missiles = createMissiles(root);
     const batches = [bars, chests, gems];
+
     const fillLiftY = Math.sin(CAMERA_PITCH) * BAR_FILL_LIFT;
     const fillLiftZ = -Math.cos(CAMERA_PITCH) * BAR_FILL_LIFT;
 
@@ -96,6 +100,7 @@ export function createBattleOverlays(root: TransformNode) {
         const clampedHealth = Math.max(0, healthFraction);
         const filledWidth = clampedHealth * width;
         fillColor.set(Math.min(1, 2 - 2 * clampedHealth), Math.min(1, 2 * clampedHealth), 0);
+
         bars.add(x, y, z, width + BAR_BORDER_SIZE * 2, BAR_HEIGHT + BAR_BORDER_SIZE * 2, 1, BAR_BACKGROUND_COLOR);
         bars.add(x - (width - filledWidth) / 2, y + fillLiftY, z + fillLiftZ, filledWidth, BAR_HEIGHT, 1, fillColor);
     }

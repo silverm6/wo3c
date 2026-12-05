@@ -7,8 +7,11 @@ import { createSquad } from '../squad';
 describe('pooled squad health', () => {
     it('shares one pool across every troop of a unit type', () => {
         const { group, troopHp } = archers();
+
         expect(group.members).toHaveLength(3);
+
         const maxHp = groupMaxHp(group);
+
         expect(group.hp).toBeCloseTo(3 * troopHp);
         expect(maxHp).toBeCloseTo(3 * troopHp);
     });
@@ -19,18 +22,22 @@ describe('pooled squad health', () => {
 
         damageUnit(second!, troopHp * 0.9);
         const livingAfterGraze = countLiving(group);
+
         expect(livingAfterGraze).toBe(3);
 
         damageUnit(second!, troopHp * 0.1);
         const livingAfterKill = countLiving(group);
+
         expect(second!.alive).toBe(false);
         expect(livingAfterKill).toBe(2);
         expect(group.hp / groupMaxHp(group)).toBeCloseTo(1);
 
         squad.removeDead();
+
         expect(group.members).toEqual([first, third]);
 
         damageUnit(first!, troopHp);
+
         expect(first!.alive).toBe(false);
         expect(third!.alive).toBe(true);
         expect(group.hp / groupMaxHp(group)).toBeCloseTo(1);
@@ -38,27 +45,33 @@ describe('pooled squad health', () => {
 
     it('kills extra troops when one hit takes more than a full troop of health', () => {
         const { group, troopHp } = archers();
+
         damageUnit(group.members[0]!, troopHp * 2.5);
         const living = countLiving(group);
+
         expect(living).toBe(1);
         expect(group.hp / groupMaxHp(group)).toBeCloseTo(0.5);
     });
 
     it('never heals past the living troops or brings the dead back', () => {
         const { group, troopHp } = archers();
+
         damageUnit(group.members[0]!, troopHp);
         healUnit(group.members[1]!, troopHp * 5);
         const living = countLiving(group);
+
         expect(living).toBe(2);
         expect(group.hp).toBeCloseTo(2 * troopHp);
     });
 
     it('adds a full troop of health for each reinforcement', () => {
         const { squad, group, troopHp } = archers();
+
         damageUnit(group.members[0]!, troopHp * 0.5);
         group.ownedUnit.troops += 3;
         squad.syncWithProgression();
         const living = countLiving(group);
+
         expect(living).toBe(6);
         expect(group.hp).toBeCloseTo(5.5 * troopHp);
     });

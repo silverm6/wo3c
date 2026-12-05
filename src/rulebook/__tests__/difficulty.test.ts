@@ -16,6 +16,7 @@ describe('difficulty', () => {
         const midway = difficultyAt(RAMP_UP_AT / 2);
         const minuteAfterMidway = difficultyAt(RAMP_UP_AT / 2 + 60);
         const minuteAfterRampUp = difficultyAt(RAMP_UP_AT + 60);
+
         expect(atStart).toBe(START_DIFFICULTY);
         expect(atRampUp).toBeCloseTo(START_DIFFICULTY + DIFFICULTY_PER_MINUTE * RAMP_UP_AFTER_MINUTES);
         expect(minuteAfterMidway - midway).toBeCloseTo(DIFFICULTY_PER_MINUTE);

@@ -11,6 +11,7 @@ describe('startLoop', () => {
         for (let frame = 0; frame < 144; frame++) {
             renders = step(1000 / 144).renders;
         }
+
         expect(renders).toBeGreaterThanOrEqual(59);
         expect(renders).toBeLessThanOrEqual(61);
     });
@@ -21,21 +22,26 @@ describe('startLoop', () => {
         for (let frame = 0; frame < 60; frame++) {
             renders = step(1000 / 60 + (frame % 2 === 0 ? -0.4 : 0.4)).renders;
         }
+
         expect(renders).toBe(60);
     });
 
     it('runs one tick for a frame of one and a half steps and carries the remainder into alpha', () => {
         const step = createFakeLoop();
         const frame = step(STEP_MS * 1.5);
+
         expect(frame.ticks).toEqual([SIM_STEP_SECONDS]);
         expect(frame.alpha).toBeCloseTo(0.5, 5);
     });
 
     it('accumulates short frames until a full step has passed', () => {
         const step = createFakeLoop();
+
         expect(step(STEP_MS * 0.4).ticks).toHaveLength(0);
         expect(step(STEP_MS * 0.4).ticks).toHaveLength(0);
+
         const third = step(STEP_MS * 0.4);
+
         expect(third.ticks).toHaveLength(1);
         expect(third.alpha).toBeCloseTo(0.2, 5);
     });
@@ -43,6 +49,7 @@ describe('startLoop', () => {
     it('caps a long frame at five ticks and drops the backlog', () => {
         const step = createFakeLoop();
         const long = step(1000);
+
         expect(long.ticks).toHaveLength(5);
         expect(long.alpha).toBe(0);
         expect(step(STEP_MS * 0.5).ticks).toHaveLength(0);
@@ -51,6 +58,7 @@ describe('startLoop', () => {
     it('keeps the leftover when the fifth tick catches up', () => {
         const step = createFakeLoop();
         const frame = step(STEP_MS * 5.5);
+
         expect(frame.ticks).toHaveLength(5);
         expect(frame.alpha).toBeCloseTo(0.5, 5);
     });
@@ -65,15 +73,17 @@ describe('startLoop', () => {
             }
 
             rendered = renders;
+
             expect(alpha).toBeGreaterThanOrEqual(0);
             expect(alpha).toBeLessThan(1);
         }
+
         expect(rendered).toBeGreaterThan(5);
     });
 });
 
 function createFakeLoop() {
-    let frame: (() => void) | undefined;
+    let frame: () => void;
     let deltaMs = 0;
     const ticks: number[] = [];
     const alphas: number[] = [];
@@ -85,7 +95,7 @@ function createFakeLoop() {
         getDeltaTime() {
             return deltaMs;
         },
-    } as unknown as Engine;
+    } as Engine;
 
     startFixedStepLoop(engine, {
         tick: (deltaTime) => ticks.push(deltaTime),
@@ -94,8 +104,9 @@ function createFakeLoop() {
 
     function step(ms: number) {
         deltaMs = ms;
-        frame!();
-        return { ticks: ticks.splice(0), alpha: alphas.at(-1)!, renders: alphas.length };
+        frame();
+
+        return { ticks: ticks.splice(0), alpha: alphas.at(-1), renders: alphas.length };
     }
 
     return step;

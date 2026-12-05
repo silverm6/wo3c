@@ -83,11 +83,13 @@ export function createUnitPool(scene: Scene) {
         const model = models.get(container) ?? addModel(container, instance, meshes);
         const vertexAnimationManager = new BakedVertexAnimationManager(scene);
         vertexAnimationManager.texture = model.texture;
+
         for (const mesh of meshes) {
             if (mesh.skeleton) {
                 mesh.bakedVertexAnimationManager = vertexAnimationManager;
             }
         }
+
         for (const skeleton of instance.skeletons) {
             for (const bone of skeleton.bones) {
                 bone.linkTransformNode(null);
@@ -175,19 +177,23 @@ export function createUnitViews<T extends MovingEntity>(
             castsShadow = true,
             travelsFarFromOrigin = false,
         } = options;
+
         const view = pool.takeView(container);
         const { rootNode } = view;
         for (const mesh of view.meshes) {
             mesh.alwaysSelectAsActiveMesh = travelsFarFromOrigin;
         }
+
         rootNode.position.set(unit.x, groundHeightAt(unit.x, unit.z) + flyHeight, unit.z);
         rootNode.rotation.y = heading;
         rootNode.scaling.setAll(scale);
         rootNode.setEnabled(true);
+
         view.flyHeight = flyHeight;
         view.shadowSize = castsShadow ? view.model.shadowSize * scale : 0;
         view.lockedHeading = lockHeading ? heading : undefined;
         view.attackTimeLeft = 0;
+
         const moving = isMoving(unit);
         loopIdleOrWalk(view, moving);
         views.set(unit, view);
@@ -296,6 +302,7 @@ export function createUnitViews<T extends MovingEntity>(
         for (const corpse of corpses) {
             pool.returnView(corpse.view);
         }
+
         views.clear();
         corpses.length = 0;
     }
@@ -422,6 +429,7 @@ function measureShadowSize(meshes: AbstractMesh[]) {
     let maxX = -Infinity;
     let minZ = Infinity;
     let maxZ = -Infinity;
+
     for (const mesh of meshes) {
         mesh.computeWorldMatrix(true);
         const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
@@ -440,12 +448,14 @@ function instantiateUnit(container: AssetContainer, parent: TransformNode) {
         root.parent = parent;
         hideHeroGlow(root);
     }
+
     const meshes = instance.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
     for (const { morphTargetManager } of meshes) {
         if (morphTargetManager) {
             morphTargetManager.numMaxInfluencers = morphTargetManager.numTargets;
         }
     }
+
     for (const group of instance.animationGroups) {
         group.stop();
     }

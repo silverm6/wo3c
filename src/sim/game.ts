@@ -62,17 +62,21 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         if (reinforcements.tick(deltaTime, squad.reinforcementSide)) {
             squad.syncWithProgression();
         }
+
         combat.rebuildGrids();
         combat.tickStrikes(deltaTime);
         squad.attackNearestEnemies(deltaTime, combat);
         horde.chaseAndAttack(deltaTime, combat);
+
         moveByVelocity(squad.members, deltaTime);
         moveByVelocity(horde.enemies, deltaTime);
         horde.pushApartOverlaps(combat);
+
         combat.tickProjectiles(deltaTime);
         squad.removeDead();
         removeDeadEnemies();
         pullOrbsToSquad(deltaTime);
+
         if (squad.members.length === 0) {
             defeated = true;
             onEvent({ kind: 'defeated' });
@@ -100,6 +104,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
                 const picks = rng.intInclusive(CHEST_PICKS.min, CHEST_PICKS.max);
                 dropOrb('chest', picks, x, z);
             }
+
             kills++;
             score += definition.xp * SCORE_PER_XP;
             horde.removeDeadAt(index);
@@ -136,12 +141,14 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
 
     function collectOrb(orb: Orb) {
         onEvent({ kind: 'collected', orb });
+
         const levelBefore = progression.level;
         if (orb.kind === 'xp') {
             progression.addXp(orb.amount);
         } else {
             progression.grantPicks(orb.amount);
         }
+
         if (progression.level > levelBefore) {
             onEvent({ kind: 'leveled', level: progression.level });
         }
@@ -155,6 +162,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         if (card) {
             squad.syncWithProgression();
         }
+
         return card;
     }
 

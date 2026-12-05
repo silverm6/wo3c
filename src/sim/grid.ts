@@ -19,6 +19,7 @@ export function createSpatialGrid<T extends Point>() {
         for (const cell of cells) {
             cell.length = 0;
         }
+
         for (const item of items) {
             cells[rowAt(item.z) * COLS + columnAt(item.x)]!.push(item);
         }
@@ -26,6 +27,7 @@ export function createSpatialGrid<T extends Point>() {
 
     function findNear(x: number, z: number, radius: number, results: T[]) {
         results.length = 0;
+
         const lastColumn = columnAt(x + radius);
         const lastRow = rowAt(z + radius);
         for (let cellZ = rowAt(z - radius); cellZ <= lastRow; cellZ++) {
@@ -33,6 +35,7 @@ export function createSpatialGrid<T extends Point>() {
                 results.push(...cells[cellZ * COLS + cellX]!);
             }
         }
+
         return results;
     }
 

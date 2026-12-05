@@ -8,6 +8,7 @@ export function createRng(seed: number) {
         let mixed = state;
         mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
         mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
+
         return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
     }
 

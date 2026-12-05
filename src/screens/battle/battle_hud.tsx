@@ -10,8 +10,8 @@ interface BattleHudProps {
 }
 
 export function BattleHud(props: BattleHudProps) {
-    let hudElement: HTMLDivElement | undefined;
-    let levelLabel: HTMLDivElement | undefined;
+    let hudElement: HTMLDivElement;
+    let levelLabel: HTMLDivElement;
 
     const flashOnTroopLoss = on(
         () => props.status.units.reduce((troops, owned) => troops + owned.troops, 0),
@@ -22,7 +22,7 @@ export function BattleHud(props: BattleHudProps) {
 
             const damageFlash = document.createElement('div');
             damageFlash.className = 'battle-damage-flash';
-            hudElement?.append(damageFlash);
+            hudElement.append(damageFlash);
             damageFlash.animate([{ opacity: 0.5 }, { opacity: 0 }], {
                 duration: 500,
                 easing: 'ease-out',
@@ -34,7 +34,7 @@ export function BattleHud(props: BattleHudProps) {
     const pulseOnLevelUp = on(
         () => props.status.level,
         () => {
-            levelLabel?.animate([{ transform: 'scale(2)', color: '#ffffff' }, { transform: 'scale(1)' }], {
+            levelLabel.animate([{ transform: 'scale(2)', color: '#ffffff' }, { transform: 'scale(1)' }], {
                 duration: 500,
                 easing: 'ease-out',
             });

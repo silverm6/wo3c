@@ -10,6 +10,7 @@ describe('layoutFormation', () => {
 
     it('keeps every row inside the width and centred', () => {
         expect(halfWidth).toBeLessThanOrEqual(4);
+
         for (const [index, slot] of slots.entries()) {
             expect(Math.abs(slot.x) + members[index]!.radius).toBeLessThanOrEqual(halfWidth + 1e-9);
         }
@@ -18,6 +19,7 @@ describe('layoutFormation', () => {
     it('puts the front line ahead of the back line', () => {
         const front = slots.slice(0, 7).map((slot) => slot.z);
         const back = slots.slice(7).map((slot) => slot.z);
+
         expect(Math.min(...front)).toBeGreaterThan(Math.max(...back));
         expect(depth).toBeGreaterThan(0);
     });
@@ -27,6 +29,7 @@ describe('layoutFormation', () => {
         const back = slots.slice(7);
         const frontAllInFirstRow = front.every((slot) => slot.frontRow);
         const backAnyInFirstRow = back.some((slot) => slot.frontRow);
+
         expect(frontAllInFirstRow).toBe(true);
         expect(backAnyInFirstRow).toBe(false);
     });
@@ -35,9 +38,12 @@ describe('layoutFormation', () => {
         const crowded = layoutFormation(members, 4, 4).slots;
         const reserve = crowded.slice(0, 7).filter((slot) => !slot.frontRow);
         const back = crowded.slice(7);
+
         expect(reserve).toHaveLength(4);
+
         const reserveZs = reserve.map((slot) => slot.z);
         const backZs = back.map((slot) => slot.z);
+
         expect(Math.max(...reserveZs)).toBeLessThan(Math.min(...backZs));
     });
 
@@ -47,6 +53,7 @@ describe('layoutFormation', () => {
         const crowded = layoutFormation(withRear, 4, 4).slots;
         const rearZ = crowded[0]!.z;
         const otherZs = crowded.slice(1).map((slot) => slot.z);
+
         expect(rearZ).toBeLessThan(Math.min(...otherZs));
         expect(crowded[0]!.frontRow).toBe(false);
     });
@@ -55,6 +62,7 @@ describe('layoutFormation', () => {
         for (const [index, slot] of slots.entries()) {
             for (let other = index + 1; other < slots.length; other++) {
                 const gap = Math.hypot(slot.x - slots[other]!.x, slot.z - slots[other]!.z);
+
                 expect(gap).toBeGreaterThanOrEqual(members[index]!.radius + members[other]!.radius);
             }
         }
@@ -70,6 +78,7 @@ describe('createGrid', () => {
         grid.rebuild([near, edge, far]);
 
         const found = grid.findNear(1, 1, 2, []);
+
         expect(found).toContain(near);
         expect(found).toContain(edge);
         expect(found).not.toContain(far);
@@ -78,8 +87,10 @@ describe('createGrid', () => {
     it('forgets items from the previous build', () => {
         const grid = createSpatialGrid<{ x: number; z: number }>();
         grid.rebuild([{ x: 0, z: 0 }]);
+
         grid.rebuild([]);
         const found = grid.findNear(0, 0, 3, []);
+
         expect(found).toHaveLength(0);
     });
 });

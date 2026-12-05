@@ -1,12 +1,9 @@
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { Scene } from '@babylonjs/core/scene';
-import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import { modelUrl, type ModelId } from '../rulebook/models';
 
 export type UnitLoader = ReturnType<typeof createUnitLoader>;
-
-registerBuiltInLoaders();
 
 export function createUnitLoader(scene: Scene, onProgress: (loaded: number, total: number) => void) {
     const cache = new Map<ModelId, Promise<AssetContainer>>();

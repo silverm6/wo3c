@@ -19,6 +19,7 @@ import {
     type Aim,
     type Emit,
     type Enemy,
+    type MovingEntity,
     type SquadMember,
     type PendingStrike,
     type Unit,
@@ -27,19 +28,13 @@ import { swapRemove } from '../util/swap_remove';
 import { createSpatialGrid } from './grid';
 import type { Rng } from './rng';
 
-interface Projectile {
+interface Projectile extends MovingEntity {
     source: Unit;
     crit: boolean;
     straight: boolean;
     speed: number;
     alreadyHit: Set<Unit>;
     aim: Aim;
-    x: number;
-    z: number;
-    previousX: number;
-    previousZ: number;
-    velocityX: number;
-    velocityZ: number;
     damage: number;
     timeToLive: number;
     piercesLeft: number;
@@ -61,6 +56,7 @@ export function trackTarget(aim: Aim) {
         aim.target = undefined;
         return;
     }
+
     aim.x = target.x;
     aim.z = target.z;
 }
@@ -119,6 +115,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const frenzyBonus = source.kind === 'squad' ? stats.frenzy * missingHealthShare(source) : 0;
         const damage = stats.damage * (crit ? CRIT_MULTIPLIER : 1) * (1 + frenzyBonus);
         const swingTime = effectiveSwingTime(stats);
+
         source.cooldownLeft = stats.attackCooldown;
         source.pendingStrike = {
             aim: { target, x: target.x, z: target.z },
@@ -183,10 +180,12 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const { stats } = source;
         const straight = stats.pierceCount > 0;
         const speed = stats.projectileSpeed;
+
         const deltaX = aim.x - source.x;
         const deltaZ = aim.z - source.z;
         const length = Math.hypot(deltaX, deltaZ);
         const distance = length === 0 ? 1 : length;
+
         const alreadyHit = new Set<Unit>();
         projectiles.push({
             source,
@@ -219,10 +218,12 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const { stats } = source;
         let primaryDealt = 0;
         let splashDealt = 0;
+
         if (primary) {
             primaryDealt = applyHit(source, primary, damage, crit);
             arcLightning(source, primary, damage);
         }
+
         if (stats.splashRadius > 0 && stats.splashDamageRatio > 0) {
             const reach = stats.splashRadius + MAX_UNIT_RADIUS;
             for (const candidate of foeGrid(source).findNear(x, z, reach, splashScratch)) {
@@ -246,11 +247,13 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats) * (1 - blockedFraction);
         damageUnit(target, dealt);
         const amount = dealt + executeIfLow(attacker, target);
+
         const { slowOnHit } = attacker.stats;
         if (slowOnHit > 0 && target.kind === 'enemy') {
             target.slowAmount = Math.min(MAX_SLOW, slowOnHit);
             target.slowTimeLeft = SLOW_DURATION;
         }
+
         emit({ kind: 'hit', target, attacker, amount, crit });
         reflectThorns(attacker, target, amount);
         blastIfSlain(attacker, target, wasAlive);
@@ -281,6 +284,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
                 closestDistance = distance;
             }
         }
+
         if (closest) {
             emit({ kind: 'arced', from: primary, to: closest });
             dealBonusDamage(source, closest, damage * CHAIN_DAMAGE_RATIO);
@@ -296,6 +300,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const blast = target.stats.hp * deathBurst;
         const victims: Unit[] = [];
         foeGrid(killer).findNear(target.x, target.z, DEATH_BURST_RADIUS + MAX_UNIT_RADIUS, victims);
+
         emit({ kind: 'blasted', x: target.x, z: target.z, radius: DEATH_BURST_RADIUS });
         for (const victim of victims) {
             const distance = Math.hypot(victim.x - target.x, victim.z - target.z) - victim.stats.radius;
@@ -349,6 +354,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
                 return false;
             }
         }
+
         return true;
     }
 

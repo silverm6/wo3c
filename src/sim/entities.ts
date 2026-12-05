@@ -11,11 +11,7 @@ interface Positioned {
     previousZ: number;
 }
 
-export interface MovingEntity {
-    x: number;
-    z: number;
-    previousX: number;
-    previousZ: number;
+export interface MovingEntity extends Positioned {
     velocityX: number;
     velocityZ: number;
 }
@@ -40,7 +36,7 @@ export interface SquadGroup {
     hp: number;
 }
 
-export interface SquadMember {
+export interface SquadMember extends MovingEntity {
     kind: 'squad';
     ownedUnit: OwnedUnit;
     group: SquadGroup;
@@ -51,15 +47,9 @@ export interface SquadMember {
     slotX: number;
     slotZ: number;
     frontRow: boolean;
-    x: number;
-    z: number;
-    previousX: number;
-    previousZ: number;
-    velocityX: number;
-    velocityZ: number;
 }
 
-export interface Enemy {
+export interface Enemy extends MovingEntity {
     kind: 'enemy';
     id: EnemyId;
     definition: EnemyDefinition;
@@ -70,24 +60,14 @@ export interface Enemy {
     slowAmount: number;
     slowTimeLeft: number;
     packId: number;
-    x: number;
-    z: number;
-    previousX: number;
-    previousZ: number;
-    velocityX: number;
-    velocityZ: number;
 }
 
 export type Unit = SquadMember | Enemy;
 
-export interface Orb {
+export interface Orb extends Positioned {
     kind: 'xp' | 'chest';
     amount: number;
     age: number;
-    x: number;
-    z: number;
-    previousX: number;
-    previousZ: number;
 }
 
 export type ReinforcementOffer =

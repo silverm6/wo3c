@@ -28,6 +28,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
             armor: definition.stats.armor + scaling.armor,
             moveSpeed: definition.stats.moveSpeed * ENEMY_SPEED_SCALE,
         };
+
         const enemy: Enemy = {
             kind: 'enemy',
             id,
@@ -46,6 +47,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
             slowTimeLeft: 0,
             packId,
         };
+
         enemies.push(enemy);
         emit({ kind: 'spawned', unit: enemy });
     }
@@ -54,8 +56,10 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
         for (const enemy of enemies) {
             const { stats } = enemy;
             const ranged = enemy.definition.attack === 'ranged';
+
             enemy.cooldownLeft = Math.max(0, enemy.cooldownLeft - deltaTime);
             enemy.slowTimeLeft = Math.max(0, enemy.slowTimeLeft - deltaTime);
+
             const target = nearestSquadMember(enemy, !ranged);
             if (!target) {
                 enemy.velocityX = 0;
@@ -67,11 +71,13 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
             const deltaZ = target.z - enemy.z;
             const distance = Math.hypot(deltaX, deltaZ);
             const edgeGap = distance - stats.radius - target.stats.radius;
+
             const standoff = ranged ? stats.range * RANGED_STANDOFF_RATIO : Math.min(stats.range, MELEE_STANDOFF);
             const speed = stats.moveSpeed * (enemy.slowTimeLeft > 0 ? 1 - enemy.slowAmount : 1);
             const speedPerDistance = edgeGap > standoff ? speed / distance : 0;
             enemy.velocityX = deltaX * speedPerDistance;
             enemy.velocityZ = deltaZ * speedPerDistance;
+
             if (edgeGap <= stats.range && enemy.cooldownLeft === 0) {
                 combat.startAttack(enemy, target);
             }
@@ -130,6 +136,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
                 enemy.x += distance > 0 ? (deltaX / distance) * pushDistance : pushDistance;
                 enemy.z += distance > 0 ? (deltaZ / distance) * pushDistance : 0;
             }
+
             enemy.x = Math.min(FIELD_HALF_WIDTH, Math.max(-FIELD_HALF_WIDTH, enemy.x));
             enemy.z = Math.max(SQUAD_Z + SQUAD_LINE_GAP + radius, enemy.z);
         }

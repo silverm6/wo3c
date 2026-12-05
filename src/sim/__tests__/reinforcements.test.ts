@@ -23,11 +23,14 @@ describe('createReinforcements', () => {
 
     it('spawns a pair of different offers at the top and scrolls it down', () => {
         const { reinforcements, run } = setup();
+
         run(REINFORCEMENT_FIRST_AT + DT, 0);
+
         expect(reinforcements.reinforcements).toHaveLength(1);
 
         const [reinforcement] = reinforcements.reinforcements;
         const [left, right] = reinforcement!.sides;
+
         expect(left).not.toEqual(right);
         expect(reinforcement!.z).toBeLessThan(SPAWN_Z);
     });
@@ -39,9 +42,11 @@ describe('createReinforcements', () => {
             const offer = reinforcements.reinforcements[0]!.sides[side];
             const before = progression.ownedUnit(offer.unit)?.troops ?? 0;
             const total = progression.totalTroops;
+
             run(TRAVEL, side);
 
             const passed = events.find((event) => event.kind === 'passedReinforcement');
+
             expect(passed).toMatchObject({ side, troopsAdded: troopsFrom(offer, before) });
             expect(progression.ownedUnit(offer.unit)!.troops).toBe(before + troopsFrom(offer, before));
             expect(progression.totalTroops).toBe(total + troopsFrom(offer, before));
@@ -64,16 +69,21 @@ describe('createReinforcements', () => {
             event.kind === 'passedReinforcement' ? event.reinforcement.sides : [],
         );
         const giants = offers.filter((offer) => offer.unit === 'giants');
+
         expect(giants.length).toBeGreaterThan(0);
+
         const giantsComeAlone = giants.every((offer) => offer.kind !== 'multiply' && offer.amount === 1);
         const someComeInGroups = offers.some((offer) => offer.kind !== 'multiply' && offer.amount > 1);
+
         expect(giantsComeAlone).toBe(true);
         expect(someComeInGroups).toBe(true);
     });
 
     it('never grows the squad past its troop limit', () => {
         const { progression, run } = setup();
+
         run(60 * 20, 1);
+
         expect(progression.totalTroops).toBeLessThanOrEqual(MAX_SQUAD_TROOPS);
         expect(progression.totalTroops).toBeGreaterThan(MAX_SQUAD_TROOPS / 2);
     });
@@ -86,6 +96,7 @@ describe('level-up cards', () => {
         progression.ownedUnit('footmen')!.troops = 0;
         progression.enlist('archers', 3);
         const trained = new Set<string>();
+
         for (let n = 0; n < 40; n++) {
             progression.grantPicks(1);
             for (const card of progression.offeredCards!) {
@@ -95,6 +106,7 @@ describe('level-up cards', () => {
             }
             progression.chooseCard(0);
         }
+
         expect(trained).toContain('footmen');
     });
 
@@ -104,9 +116,12 @@ describe('level-up cards', () => {
         for (let n = 0; n < 60; n++) {
             progression.grantPicks(1);
             const noRecruitCards = progression.offeredCards!.every((card) => card.kind !== ('recruit' as string));
+
             expect(noRecruitCards).toBe(true);
+
             progression.chooseCard(0);
         }
+
         expect(progression.units).toHaveLength(1);
         expect(progression.totalTroops).toBe(2);
     });
@@ -119,6 +134,7 @@ describe('reinforcementSize', () => {
         const footmenAtStart = reinforcementSize(footmen.troopsPerPick, footmen.reinforcement, 0, 0);
         const footmenWithBonus = reinforcementSize(footmen.troopsPerPick, footmen.reinforcement, 0, 0.5);
         const giantsLate = reinforcementSize(giants.troopsPerPick, giants.reinforcement, 600, 1);
+
         expect(footmenAtStart).toBe(2);
         expect(footmenWithBonus).toBe(3);
         expect(giantsLate).toBe(1);
