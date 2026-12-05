@@ -4,6 +4,8 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 
+export const OVERLAY_RENDERING_GROUP = 1;
+
 export function createUnlitMaterial(name: string, scene: Scene, texture: BaseTexture | null = null) {
     const material = new StandardMaterial(name, scene);
     material.disableLighting = true;

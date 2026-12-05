@@ -1,16 +1,16 @@
 import { FIELD_HALF_WIDTH, FIELD_END_Z, SPAWN_Z } from '../rulebook/rules';
 
+interface Point {
+    x: number;
+    z: number;
+}
+
 const CELL_SIZE = 2;
 const MARGIN = 4;
 const MIN_X = -FIELD_HALF_WIDTH - MARGIN;
 const MIN_Z = FIELD_END_Z - MARGIN;
 const COLS = Math.ceil((2 * FIELD_HALF_WIDTH + 2 * MARGIN) / CELL_SIZE);
 const ROWS = Math.ceil((SPAWN_Z - FIELD_END_Z + 2 * MARGIN) / CELL_SIZE);
-
-interface Point {
-    x: number;
-    z: number;
-}
 
 export function createSpatialGrid<T extends Point>() {
     const cells: T[][] = Array.from({ length: COLS * ROWS }, () => []);

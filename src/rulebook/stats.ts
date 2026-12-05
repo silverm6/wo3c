@@ -7,6 +7,10 @@ interface StatDefinition {
     format: StatFormat;
 }
 
+export type StatId = keyof typeof stats;
+
+type UnitStatId = StatId & NumericStat;
+
 const stats = {
     damage: { label: 'damage', format: 'percent' },
     attackSpeed: { label: 'attack speed', format: 'percent' },
@@ -25,14 +29,11 @@ const stats = {
     deathBurst: { label: 'of their health as a blast when enemies die', format: 'percent' },
     executeThreshold: { label: 'health threshold to execute enemies', format: 'percent' },
     multishotChance: { label: 'chance of an extra shot', format: 'percent' },
-    gates: { label: 'bodies from gates', format: 'percent' },
+    reinforcements: { label: 'troops from reinforcements', format: 'percent' },
     frenzy: { label: 'damage as a unit type loses health', format: 'percent' },
 } satisfies { [key: string]: StatDefinition };
 
-export type StatId = keyof typeof stats;
 const STATS: { [Key in StatId]: StatDefinition } = stats;
-
-type UnitStatId = StatId & NumericStat;
 
 export const SCALED_STATS = ['hp', 'damage', 'range', 'splashRadius'] as const satisfies readonly UnitStatId[];
 

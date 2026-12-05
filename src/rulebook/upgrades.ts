@@ -6,6 +6,22 @@ export interface Rarity {
     power: number;
 }
 
+interface UnitPerkDefinition {
+    amount: number;
+}
+
+export type UnitPerk = keyof typeof perks;
+
+export interface GlobalUpgrade {
+    name: string;
+    stat: StatId;
+    amount: number;
+    only?: 'ranged';
+    mechanic?: true;
+}
+
+export type GlobalUpgradeId = keyof typeof globalUpgrades;
+
 export const RARITIES: [Rarity, ...Rarity[]] = [
     { id: 'common', weight: 60, power: 1 },
     { id: 'uncommon', weight: 25, power: 1.3 },
@@ -13,10 +29,6 @@ export const RARITIES: [Rarity, ...Rarity[]] = [
     { id: 'epic', weight: 4, power: 2 },
     { id: 'legendary', weight: 1, power: 2.5 },
 ];
-
-interface UnitPerkDefinition {
-    amount: number;
-}
 
 const perks = {
     damage: { amount: 0.15 },
@@ -27,15 +39,9 @@ const perks = {
     splashRadius: { amount: 0.15 },
 } satisfies { [Key in StatId]?: UnitPerkDefinition };
 
-export type UnitPerk = keyof typeof perks;
 export const PERKS: { [Key in UnitPerk]: UnitPerkDefinition } = perks;
 
-export interface GlobalUpgrade {
-    name: string;
-    stat: StatId;
-    amount: number;
-    only?: 'ranged';
-}
+export const MECHANIC_OFFER_WEIGHT = 0.13;
 
 const globalUpgrades = {
     drums: { name: 'Warsong Battle Drums', stat: 'damage', amount: 0.05 },
@@ -49,23 +55,19 @@ const globalUpgrades = {
     chimes: { name: 'Scourge Bone Chimes', stat: 'lifesteal', amount: 0.03 },
     regeneration: { name: 'Ring of Regeneration', stat: 'regenRate', amount: 0.004 },
     frost: { name: 'Orb of Frost', stat: 'slowOnHit', amount: 0.06 },
-    lightning: { name: 'Orb of Lightning', stat: 'chainChance', amount: 0.08 },
-    barricades: { name: 'Spiked Barricades', stat: 'thorns', amount: 0.15 },
-    fire: { name: 'Orb of Fire', stat: 'deathBurst', amount: 0.05 },
-    death: { name: 'Orb of Death', stat: 'executeThreshold', amount: 0.04 },
-    barrage: { name: 'Barrage', stat: 'multishotChance', amount: 0.1, only: 'ranged' },
-    callToArms: { name: 'Call to Arms', stat: 'gates', amount: 0.12 },
-    unholyFrenzy: { name: 'Unholy Frenzy', stat: 'frenzy', amount: 0.2 },
+    lightning: { name: 'Orb of Lightning', stat: 'chainChance', amount: 0.08, mechanic: true },
+    barricades: { name: 'Spiked Barricades', stat: 'thorns', amount: 0.15, mechanic: true },
+    fire: { name: 'Orb of Fire', stat: 'deathBurst', amount: 0.05, mechanic: true },
+    death: { name: 'Orb of Death', stat: 'executeThreshold', amount: 0.04, mechanic: true },
+    barrage: { name: 'Barrage', stat: 'multishotChance', amount: 0.1, only: 'ranged', mechanic: true },
+    callToArms: { name: 'Call to Arms', stat: 'reinforcements', amount: 0.12, mechanic: true },
+    unholyFrenzy: { name: 'Unholy Frenzy', stat: 'frenzy', amount: 0.2, mechanic: true },
 } satisfies { [key: string]: GlobalUpgrade };
 
-export type GlobalUpgradeId = keyof typeof globalUpgrades;
 export const GLOBAL_UPGRADES: { [Key in GlobalUpgradeId]: GlobalUpgrade } = globalUpgrades;
 export const GLOBAL_UPGRADE_IDS = Object.keys(globalUpgrades) as GlobalUpgradeId[];
 
-export const UNIT_SLOTS = 5;
-export const GLOBAL_UPGRADE_SLOTS = 5;
 export const UNIT_MAX_LEVEL = 8;
-export const UNIQUE_MAX_LEVEL = 3;
 export const GLOBAL_UPGRADE_MAX_LEVEL = 5;
 export const CARDS_PER_CHOICE = 3;
 export const CHEST_PICKS = { min: 1, max: 3 };

@@ -4,6 +4,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import { modelUrl, type ModelId } from '../rulebook/models';
 
+export type UnitLoader = ReturnType<typeof createUnitLoader>;
+
 registerBuiltInLoaders();
 
 export function createUnitLoader(scene: Scene, onProgress: (loaded: number, total: number) => void) {
@@ -13,7 +15,8 @@ export function createUnitLoader(scene: Scene, onProgress: (loaded: number, tota
     function loadUnitModel(id: ModelId) {
         let loading = cache.get(id);
         if (!loading) {
-            loading = LoadAssetContainerAsync(modelUrl(id), scene);
+            const url = modelUrl(id);
+            loading = LoadAssetContainerAsync(url, scene);
             cache.set(id, loading);
             onProgress(loaded, cache.size);
             loading.then(
@@ -30,5 +33,3 @@ export function createUnitLoader(scene: Scene, onProgress: (loaded: number, tota
 
     return loadUnitModel;
 }
-
-export type UnitLoader = ReturnType<typeof createUnitLoader>;

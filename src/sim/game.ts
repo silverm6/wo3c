@@ -4,7 +4,7 @@ import { CHEST_PICKS } from '../rulebook/upgrades';
 import { createCombat } from './combat';
 import { createEndlessWaves } from './director';
 import { moveByVelocity, savePreviousPositions, type Emit, type Orb } from './entities';
-import { createGates } from './gates';
+import { createReinforcements } from './reinforcements';
 import { createHorde } from './horde';
 import { createProgression, type Progression } from './progression';
 import { createRng } from './rng';
@@ -22,12 +22,14 @@ type ProgressionView = Pick<
     'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards'
 >;
 
+export type Game = ReturnType<typeof createGame>;
+
 export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () => {} }: GameOptions) {
     const rng = createRng(seed);
     const progression = createProgression(rng, startingSquad);
     const director = createEndlessWaves(rng);
     const squad = createSquad(progression, onEvent);
-    const gates = createGates(rng, progression, onEvent);
+    const reinforcements = createReinforcements(rng, progression, onEvent);
     const horde = createHorde(squad.members, onEvent);
     const combat = createCombat(rng, squad.members, horde.enemies, onEvent);
     const orbs: Orb[] = [];
@@ -57,7 +59,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
 
         squad.moveTowardFormation(deltaTime);
         squad.regenerate(deltaTime);
-        if (gates.tick(deltaTime, squad.gateSide)) {
+        if (reinforcements.tick(deltaTime, squad.reinforcementSide)) {
             squad.syncWithProgression();
         }
         combat.rebuildGrids();
@@ -81,8 +83,8 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         for (const items of [squad.members, horde.enemies, combat.projectiles, orbs]) {
             savePreviousPositions(items);
         }
-        for (const gate of gates.gates) {
-            gate.previousZ = gate.z;
+        for (const reinforcement of reinforcements.reinforcements) {
+            reinforcement.previousZ = reinforcement.z;
         }
     }
 
@@ -95,7 +97,8 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
 
             dropOrb('xp', definition.xp, x, z);
             if (definition.isBoss) {
-                dropOrb('chest', rng.intInclusive(CHEST_PICKS.min, CHEST_PICKS.max), x, z);
+                const picks = rng.intInclusive(CHEST_PICKS.min, CHEST_PICKS.max);
+                dropOrb('chest', picks, x, z);
             }
             kills++;
             score += definition.xp * SCORE_PER_XP;
@@ -161,7 +164,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         enemies: horde.enemies,
         projectiles: combat.projectiles,
         orbs,
-        gates: gates.gates,
+        reinforcements: reinforcements.reinforcements,
         progression: progression as ProgressionView,
         get defeated() {
             return defeated;
@@ -181,8 +184,8 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         get squadX() {
             return squad.x;
         },
-        get gateSide() {
-            return squad.gateSide;
+        get reinforcementSide() {
+            return squad.reinforcementSide;
         },
         steer: squad.steer,
         chooseCard,
@@ -190,5 +193,3 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         tick,
     };
 }
-
-export type Game = ReturnType<typeof createGame>;

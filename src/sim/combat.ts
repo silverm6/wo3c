@@ -46,20 +46,23 @@ interface Projectile {
     bouncesLeft: number;
 }
 
+export type Combat = ReturnType<typeof createCombat>;
+
 const PROJECTILE_HIT_RADIUS = 0.25;
 const HOMING_PROJECTILE_LIFETIME = 10;
 const MAX_SLOW = 0.6;
 
-function aliveOrUndefined(unit: Unit | undefined) {
-    return unit !== undefined && isAlive(unit) ? unit : undefined;
-}
-
-function trackTarget(aim: Aim) {
-    aim.target = aliveOrUndefined(aim.target);
-    if (aim.target) {
-        aim.x = aim.target.x;
-        aim.z = aim.target.z;
+export function trackTarget(aim: Aim) {
+    const { target } = aim;
+    if (!target) {
+        return;
     }
+    if (!isAlive(target)) {
+        aim.target = undefined;
+        return;
+    }
+    aim.x = target.x;
+    aim.z = target.z;
 }
 
 export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], emit: Emit) {
@@ -78,9 +81,12 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return unit.kind === 'squad' ? grids.enemy : grids.squad;
     }
 
+    // `skip` holds foes that must not be picked even when closest: the main target for a multishot extra arrow,
+    // and the units a bouncing or homing projectile has already hit.
     function closestFoe(source: Unit, x: number, z: number, reach: number, skip?: Set<Unit>) {
         let best: Unit | undefined;
         let bestDistance = Infinity;
+
         for (const candidate of foeGrid(source).findNear(x, z, reach + MAX_UNIT_RADIUS, nearbyScratch)) {
             if (!isAlive(candidate) || skip?.has(candidate)) {
                 continue;
@@ -91,6 +97,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
                 bestDistance = distance;
             }
         }
+
         return best;
     }
 
@@ -99,11 +106,11 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     function updateAim(source: Unit, aim: Aim, skip?: Set<Unit>) {
-        aim.target = aliveOrUndefined(aim.target);
+        trackTarget(aim);
         if (!aim.target && source.stats.seeksNewTarget) {
             aim.target = closestFoe(source, aim.x, aim.z, RETARGET_RANGE, skip);
+            trackTarget(aim);
         }
-        trackTarget(aim);
     }
 
     function startAttack(source: Unit, target: Unit) {
@@ -381,13 +388,12 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         enemyGrid: grids.enemy,
         rebuildGrids,
         findTarget,
+        updateAim,
         startAttack,
         tickStrikes,
         tickProjectiles,
     };
 }
-
-export type Combat = ReturnType<typeof createCombat>;
 
 function missingHealthShare(member: SquadMember) {
     const maxHp = groupMaxHp(member.group);

@@ -16,9 +16,7 @@ type EnemyInput = UnitCombat & {
     unit: Pick<EnemyDefinition, 'model' | 'threat' | 'xp'> & Partial<Pick<EnemyDefinition, 'modelScale' | 'isBoss'>>;
 };
 
-function defineEnemy({ unit, ...combat }: EnemyInput): EnemyDefinition {
-    return { modelScale: 1, isBoss: false, ...unit, ...withCombatDefaults(combat) };
-}
+export type EnemyId = keyof typeof enemies;
 
 const enemies = {
     ghoul: defineEnemy({
@@ -224,5 +222,8 @@ const enemies = {
     }),
 };
 
-export type EnemyId = keyof typeof enemies;
 export const ENEMIES: { [Key in EnemyId]: EnemyDefinition } = enemies;
+
+function defineEnemy({ unit, ...combat }: EnemyInput): EnemyDefinition {
+    return { modelScale: 1, isBoss: false, ...unit, ...withCombatDefaults(combat) };
+}

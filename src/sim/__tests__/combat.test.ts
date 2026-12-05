@@ -6,7 +6,7 @@ import {
     effectiveSwingTime,
 } from '../../rulebook/combat';
 import { enemyScaling } from '../../rulebook/difficulty';
-import { MAX_SQUAD_BODIES } from '../../rulebook/gates';
+import { MAX_SQUAD_TROOPS } from '../../rulebook/reinforcements';
 import { ENEMIES } from '../../rulebook/enemies';
 import {
     BOUNCE_FALLOFF,
@@ -18,8 +18,8 @@ import {
 } from '../../rulebook/rules';
 import { groupMaxHp, moveByVelocity } from '../entities';
 import { SQUAD_UNITS, type SquadUnitId } from '../../rulebook/squad';
-import { createCombat } from '../combat';
-import type { Enemy, SimEvent } from '../entities';
+import { createCombat, trackTarget } from '../combat';
+import type { Aim, Enemy, SimEvent, Unit } from '../entities';
 import { createHorde } from '../horde';
 import { createProgression } from '../progression';
 import { createRng } from '../rng';
@@ -28,44 +28,118 @@ import { createSquad } from '../squad';
 const DT = 1 / 30;
 const EASY_SCALING = enemyScaling(0);
 
-function setup(unit: SquadUnitId) {
-    const hits: Extract<SimEvent, { kind: 'hit' }>[] = [];
-    const emit = (event: SimEvent) => {
-        if (event.kind === 'hit') {
-            hits.push(event);
-        }
-    };
-    const rng = createRng(1);
-    const progression = createProgression(rng, { [unit]: SQUAD_UNITS[unit].bodiesPerPick });
-    const squad = createSquad(progression, emit);
-    const horde = createHorde(squad.members, emit);
-    const combat = createCombat(rng, squad.members, horde.enemies, emit);
+describe('trackTarget', () => {
+    it('moves the aim onto a living target', () => {
+        const { horde } = setup('archers');
+        horde.spawn('grunt', 2, 6, EASY_SCALING, 1);
+        const target = horde.enemies[0]!;
+        const aim: Aim = { target, x: 0, z: 0 };
 
-    function fly(seconds: number) {
-        for (let n = 0; n < seconds / DT; n++) {
-            combat.rebuildGrids();
-            combat.tickStrikes(DT);
-            combat.tickProjectiles(DT);
-        }
-    }
+        trackTarget(aim);
 
-    function march(seconds: number) {
-        for (let n = 0; n < seconds / DT; n++) {
-            squad.moveTowardFormation(DT);
-            combat.rebuildGrids();
-            horde.chaseAndAttack(DT, combat);
-            moveByVelocity(squad.members, DT);
-            moveByVelocity(horde.enemies, DT);
-        }
-    }
+        expect(aim).toEqual({ target, x: 2, z: 6 });
+    });
 
-    return { member: squad.members[0]!, progression, squad, horde, combat, hits, fly, march };
-}
+    it('drops a dead target and keeps the aim where it was last seen', () => {
+        const { horde } = setup('archers');
+        horde.spawn('grunt', 2, 6, EASY_SCALING, 1);
+        const target = horde.enemies[0]!;
+        const aim: Aim = { target, x: 2, z: 6 };
+        target.hp = 0;
+        target.x = 9;
+
+        trackTarget(aim);
+
+        expect(aim).toEqual({ target: undefined, x: 2, z: 6 });
+    });
+
+    it('leaves an aim without a target where it is', () => {
+        const aim: Aim = { target: undefined, x: 1, z: 2 };
+
+        trackTarget(aim);
+
+        expect(aim).toEqual({ target: undefined, x: 1, z: 2 });
+    });
+});
+
+describe('updateAim', () => {
+    it('stays on a living target even when another foe is closer to the aim', () => {
+        const { member, horde, combat } = setup('huntresses');
+        horde.spawn('grunt', 3, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        const target = horde.enemies[0]!;
+        const aim: Aim = { target, x: 0, z: 5 };
+        combat.rebuildGrids();
+
+        combat.updateAim(member, aim);
+
+        expect(aim).toEqual({ target, x: 3, z: 5 });
+    });
+
+    it('replaces a dead target with the foe closest to where it fell', () => {
+        const { member, horde, combat } = setup('huntresses');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', -1.5, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
+        const [target, , closest] = horde.enemies as [Enemy, Enemy, Enemy];
+        const aim: Aim = { target, x: 0, z: 5 };
+        target.hp = 0;
+        combat.rebuildGrids();
+
+        combat.updateAim(member, aim);
+
+        expect(aim).toEqual({ target: closest, x: 1, z: 5 });
+    });
+
+    it('never picks a replacement from the skipped foes', () => {
+        const { member, horde, combat } = setup('huntresses');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', -1.5, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
+        const [target, farther, closest] = horde.enemies as [Enemy, Enemy, Enemy];
+        const aim: Aim = { target, x: 0, z: 5 };
+        const skip = new Set<Unit>([closest]);
+        target.hp = 0;
+        combat.rebuildGrids();
+
+        combat.updateAim(member, aim, skip);
+
+        expect(aim).toEqual({ target: farther, x: -1.5, z: 5 });
+    });
+
+    it('lets a dead target go without a replacement when no foe is in retarget range', () => {
+        const { member, horde, combat } = setup('huntresses');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', RETARGET_RANGE + 2, 5, EASY_SCALING, 1);
+        const target = horde.enemies[0]!;
+        const aim: Aim = { target, x: 0, z: 5 };
+        target.hp = 0;
+        combat.rebuildGrids();
+
+        combat.updateAim(member, aim);
+
+        expect(aim).toEqual({ target: undefined, x: 0, z: 5 });
+    });
+
+    it('never replaces a dead target for a unit that does not seek new ones', () => {
+        const { member, horde, combat } = setup('archers');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
+        const target = horde.enemies[0]!;
+        const aim: Aim = { target, x: 0, z: 5 };
+        target.hp = 0;
+        combat.rebuildGrids();
+
+        combat.updateAim(member, aim);
+
+        expect(aim).toEqual({ target: undefined, x: 0, z: 5 });
+    });
+});
 
 describe('createCombat', () => {
     it('lets ranged units in the back rows reach enemies at the line', () => {
         const { progression, squad, horde, combat, march } = setup('archers');
-        progression.enlist('archers', MAX_SQUAD_BODIES - progression.totalBodies);
+        progression.enlist('archers', MAX_SQUAD_TROOPS - progression.totalTroops);
         squad.syncWithProgression();
         march(3);
         horde.spawn('abomination', 0, SQUAD_Z + 1, EASY_SCALING, 1);
@@ -75,7 +149,8 @@ describe('createCombat', () => {
         const memberZs = squad.members.map((member) => member.z);
         const backRow = Math.min(...memberZs);
         expect(SQUAD_Z + 1 - backRow).toBeGreaterThan(squad.members[0]!.stats.range);
-        expect(squad.members.every((member) => member.pendingStrike !== undefined)).toBe(true);
+        const allStriking = squad.members.every((member) => member.pendingStrike !== undefined);
+        expect(allStriking).toBe(true);
     });
 
     it('stops a ranged enemy at its standoff from the squad', () => {
@@ -182,6 +257,64 @@ describe('createCombat', () => {
 
         const hitUnits = hits.map((event) => event.target);
         expect(hitUnits).toEqual([neighbor]);
+        expect(combat.projectiles).toHaveLength(0);
+    });
+
+    it('lands a melee splash where its target moved to during the windup', () => {
+        const { member, horde, combat, hits, fly } = setup('giants');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', -0.8, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 3.8, 5, EASY_SCALING, 1);
+        const [target, , nearNewSpot] = horde.enemies as [Enemy, Enemy, Enemy];
+        combat.rebuildGrids();
+        combat.startAttack(member, target);
+        target.x = 3;
+        combat.rebuildGrids();
+        fly(2);
+
+        const hitUnits = hits.map((event) => event.target);
+        const uniqueHitUnits = new Set(hitUnits);
+        const expected = new Set([target, nearNewSpot]);
+        expect(uniqueHitUnits).toEqual(expected);
+    });
+
+    it('lands a melee splash where its target was last seen when it dies during the windup', () => {
+        const { member, horde, combat, hits, fly } = setup('giants');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', -0.8, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 3.8, 5, EASY_SCALING, 1);
+        const [target, , nearLastSeen] = horde.enemies as [Enemy, Enemy, Enemy];
+        combat.rebuildGrids();
+        combat.startAttack(member, target);
+        target.x = 3;
+        fly(2 * DT);
+        target.hp = 0;
+        horde.removeDeadAt(0);
+        target.x = 10;
+        fly(2);
+
+        const hitUnits = hits.map((event) => event.target);
+        expect(hitUnits).toEqual([nearLastSeen]);
+    });
+
+    it('steers an arrow after a target that moves while it is in flight', () => {
+        const { member, horde, combat, hits, fly } = setup('archers');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        const target = horde.enemies[0]!;
+        combat.rebuildGrids();
+        combat.startAttack(member, target);
+        fly(effectiveSwingTime(member.stats) * STRIKE_SWING_FRACTION + 2 * DT);
+        expect(combat.projectiles).toHaveLength(1);
+
+        target.x = 3;
+        combat.rebuildGrids();
+        fly(DT);
+        const arrow = combat.projectiles[0]!;
+        expect(arrow.velocityX).toBeGreaterThan(0);
+
+        fly(1);
+        const hitUnits = hits.map((event) => event.target);
+        expect(hitUnits).toEqual([target]);
         expect(combat.projectiles).toHaveLength(0);
     });
 
@@ -409,6 +542,42 @@ describe('createCombat', () => {
         const { horde, combat, member } = setup('footmen');
         horde.spawn('gryphon', 0, 0.5, EASY_SCALING, 1);
         combat.rebuildGrids();
-        expect(combat.findTarget(member, 5)).toBe(horde.enemies[0]);
+        const target = combat.findTarget(member, 5);
+        expect(target).toBe(horde.enemies[0]);
     });
 });
+
+function setup(unit: SquadUnitId) {
+    const hits: Extract<SimEvent, { kind: 'hit' }>[] = [];
+    function emit(event: SimEvent) {
+        if (event.kind === 'hit') {
+            hits.push(event);
+        }
+    }
+
+    const rng = createRng(1);
+    const progression = createProgression(rng, { [unit]: SQUAD_UNITS[unit].troopsPerPick });
+    const squad = createSquad(progression, emit);
+    const horde = createHorde(squad.members, emit);
+    const combat = createCombat(rng, squad.members, horde.enemies, emit);
+
+    function fly(seconds: number) {
+        for (let n = 0; n < seconds / DT; n++) {
+            combat.rebuildGrids();
+            combat.tickStrikes(DT);
+            combat.tickProjectiles(DT);
+        }
+    }
+
+    function march(seconds: number) {
+        for (let n = 0; n < seconds / DT; n++) {
+            squad.moveTowardFormation(DT);
+            combat.rebuildGrids();
+            horde.chaseAndAttack(DT, combat);
+            moveByVelocity(squad.members, DT);
+            moveByVelocity(horde.enemies, DT);
+        }
+    }
+
+    return { member: squad.members[0]!, progression, squad, horde, combat, hits, fly, march };
+}

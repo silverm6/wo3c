@@ -31,7 +31,7 @@ export function mountLoadingScreen(root: HTMLElement) {
             <div class="loading-label" role="status">
                 {label()}
             </div>
-            <div class="loading-bar">
+            <div class="loading-bar" classList={{ 'loading-bar-busy': phase() !== 'models' }}>
                 <div class="bar-fill" style={{ '--progress': total() > 0 ? loaded() / total() : 0 }} />
             </div>
         </div>

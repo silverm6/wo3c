@@ -3,14 +3,22 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Sfx } from '../../audio/sfx';
 import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '../../audio/death_sounds';
 import { WEAPON_SOUNDS } from '../../audio/weapon_sounds';
+import type { Bolts } from '../../render/bolts';
 import type { DamageNumbers, DamageNumberStyle } from '../../render/damage_numbers';
 import type { BurstStyle, Particles } from '../../render/particles';
 import { headingOf, type UnitViews } from '../../render/unit_views';
 import type { ModelId } from '../../rulebook/models';
 import { FLY_HEIGHT, SQUAD_Z } from '../../rulebook/rules';
-import { GATE_COLORS, gatePanelX } from './gate_views';
+import { REINFORCEMENT_COLORS, reinforcementPanelX } from './reinforcement_views';
 import { ORB_COLORS, ORB_Y } from './markers';
-import { definitionOf, type Gate, type GateSide, type Orb, type SimEvent, type Unit } from '../../sim/entities';
+import {
+    definitionOf,
+    type Reinforcement,
+    type ReinforcementSide,
+    type Orb,
+    type SimEvent,
+    type Unit,
+} from '../../sim/entities';
 import { swapRemove } from '../../util/swap_remove';
 
 interface PickupGlow {
@@ -21,6 +29,7 @@ interface PickupGlow {
 interface EventEffectsOptions {
     particles: Particles;
     damageNumbers: DamageNumbers;
+    bolts: Bolts;
     unitViews: UnitViews<Unit>;
     modelContainers: Map<ModelId, AssetContainer>;
     sfx: Sfx;
@@ -57,8 +66,8 @@ const BOSS_DEATH_RING: BurstStyle = { count: 48, speed: 10, upwardSpeed: 0, size
 const LIGHTNING_SPARKS: BurstStyle = { count: 8, speed: 6, upwardSpeed: 3, size: 0.25, lifetime: 0.25 };
 const LEVEL_UP_FOUNTAIN: BurstStyle = { count: 40, speed: 3, upwardSpeed: 11, size: 0.5, lifetime: 1 };
 const LEVEL_UP_RING: BurstStyle = { count: 40, speed: 9, upwardSpeed: 0, size: 0.6, lifetime: 0.8, isRing: true };
-const GATE_FOUNTAIN: BurstStyle = { count: 50, speed: 6, upwardSpeed: 7, size: 0.45, lifetime: 0.8 };
-const GATE_RING: BurstStyle = { count: 36, speed: 8, upwardSpeed: 0, size: 0.6, lifetime: 0.7, isRing: true };
+const REINFORCEMENT_FOUNTAIN: BurstStyle = { count: 50, speed: 6, upwardSpeed: 7, size: 0.45, lifetime: 0.8 };
+const REINFORCEMENT_RING: BurstStyle = { count: 36, speed: 8, upwardSpeed: 0, size: 0.6, lifetime: 0.7, isRing: true };
 
 const PICKUP_GLOW_DURATION = 0.2;
 const PICKUP_GLOW_SIZE = 0.5;
@@ -69,13 +78,14 @@ const SHAKE_SQUAD_DEATH = 0.3;
 const SHAKE_BOSS_DEATH = 0.8;
 
 export function createEventEffects(options: EventEffectsOptions) {
-    const { particles, damageNumbers, unitViews, modelContainers, sfx, shake, squadX } = options;
+    const { particles, damageNumbers, bolts, unitViews, modelContainers, sfx, shake, squadX } = options;
     const pickups: PickupGlow[] = [];
 
     function onSpawn(unit: Unit) {
         const isSquad = unit.kind === 'squad';
         const { model, modelScale } = definitionOf(unit);
-        unitViews.addUnit(unit, modelContainers.get(model)!, {
+        const container = modelContainers.get(model)!;
+        unitViews.addUnit(unit, container, {
             scale: modelScale,
             flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
             heading: isSquad ? SQUAD_HEADING : ENEMY_HEADING,
@@ -140,6 +150,7 @@ export function createEventEffects(options: EventEffectsOptions) {
     }
 
     function onArc(from: Unit, to: Unit) {
+        bolts.add(from, to, LIGHTNING_Y);
         for (const unit of [from, to]) {
             particles.burst(LIGHTNING_SPARKS, LIGHTNING_COLOR, unit.x, LIGHTNING_Y, unit.z);
         }
@@ -164,15 +175,17 @@ export function createEventEffects(options: EventEffectsOptions) {
         sfx.play('levelUp');
     }
 
-    function onPassedGate(gate: Gate, side: GateSide, bodiesAdded: number) {
-        if (bodiesAdded === 0) {
+    function onPassedReinforcement(reinforcement: Reinforcement, side: ReinforcementSide, troopsAdded: number) {
+        if (troopsAdded === 0) {
             return;
         }
 
-        const color = GATE_COLORS[gate.sides[side].kind];
-        particles.burst(GATE_FOUNTAIN, color, gatePanelX(side), 0.8, SQUAD_Z);
-        particles.burst(GATE_RING, color, squadX(), RING_Y, SQUAD_Z);
-        sfx.play('gate');
+        const color = REINFORCEMENT_COLORS[reinforcement.sides[side].kind];
+        const panelX = reinforcementPanelX(side);
+        const ringX = squadX();
+        particles.burst(REINFORCEMENT_FOUNTAIN, color, panelX, 0.8, SQUAD_Z);
+        particles.burst(REINFORCEMENT_RING, color, ringX, RING_Y, SQUAD_Z);
+        sfx.play('reinforcement');
     }
 
     function onEvent(event: SimEvent) {
@@ -190,8 +203,8 @@ export function createEventEffects(options: EventEffectsOptions) {
             case 'leveled':
                 onLevelUp();
                 break;
-            case 'passedGate':
-                onPassedGate(event.gate, event.side, event.bodiesAdded);
+            case 'passedReinforcement':
+                onPassedReinforcement(event.reinforcement, event.side, event.troopsAdded);
                 break;
             case 'defeated':
                 sfx.play('defeat');
@@ -239,6 +252,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         }
         particles.flush();
         damageNumbers.update(deltaTime);
+        bolts.update(deltaTime);
     }
 
     return { onEvent, update };

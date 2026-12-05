@@ -1,3 +1,5 @@
+export type ModelId = (typeof MODEL_IDS)[number];
+
 export const MODEL_IDS = [
     'swordsman',
     'knight',
@@ -14,12 +16,37 @@ export const MODEL_IDS = [
     'treant',
     'paladin',
     'archmage',
+    'dwarf_lord',
+    'fire_mage',
+    'prince_knight',
+    'sorceress',
+    'holy_paladin',
     'dwarf_warrior',
+    'elf_prince',
+    'orc_swordmaster',
+    'wolf_shaman',
+    'bull_chieftain',
+    'witch_doctor',
     'orc_warchief',
+    'beast_master',
     'death_knight',
     'lich',
+    'vampire_lord',
+    'scarab_lord',
     'death_king',
+    'banshee_queen',
+    'necromancer',
+    'spider_king',
     'demon_lord',
+    'forest_keeper',
+    'moon_priestess',
+    'demon_hunter',
+    'shadow_warden',
+    'archdruid',
+    'jailer',
+    'winged_demon_hunter',
+    'raven_mage',
+    'sea_witch',
     'pit_fiend',
     'skeleton',
     'skeleton_archer',
@@ -39,9 +66,9 @@ export const MODEL_IDS = [
     'doom_guard',
     'rock_golem',
     'naga_myrmidon',
+    'rat',
+    'bird_flock',
 ] as const;
-
-export type ModelId = (typeof MODEL_IDS)[number];
 
 export function modelUrl(id: ModelId) {
     return `${import.meta.env.BASE_URL}units/${id}.glb`;

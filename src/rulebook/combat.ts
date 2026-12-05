@@ -1,23 +1,6 @@
 type DamageType = 'normal' | 'pierce' | 'siege' | 'magic';
 type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified';
 
-export const DAMAGE_TABLE: { [Damage in DamageType]: { [Armor in ArmorType]: number } } = {
-    normal: { light: 1, medium: 1.5, heavy: 1, fortified: 0.7 },
-    pierce: { light: 2, medium: 0.75, heavy: 1, fortified: 0.35 },
-    siege: { light: 1, medium: 0.5, heavy: 1, fortified: 1.5 },
-    magic: { light: 1.25, medium: 0.75, heavy: 2, fortified: 0.35 },
-};
-
-export const ARMOR_REDUCTION_PER_POINT = 0.06;
-export const CRIT_MULTIPLIER = 2;
-export const STRIKE_SWING_FRACTION = 0.45;
-export const MAX_ATTACK_SPEED_BONUS = 1.5;
-export const SPLASH_LIFESTEAL_SHARE = 0.25;
-export const CHAIN_DAMAGE_RATIO = 0.6;
-export const CHAIN_RANGE = 2.5;
-export const DEATH_BURST_RADIUS = 1.6;
-export const MULTISHOT_RANGE = 3;
-
 export interface CombatStats {
     hp: number;
     armorType: ArmorType;
@@ -54,6 +37,34 @@ export type NumericStat = {
     [Key in keyof CombatStats]: CombatStats[Key] extends number ? Key : never;
 }[keyof CombatStats];
 
+export type AttackKind = 'melee' | 'ranged';
+export type WeaponId = 'blade' | 'axe' | 'club' | 'claw' | 'arrow' | 'glaive' | 'hammer' | 'boulder' | 'frost';
+
+export interface UnitCombat {
+    body: Pick<CombatStats, 'hp' | 'armorType'> & Partial<CombatStats>;
+    weapon:
+        | { attack: 'melee'; id: WeaponId; range?: number }
+        | { attack: 'ranged'; id: WeaponId; range: number; projectileSpeed: number };
+    hit: Pick<CombatStats, 'damageType' | 'damage' | 'attackCooldown'> & Partial<CombatStats>;
+}
+
+export const DAMAGE_TABLE: { [Damage in DamageType]: { [Armor in ArmorType]: number } } = {
+    normal: { light: 1, medium: 1.5, heavy: 1, fortified: 0.7 },
+    pierce: { light: 2, medium: 0.75, heavy: 1, fortified: 0.35 },
+    siege: { light: 1, medium: 0.5, heavy: 1, fortified: 1.5 },
+    magic: { light: 1.25, medium: 0.75, heavy: 2, fortified: 0.35 },
+};
+
+export const ARMOR_REDUCTION_PER_POINT = 0.06;
+export const CRIT_MULTIPLIER = 2;
+export const STRIKE_SWING_FRACTION = 0.45;
+export const MAX_ATTACK_SPEED_BONUS = 1.5;
+export const SPLASH_LIFESTEAL_SHARE = 0.25;
+export const CHAIN_DAMAGE_RATIO = 0.6;
+export const CHAIN_RANGE = 2.5;
+export const DEATH_BURST_RADIUS = 1.6;
+export const MULTISHOT_RANGE = 3;
+
 const DEFAULT_MELEE_RANGE = 0.5;
 
 const DEFAULT_COMBAT_STATS = {
@@ -82,17 +93,6 @@ const DEFAULT_COMBAT_STATS = {
     multishotChance: 0,
     frenzy: 0,
 } satisfies Partial<CombatStats>;
-
-export type AttackKind = 'melee' | 'ranged';
-export type WeaponId = 'blade' | 'axe' | 'club' | 'claw' | 'arrow' | 'glaive' | 'hammer' | 'boulder' | 'frost';
-
-export interface UnitCombat {
-    body: Pick<CombatStats, 'hp' | 'armorType'> & Partial<CombatStats>;
-    weapon:
-        | { attack: 'melee'; id: WeaponId; range?: number }
-        | { attack: 'ranged'; id: WeaponId; range: number; projectileSpeed: number };
-    hit: Pick<CombatStats, 'damageType' | 'damage' | 'attackCooldown'> & Partial<CombatStats>;
-}
 
 export function attackRateMultiplier(attackSpeedBonus: number) {
     return 1 + (attackSpeedBonus * MAX_ATTACK_SPEED_BONUS) / (attackSpeedBonus + MAX_ATTACK_SPEED_BONUS);

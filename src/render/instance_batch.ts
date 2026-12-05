@@ -2,6 +2,8 @@ import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 
+export type InstanceBatch = ReturnType<typeof createInstanceBatch>;
+
 export const MATRIX_SIZE = 16;
 const COLOR_SIZE = 4;
 const START_CAPACITY = 64;
@@ -115,5 +117,3 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
 
     return { clear, add, flush };
 }
-
-export type InstanceBatch = ReturnType<typeof createInstanceBatch>;

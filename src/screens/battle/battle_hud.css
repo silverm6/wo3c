@@ -60,14 +60,17 @@
     opacity: 0.8;
 }
 
-.battle-slots {
-    display: flex;
-    flex-direction: column;
+.battle-upgrades {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-rows: repeat(6, auto);
     gap: 4px;
+    direction: rtl;
 }
 
-.battle-slot {
+.battle-upgrade {
     position: relative;
+    direction: ltr;
     box-sizing: border-box;
     width: 48px;
     height: 48px;
@@ -80,20 +83,13 @@
     line-height: 1;
 }
 
-.battle-slot-empty {
-    border: 1px dashed var(--gold-lo);
-    background: #0b0806a6;
-    box-shadow: none;
-    opacity: 0.4;
-}
-
-.battle-slot img {
+.battle-upgrade img {
     display: block;
     width: 100%;
     height: 100%;
 }
 
-.battle-slot span {
+.battle-upgrade span {
     position: absolute;
     right: 0;
     bottom: 0;
@@ -115,7 +111,7 @@
         font-size: 22px;
     }
 
-    .battle-slot {
+    .battle-upgrade {
         width: 36px;
         height: 36px;
         font-size: 10px;

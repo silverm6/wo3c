@@ -8,6 +8,8 @@ import { AFTERNOON, type Daylight } from './lighting';
 import { createRadialTexture } from './materials';
 import { TERRAIN_ALPHA_INDEX } from './terrain';
 
+export type BlobShadows = ReturnType<typeof createBlobShadows>;
+
 const TEXTURE_PIXELS = 64;
 const GROUND_LIFT = 0.02;
 const BASE_OPACITY = 0.7;
@@ -18,10 +20,6 @@ const HEIGHT_SHRINK = 0.12;
 const HEIGHT_FADE = 0.25;
 const SHADOW_COLOR = Color3.Black();
 const LENGTH_SCALE = { min: 0.6, max: 2.4 };
-
-function shadowSlope({ sunDirection }: Daylight) {
-    return Math.hypot(sunDirection.x, sunDirection.z) / Math.max(Math.abs(sunDirection.y), Number.EPSILON);
-}
 
 const AFTERNOON_SLOPE = shadowSlope(AFTERNOON);
 
@@ -62,13 +60,13 @@ export function createBlobShadows(root: TransformNode) {
         opacityScale = daylight.shadowOpacity;
     }
 
-    function add(x: number, z: number, radius: number, height: number, opacity: number) {
+    function add(x: number, groundY: number, z: number, radius: number, height: number, opacity: number) {
         const sunOffset = (radius * SUN_SHIFT + height * HEIGHT_SHIFT) * lengthScale;
         const width = (2 * radius) / (1 + height * HEIGHT_SHRINK);
         const stretch = 1 + (SUN_STRETCH - 1) * lengthScale;
         batch.add(
             x + sunX * sunOffset,
-            GROUND_LIFT,
+            groundY + GROUND_LIFT,
             z + sunZ * sunOffset,
             width,
             1,
@@ -83,4 +81,6 @@ export function createBlobShadows(root: TransformNode) {
     return { followSun, add, clear: batch.clear, flush: batch.flush };
 }
 
-export type BlobShadows = ReturnType<typeof createBlobShadows>;
+function shadowSlope({ sunDirection }: Daylight) {
+    return Math.hypot(sunDirection.x, sunDirection.z) / Math.max(Math.abs(sunDirection.y), Number.EPSILON);
+}

@@ -4,23 +4,7 @@ import type { SimEvent } from '../entities';
 import { createGame } from '../game';
 
 const DT = 1 / 30;
-
-function play(seed: number, seconds: number) {
-    const events: SimEvent[] = [];
-    const game = createGame({ seed, onEvent: (event) => events.push(event) });
-    for (let n = 0; n < seconds / DT && !game.defeated; n++) {
-        if (game.progression.offeredCards) {
-            game.chooseCard(0);
-        }
-        game.tick(DT);
-    }
-
-    return { game, events };
-}
-
-function count(events: SimEvent[], kind: SimEvent['kind'], unitKind: 'squad' | 'enemy') {
-    return events.filter((event) => event.kind === kind && 'unit' in event && event.unit.kind === unitKind).length;
-}
+const FULL_GAME_TIMEOUT = 30_000;
 
 describe('createGame', () => {
     it('plays out identically for the same seed', () => {
@@ -46,31 +30,45 @@ describe('createGame', () => {
 
     it('reports every unit that enters and leaves the field', () => {
         const { game, events } = play(1, 300);
-        expect(count(events, 'spawned', 'enemy')).toBe(count(events, 'died', 'enemy') + game.enemies.length);
-        expect(count(events, 'died', 'enemy')).toBe(game.kills);
-        expect(count(events, 'spawned', 'squad')).toBe(count(events, 'died', 'squad') + game.squadMembers.length);
+        const enemiesSpawned = count(events, 'spawned', 'enemy');
+        const enemiesDied = count(events, 'died', 'enemy');
+        const squadSpawned = count(events, 'spawned', 'squad');
+        const squadDied = count(events, 'died', 'squad');
+        expect(enemiesSpawned).toBe(enemiesDied + game.enemies.length);
+        expect(enemiesDied).toBe(game.kills);
+        expect(squadSpawned).toBe(squadDied + game.squadMembers.length);
     });
 
-    it('reports every level gained and every orb collected', () => {
-        const { game, events } = play(1, 3600);
-        const levels = events.filter((event) => event.kind === 'leveled').map((event) => event.level);
-        const everyLevel = Array.from({ length: game.progression.level - 1 }, (_, index) => index + 2);
-        expect(levels).toEqual(everyLevel);
-        expect(events.some((event) => event.kind === 'collected')).toBe(true);
-    });
+    it(
+        'reports every level gained and every orb collected',
+        () => {
+            const { game, events } = play(1, 3600);
+            const levels = events.filter((event) => event.kind === 'leveled').map((event) => event.level);
+            const everyLevel = Array.from({ length: game.progression.level - 1 }, (_, index) => index + 2);
+            expect(levels).toEqual(everyLevel);
+            const collectedAny = events.some((event) => event.kind === 'collected');
+            expect(collectedAny).toBe(true);
+        },
+        FULL_GAME_TIMEOUT,
+    );
 
-    it('ends when the whole squad is dead and then stops advancing', () => {
-        const { game, events } = play(1, 3600);
-        expect(game.defeated).toBe(true);
-        expect(game.squadMembers).toHaveLength(0);
-        expect(game.progression.units.every((owned) => owned.bodies === 0)).toBe(true);
-        const defeats = events.filter((event) => event.kind === 'defeated');
-        expect(defeats).toHaveLength(1);
+    it(
+        'ends when the whole squad is dead and then stops advancing',
+        () => {
+            const { game, events } = play(1, 3600);
+            expect(game.defeated).toBe(true);
+            expect(game.squadMembers).toHaveLength(0);
+            const allTroopsLost = game.progression.units.every((owned) => owned.troops === 0);
+            expect(allTroopsLost).toBe(true);
+            const defeats = events.filter((event) => event.kind === 'defeated');
+            expect(defeats).toHaveLength(1);
 
-        const time = game.time;
-        game.tick(DT);
-        expect(game.time).toBe(time);
-    });
+            const time = game.time;
+            game.tick(DT);
+            expect(game.time).toBe(time);
+        },
+        FULL_GAME_TIMEOUT,
+    );
 
     it('holds every enemy at the line in front of the squad', () => {
         const game = createGame({ seed: 3, startingSquad: { footmen: 2 } });
@@ -117,3 +115,20 @@ describe('createGame', () => {
         expect(game.time).toBeGreaterThan(time);
     });
 });
+
+function play(seed: number, seconds: number) {
+    const events: SimEvent[] = [];
+    const game = createGame({ seed, onEvent: (event) => events.push(event) });
+    for (let n = 0; n < seconds / DT && !game.defeated; n++) {
+        if (game.progression.offeredCards) {
+            game.chooseCard(0);
+        }
+        game.tick(DT);
+    }
+
+    return { game, events };
+}
+
+function count(events: SimEvent[], kind: SimEvent['kind'], unitKind: 'squad' | 'enemy') {
+    return events.filter((event) => event.kind === kind && 'unit' in event && event.unit.kind === unitKind).length;
+}

@@ -15,19 +15,6 @@ import type { Rng } from './rng';
 
 type SpawnEnemy = (enemy: EnemyId, x: number, z: number, scaling: EnemyScaling, packId: number) => void;
 
-const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
-const BOSS_ENEMIES = ENEMY_IDS.filter((id) => ENEMIES[id].isBoss);
-const REGULAR_ENEMIES = ENEMY_IDS.filter((id) => !ENEMIES[id].isBoss);
-const MIN_PACK_SPREAD = 1.2;
-const PACK_LOOSENESS = 1.3;
-const SPAWN_EDGE_MARGIN = 0.5;
-const SPAWN_MAX_X = FIELD_HALF_WIDTH - SPAWN_EDGE_MARGIN;
-const BOSS_PACK_ID = 0;
-
-function cheapestOf(pool: EnemyId[]) {
-    return pool.reduce((cheapest, id) => (ENEMIES[id].threat < ENEMIES[cheapest].threat ? id : cheapest));
-}
-
 interface Pack {
     enemy: EnemyId;
     size: number;
@@ -37,14 +24,16 @@ interface Pack {
     id: number;
 }
 
-function placePack(rng: Rng, spawn: SpawnEnemy, { enemy, size, laneLeft, laneRight, scaling, id }: Pack) {
-    const center = rng.float(laneLeft, laneRight);
-    const spread = Math.max(MIN_PACK_SPREAD, ENEMIES[enemy].stats.radius * Math.sqrt(size) * PACK_LOOSENESS);
-    for (let spawned = 0; spawned < size; spawned++) {
-        const x = Math.min(SPAWN_MAX_X, Math.max(-SPAWN_MAX_X, center + rng.float(-spread, spread)));
-        spawn(enemy, x, SPAWN_Z + rng.float(0, spread * 2), scaling, id);
-    }
-}
+export type EndlessWaves = ReturnType<typeof createEndlessWaves>;
+
+const ENEMY_IDS = Object.keys(ENEMIES) as EnemyId[];
+const BOSS_ENEMIES = ENEMY_IDS.filter((id) => ENEMIES[id].isBoss);
+const REGULAR_ENEMIES = ENEMY_IDS.filter((id) => !ENEMIES[id].isBoss);
+const MIN_PACK_SPREAD = 1.2;
+const PACK_LOOSENESS = 1.3;
+const SPAWN_EDGE_MARGIN = 0.5;
+const SPAWN_MAX_X = FIELD_HALF_WIDTH - SPAWN_EDGE_MARGIN;
+const BOSS_PACK_ID = 0;
 
 export function createEndlessWaves(rng: Rng) {
     let time = 0;
@@ -74,7 +63,9 @@ export function createEndlessWaves(rng: Rng) {
         time += deltaTime;
         if (time >= nextBossAt) {
             nextBossAt += BOSS_INTERVAL;
-            spawn(rng.pick(BOSS_ENEMIES), 0, SPAWN_Z, enemyScaling(time, true), BOSS_PACK_ID);
+            const boss = rng.pick(BOSS_ENEMIES);
+            const scaling = enemyScaling(time, true);
+            spawn(boss, 0, SPAWN_Z, scaling, BOSS_PACK_ID);
         }
 
         if (isPackClearOfSpawn(lastPackId)) {
@@ -85,4 +76,15 @@ export function createEndlessWaves(rng: Rng) {
     return { tick };
 }
 
-export type EndlessWaves = ReturnType<typeof createEndlessWaves>;
+function cheapestOf(pool: EnemyId[]) {
+    return pool.reduce((cheapest, id) => (ENEMIES[id].threat < ENEMIES[cheapest].threat ? id : cheapest));
+}
+
+function placePack(rng: Rng, spawn: SpawnEnemy, { enemy, size, laneLeft, laneRight, scaling, id }: Pack) {
+    const center = rng.float(laneLeft, laneRight);
+    const spread = Math.max(MIN_PACK_SPREAD, ENEMIES[enemy].stats.radius * Math.sqrt(size) * PACK_LOOSENESS);
+    for (let spawned = 0; spawned < size; spawned++) {
+        const x = Math.min(SPAWN_MAX_X, Math.max(-SPAWN_MAX_X, center + rng.float(-spread, spread)));
+        spawn(enemy, x, SPAWN_Z + rng.float(0, spread * 2), scaling, id);
+    }
+}

@@ -15,6 +15,7 @@ import { GameOver, type BattleResult } from './game_over';
 import { highScore, setHighScore } from './high_score';
 import { PauseMenu } from './pause_menu';
 import { createTimeOfDay } from './time_of_day';
+import { createWildlife } from './wildlife';
 
 interface BattleScreenOptions {
     onRestart: () => void;
@@ -26,12 +27,15 @@ export function createBattleScreen(
     stage: BattleStage,
     { onRestart, onExit }: BattleScreenOptions,
 ) {
-    const { battlefield, overlays, gateViews, blobShadows, particles, damageNumbers, modelContainers } = stage;
+    const { battlefield, overlays, reinforcementViews, blobShadows, particles, damageNumbers, bolts, modelContainers } =
+        stage;
     stage.show();
     const unitViews = createUnitViews<Unit>(unitPool, blobShadows);
+    const wildlife = createWildlife(unitPool, blobShadows, modelContainers, battlefield.groundHeightAt);
     const eventEffects = createEventEffects({
         particles,
         damageNumbers,
+        bolts,
         unitViews,
         modelContainers,
         sfx,
@@ -69,7 +73,8 @@ export function createBattleScreen(
             return;
         }
 
-        setPaused(!pauseOpen());
+        const open = pauseOpen();
+        setPaused(!open);
     }
 
     function endBattle() {
@@ -93,6 +98,9 @@ export function createBattleScreen(
     function tick(deltaTime: number) {
         game.steer(keyboard.direction);
         game.tick(deltaTime);
+        if (!game.paused) {
+            wildlife.tick(deltaTime);
+        }
         setOfferedCards(game.defeated ? undefined : game.progression.offeredCards);
         refreshStatus();
         if (game.defeated && !result()) {
@@ -108,9 +116,12 @@ export function createBattleScreen(
         const daylight = timeOfDay.daylightAt(game.time);
         battlefield.setDaylight(daylight);
         blobShadows.followSun(daylight);
+        blobShadows.clear();
         unitViews.update(paused ? 1 : interpolation, frameTime);
+        wildlife.update(paused ? 1 : interpolation, frameTime);
+        blobShadows.flush();
         overlays.draw(game, paused ? 1 : interpolation);
-        gateViews.draw(game, paused ? 1 : interpolation);
+        reinforcementViews.draw(game, paused ? 1 : interpolation);
         eventEffects.update(frameTime);
     }
 
@@ -118,6 +129,7 @@ export function createBattleScreen(
         unmount();
         keyboard.dispose();
         unitViews.dispose();
+        wildlife.dispose();
         stage.hide();
         scene.animationsEnabled = true;
     }

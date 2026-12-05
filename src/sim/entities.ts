@@ -36,7 +36,7 @@ export interface PendingStrike {
 export interface SquadGroup {
     ownedUnit: OwnedUnit;
     members: SquadMember[];
-    hpPerBody: number;
+    hpPerTroop: number;
     hp: number;
 }
 
@@ -90,14 +90,14 @@ export interface Orb {
     previousZ: number;
 }
 
-export type GateOffer =
+export type ReinforcementOffer =
     | { kind: 'recruit' | 'add'; unit: SquadUnitId; amount: number }
     | { kind: 'multiply'; unit: SquadUnitId; factor: number };
 
-export type GateSide = 0 | 1;
+export type ReinforcementSide = 0 | 1;
 
-export interface Gate {
-    sides: [GateOffer, GateOffer];
+export interface Reinforcement {
+    sides: [ReinforcementOffer, ReinforcementOffer];
     z: number;
     previousZ: number;
 }
@@ -111,7 +111,7 @@ export type SimEvent =
     | { kind: 'blasted'; x: number; z: number; radius: number }
     | { kind: 'collected'; orb: Orb }
     | { kind: 'leveled'; level: number }
-    | { kind: 'passedGate'; gate: Gate; side: GateSide; bodiesAdded: number }
+    | { kind: 'passedReinforcement'; reinforcement: Reinforcement; side: ReinforcementSide; troopsAdded: number }
     | { kind: 'defeated' };
 
 export type Emit = (event: SimEvent) => void;
@@ -135,7 +135,7 @@ export function countLiving(group: SquadGroup) {
 }
 
 export function groupMaxHp(group: SquadGroup) {
-    return countLiving(group) * group.hpPerBody;
+    return countLiving(group) * group.hpPerTroop;
 }
 
 export function damageUnit(unit: Unit, amount: number) {
@@ -147,7 +147,7 @@ export function damageUnit(unit: Unit, amount: number) {
     const { group } = unit;
     group.hp = Math.max(0, group.hp - amount);
     let living = countLiving(group);
-    while (living > 0 && group.hp <= (living - 1) * group.hpPerBody) {
+    while (living > 0 && group.hp <= (living - 1) * group.hpPerTroop) {
         const victim = unit.alive ? unit : group.members.find((member) => member.alive)!;
         victim.alive = false;
         living--;
@@ -161,7 +161,8 @@ export function healUnit(unit: Unit, amount: number) {
     }
 
     const { group } = unit;
-    group.hp = Math.min(groupMaxHp(group), group.hp + amount);
+    const maxHp = groupMaxHp(group);
+    group.hp = Math.min(maxHp, group.hp + amount);
 }
 
 export function definitionOf(unit: Unit) {

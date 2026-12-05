@@ -48,7 +48,10 @@ export function createKeyboardControls(onTogglePause: () => void) {
 
     return {
         get direction() {
-            return Number(isAnyHeld(RIGHT_KEYS)) - Number(isAnyHeld(LEFT_KEYS));
+            const right = isAnyHeld(RIGHT_KEYS);
+            const left = isAnyHeld(LEFT_KEYS);
+
+            return Number(right) - Number(left);
         },
         dispose,
     };

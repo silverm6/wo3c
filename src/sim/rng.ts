@@ -1,3 +1,5 @@
+export type Rng = ReturnType<typeof createRng>;
+
 export function createRng(seed: number) {
     let state = seed >>> 0;
 
@@ -14,7 +16,9 @@ export function createRng(seed: number) {
     }
 
     function intInclusive(min: number, max: number) {
-        return Math.floor(float(min, max + 1));
+        const value = float(min, max + 1);
+
+        return Math.floor(value);
     }
 
     function pick<T>(items: T[]) {
@@ -35,5 +39,3 @@ export function createRng(seed: number) {
 
     return { next, float, intInclusive, pick, pickWeighted };
 }
-
-export type Rng = ReturnType<typeof createRng>;

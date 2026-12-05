@@ -6,8 +6,6 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { lerp, smoothstep } from '../util/math';
 import atlas from '../../assets/terrain/atlas.json';
-// TODO: the tiles in assets/terrain are Warcraft III terrain textures, pulled from a local install by
-// `pnpm terrain` as placeholders. Replace them with original art before the game is shared.
 import atlasUrl from '../../assets/terrain/atlas.webp?url';
 
 export type TileId = keyof typeof atlas.tiles;
@@ -56,7 +54,9 @@ export function hashNoise(x: number, z: number, seed: number) {
 export function patchNoise(x: number, z: number, seed: number) {
     const detail = valueNoise(x * DETAIL_SCALE, z * DETAIL_SCALE, seed + 1);
 
-    return lerp(valueNoise(x, z, seed), detail, DETAIL_WEIGHT);
+    const base = valueNoise(x, z, seed);
+
+    return lerp(base, detail, DETAIL_WEIGHT);
 }
 
 export function tilePatch(x: number, z: number, seed: number) {
@@ -75,17 +75,6 @@ export function wildTile(patch: number): TileId {
     return patch > GRASS_ABOVE ? 'grass' : 'grassDark';
 }
 
-function valueNoise(x: number, z: number, seed: number) {
-    const cellX = Math.floor(x);
-    const cellZ = Math.floor(z);
-    const blendX = smoothstep(x - cellX);
-    const blendZ = smoothstep(z - cellZ);
-    const near = lerp(hashNoise(cellX, cellZ, seed), hashNoise(cellX + 1, cellZ, seed), blendX);
-    const far = lerp(hashNoise(cellX, cellZ + 1, seed), hashNoise(cellX + 1, cellZ + 1, seed), blendX);
-
-    return lerp(near, far, blendZ);
-}
-
 export function createTerrain(root: TransformNode, options: TerrainOptions) {
     const scene = root.getScene();
     const { name, columns, rows, tileSize, seed, brightness, tileAt, heightAt } = options;
@@ -99,7 +88,8 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         for (let column = 0; column <= columns; column++) {
             const x = minX + column * tileSize;
             const z = minZ + row * tileSize;
-            cornerLayers[row * cornersPerRow + column] = TILE_LAYERS.indexOf(tileAt(x, z));
+            const tile = tileAt(x, z);
+            cornerLayers[row * cornersPerRow + column] = TILE_LAYERS.indexOf(tile);
             cornerHeights[row * cornersPerRow + column] = heightAt(x, z);
         }
     }
@@ -131,8 +121,12 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         const row = Math.min(rows - 1, Math.floor(gridZ));
         const blendX = gridX - column;
         const blendZ = gridZ - row;
-        const near = lerp(cornerHeight(column, row), cornerHeight(column + 1, row), blendX);
-        const far = lerp(cornerHeight(column, row + 1), cornerHeight(column + 1, row + 1), blendX);
+        const nearLeft = cornerHeight(column, row);
+        const nearRight = cornerHeight(column + 1, row);
+        const farLeft = cornerHeight(column, row + 1);
+        const farRight = cornerHeight(column + 1, row + 1);
+        const near = lerp(nearLeft, nearRight, blendX);
+        const far = lerp(farLeft, farRight, blendX);
 
         return lerp(near, far, blendZ);
     }
@@ -195,7 +189,8 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
             const topLeft = cornerLayers[(row + 1) * cornersPerRow + column]!;
             const topRight = cornerLayers[(row + 1) * cornersPerRow + column + 1]!;
             const baseLayer = Math.min(bottomLeft, bottomRight, topLeft, topRight);
-            addQuad(column, row, baseLayer, baseSheetCell(column, row, baseLayer));
+            const baseCell = baseSheetCell(column, row, baseLayer);
+            addQuad(column, row, baseLayer, baseCell);
 
             for (let layer = baseLayer + 1; layer < TILE_LAYERS.length; layer++) {
                 const cornerMask =
@@ -236,4 +231,19 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
     mesh.freezeWorldMatrix();
 
     return { surfaceHeightAt };
+}
+
+function valueNoise(x: number, z: number, seed: number) {
+    const cellX = Math.floor(x);
+    const cellZ = Math.floor(z);
+    const blendX = smoothstep(x - cellX);
+    const blendZ = smoothstep(z - cellZ);
+    const nearLeft = hashNoise(cellX, cellZ, seed);
+    const nearRight = hashNoise(cellX + 1, cellZ, seed);
+    const farLeft = hashNoise(cellX, cellZ + 1, seed);
+    const farRight = hashNoise(cellX + 1, cellZ + 1, seed);
+    const near = lerp(nearLeft, nearRight, blendX);
+    const far = lerp(farLeft, farRight, blendX);
+
+    return lerp(near, far, blendZ);
 }

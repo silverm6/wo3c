@@ -30,6 +30,8 @@ export interface BurstStyle {
     isRing?: boolean;
 }
 
+export type Particles = ReturnType<typeof createParticles>;
+
 const GRAVITY = 9;
 const DRAG = 2.5;
 const MAX_PARTICLES = 800;
@@ -111,5 +113,3 @@ export function createParticles(root: TransformNode, tilt: number) {
 
     return { burst, update, drawGlow, flush: batch.flush, clear };
 }
-
-export type Particles = ReturnType<typeof createParticles>;

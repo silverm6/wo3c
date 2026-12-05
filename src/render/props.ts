@@ -3,9 +3,18 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MATRIX_SIZE, writeInstanceMatrix } from './instance_batch';
-// TODO: props.glb holds Warcraft III doodads, pulled from a local install by `pnpm props` as placeholders.
-// Replace them with original art before the game is shared.
 import propsUrl from '../../assets/props/props.glb?url';
+
+export type PropId = (typeof PROP_IDS)[number];
+
+export interface PropPlacement {
+    prop: PropId;
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    scale: number;
+}
 
 const PROP_IDS = [
     'tree0',
@@ -34,19 +43,9 @@ const PROP_IDS = [
     'barricade1',
 ] as const;
 
-export type PropId = (typeof PROP_IDS)[number];
-
-export interface PropPlacement {
-    prop: PropId;
-    x: number;
-    y: number;
-    z: number;
-    yaw: number;
-    scale: number;
-}
-
 export async function createProps(root: TransformNode, placements: PropPlacement[]) {
-    const container = await LoadAssetContainerAsync(propsUrl, root.getScene());
+    const scene = root.getScene();
+    const container = await LoadAssetContainerAsync(propsUrl, scene);
     container.addAllToScene();
 
     for (const prop of PROP_IDS) {

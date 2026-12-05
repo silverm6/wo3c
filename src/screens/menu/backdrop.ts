@@ -132,7 +132,9 @@ export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: Loa
 
     function render(interpolation: number, deltaTime: number) {
         time += deltaTime;
+        shadows.clear();
         unitViews.update(interpolation, deltaTime);
+        shadows.flush();
         scenery.swayCamera(time);
     }
 
@@ -193,7 +195,8 @@ function createScenery(root: TransformNode) {
 }
 
 function spawnArmies(unitViews: UnitViews<MovingEntity>, armies: LoadedArmy[]) {
-    const rng = createRng(Date.now());
+    const seed = Date.now();
+    const rng = createRng(seed);
     const marchers: MovingEntity[] = [];
 
     for (const { army, troops } of armies) {

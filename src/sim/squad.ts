@@ -1,9 +1,19 @@
 import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '../rulebook/rules';
 import { SQUAD_UNIT_IDS, type FormationLine } from '../rulebook/squad';
+import { removeItem } from '../util/remove_item';
 import type { Combat } from './combat';
-import { groupMaxHp, countLiving, type Emit, type GateSide, type SquadGroup, type SquadMember } from './entities';
+import {
+    groupMaxHp,
+    countLiving,
+    type Emit,
+    type ReinforcementSide,
+    type SquadGroup,
+    type SquadMember,
+} from './entities';
 import { layoutFormation } from './formation';
 import type { Progression } from './progression';
+
+const LINE_ORDER: { [Line in FormationLine]: number } = { front: 0, back: 1, rear: 2 };
 
 export function createSquad(progression: Progression, emit: Emit) {
     const members: SquadMember[] = [];
@@ -20,13 +30,13 @@ export function createSquad(progression: Progression, emit: Emit) {
         for (const ownedUnit of progression.units) {
             const stats = progression.unitStats(ownedUnit);
             const group = findOrCreateGroup(ownedUnit, stats.hp);
-            group.hp *= stats.hp / group.hpPerBody;
-            group.hpPerBody = stats.hp;
+            group.hp *= stats.hp / group.hpPerTroop;
+            group.hpPerTroop = stats.hp;
             for (const member of group.members) {
                 member.stats = stats;
             }
 
-            for (let bodies = group.members.length; bodies < ownedUnit.bodies; bodies++) {
+            for (let troops = group.members.length; troops < ownedUnit.troops; troops++) {
                 const member: SquadMember = {
                     kind: 'squad',
                     ownedUnit,
@@ -54,10 +64,10 @@ export function createSquad(progression: Progression, emit: Emit) {
         arrangeFormation();
     }
 
-    function findOrCreateGroup(ownedUnit: SquadGroup['ownedUnit'], hpPerBody: number) {
+    function findOrCreateGroup(ownedUnit: SquadGroup['ownedUnit'], hpPerTroop: number) {
         let group = groups.find((candidate) => candidate.ownedUnit === ownedUnit);
         if (!group) {
-            group = { ownedUnit, members: [], hpPerBody, hp: 0 };
+            group = { ownedUnit, members: [], hpPerTroop, hp: 0 };
             groups.push(group);
         }
 
@@ -66,11 +76,11 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     function arrangeFormation() {
         const membersByRank = members.toSorted((first, second) => formationRank(first) - formationRank(second));
-        const bodies = membersByRank.map((member) => ({
+        const troops = membersByRank.map((member) => ({
             radius: member.stats.radius,
             line: member.ownedUnit.definition.formationLine,
         }));
-        const formation = layoutFormation(bodies, FORMATION_WIDTH, FIELD_HALF_WIDTH * 2);
+        const formation = layoutFormation(troops, FORMATION_WIDTH, FIELD_HALF_WIDTH * 2);
         membersByRank.forEach((member, index) => {
             const slot = formation.slots[index]!;
             member.slotX = slot.x;
@@ -113,7 +123,8 @@ export function createSquad(progression: Progression, emit: Emit) {
                 continue;
             }
 
-            const target = combat.findTarget(member, attackReach(member));
+            const reach = attackReach(member);
+            const target = combat.findTarget(member, reach);
             if (target) {
                 combat.startAttack(member, target);
             }
@@ -126,8 +137,8 @@ export function createSquad(progression: Progression, emit: Emit) {
             const member = members[index]!;
             if (!member.alive) {
                 members.splice(index, 1);
-                member.group.members.splice(member.group.members.indexOf(member), 1);
-                member.ownedUnit.bodies--;
+                removeItem(member.group.members, member);
+                member.ownedUnit.troops--;
                 removedCount++;
                 emit({ kind: 'died', unit: member });
             }
@@ -140,7 +151,7 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     function healFully() {
         for (const group of groups) {
-            group.hp = countLiving(group) * group.hpPerBody;
+            group.hp = countLiving(group) * group.hpPerTroop;
         }
     }
 
@@ -153,7 +164,7 @@ export function createSquad(progression: Progression, emit: Emit) {
         get depth() {
             return depth;
         },
-        get gateSide(): GateSide {
+        get reinforcementSide(): ReinforcementSide {
             return x < 0 || (x === 0 && lastSteerDirection < 0) ? 0 : 1;
         },
         steer(direction: number) {
@@ -176,8 +187,6 @@ function attackReach(member: SquadMember) {
 
     return member.ownedUnit.definition.attack === 'ranged' ? range - member.slotZ : range;
 }
-
-const LINE_ORDER: { [Line in FormationLine]: number } = { front: 0, back: 1, rear: 2 };
 
 function formationRank(member: SquadMember) {
     return (

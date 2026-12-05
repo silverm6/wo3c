@@ -1,10 +1,10 @@
 import './card_picker.css';
 import { For, Show } from 'solid-js';
 import { SQUAD_UNITS } from '../../rulebook/squad';
-import { describeStat } from '../../rulebook/stats';
+import { describeStat, type StatId } from '../../rulebook/stats';
 import { GLOBAL_UPGRADES, type GlobalUpgradeId, type Rarity } from '../../rulebook/upgrades';
-import { globalUpgradeIcon, HEAL_ICON, perkIcon, uniqueIcon } from './icons';
-import { StatIcon, type GlyphId } from './stat_icon';
+import { globalUpgradeIcon, HEAL_ICON, perkIcon } from './icons';
+import { StatIcon } from './stat_icon';
 import type { Card } from '../../sim/progression';
 
 interface CardPickerProps {
@@ -18,55 +18,7 @@ interface CardFace {
     effect: string;
     rarity: Rarity['id'];
     icon: string;
-    statGlyph: GlyphId | undefined;
-}
-
-function describeGlobalUpgrade(id: GlobalUpgradeId, amount: number) {
-    const { stat, only } = GLOBAL_UPGRADES[id];
-    const effect = describeStat(stat, amount);
-
-    return only === 'ranged' ? `${effect} for ranged units` : effect;
-}
-
-function cardFace(card: Card): CardFace {
-    switch (card.kind) {
-        case 'train':
-            return {
-                category: SQUAD_UNITS[card.unit].name,
-                title: SQUAD_UNITS[card.unit].perkItemNames[card.perk]!,
-                effect: describeStat(card.perk, card.amount),
-                rarity: card.rarity.id,
-                icon: perkIcon(card.unit, card.perk),
-                statGlyph: card.perk,
-            };
-        case 'unique':
-            return {
-                category: SQUAD_UNITS[card.unit].name,
-                title: SQUAD_UNITS[card.unit].uniqueUpgrade.name,
-                effect: SQUAD_UNITS[card.unit].uniqueUpgrade.effect,
-                rarity: 'epic',
-                icon: uniqueIcon(card.unit),
-                statGlyph: 'unique',
-            };
-        case 'globalUpgrade':
-            return {
-                category: 'Global',
-                title: GLOBAL_UPGRADES[card.upgrade].name,
-                effect: describeGlobalUpgrade(card.upgrade, card.amount),
-                rarity: card.rarity.id,
-                icon: globalUpgradeIcon(card.upgrade),
-                statGlyph: GLOBAL_UPGRADES[card.upgrade].stat,
-            };
-        case 'heal':
-            return {
-                category: 'Rest',
-                title: 'Heal',
-                effect: 'Restores the squad',
-                rarity: 'common',
-                icon: HEAL_ICON,
-                statGlyph: undefined,
-            };
-    }
+    statGlyph: StatId | undefined;
 }
 
 export function CardPicker(props: CardPickerProps) {
@@ -78,13 +30,18 @@ export function CardPicker(props: CardPickerProps) {
                     {(card, index) => {
                         const face = cardFace(card);
 
+                        function choose() {
+                            const position = index();
+                            props.onChoose(position);
+                        }
+
                         return (
                             <button
                                 class="card"
                                 type="button"
                                 data-rarity={face.rarity}
                                 style={{ '--card-order': index() }}
-                                onClick={() => props.onChoose(index())}
+                                onClick={choose}
                             >
                                 <span class="card-kind">{face.category}</span>
                                 <span class="card-art">
@@ -107,4 +64,43 @@ export function CardPicker(props: CardPickerProps) {
             </div>
         </div>
     );
+}
+
+function describeGlobalUpgrade(id: GlobalUpgradeId, amount: number) {
+    const { stat, only } = GLOBAL_UPGRADES[id];
+    const effect = describeStat(stat, amount);
+
+    return only === 'ranged' ? `${effect} for ranged units` : effect;
+}
+
+function cardFace(card: Card): CardFace {
+    switch (card.kind) {
+        case 'train':
+            return {
+                category: SQUAD_UNITS[card.unit].name,
+                title: SQUAD_UNITS[card.unit].perkItemNames[card.perk]!,
+                effect: describeStat(card.perk, card.amount),
+                rarity: card.rarity.id,
+                icon: perkIcon(card.unit, card.perk),
+                statGlyph: card.perk,
+            };
+        case 'globalUpgrade':
+            return {
+                category: 'Global',
+                title: GLOBAL_UPGRADES[card.upgrade].name,
+                effect: describeGlobalUpgrade(card.upgrade, card.amount),
+                rarity: card.rarity.id,
+                icon: globalUpgradeIcon(card.upgrade),
+                statGlyph: GLOBAL_UPGRADES[card.upgrade].stat,
+            };
+        case 'heal':
+            return {
+                category: 'Rest',
+                title: 'Heal',
+                effect: 'Restores the squad',
+                rarity: 'common',
+                icon: HEAL_ICON,
+                statGlyph: undefined,
+            };
+    }
 }

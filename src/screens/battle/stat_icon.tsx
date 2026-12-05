@@ -1,15 +1,13 @@
 import './stat_icon.css';
 import type { StatId } from '../../rulebook/stats';
 
-export type GlyphId = StatId | 'unique';
-
 interface StatIconProps {
-    glyph: GlyphId;
+    glyph: StatId;
 }
 
 const SHIELD_PATH = 'M12 3 4.5 6v5.5c0 4.6 3.2 8 7.5 9.5 4.3-1.5 7.5-4.9 7.5-9.5V6z';
 
-const GLYPH_PATHS: { [Key in GlyphId]: string } = {
+const GLYPH_PATHS: { [Key in StatId]: string } = {
     damage: 'M20 4 9.5 14.5M15 4h5v5M6.5 11.5l6 6M8 16l-4 4',
     attackSpeed: 'M13 2 4 14h7l-1 8 9-12h-7z',
     hp: 'M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.9c0 5.4-7.5 10-7.5 10z',
@@ -28,9 +26,8 @@ const GLYPH_PATHS: { [Key in GlyphId]: string } = {
         'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.2 2.2M17.6 17.6l2.2 2.2M4.2 19.8l2.2-2.2M17.6 6.4l2.2-2.2',
     executeThreshold: 'M4 21 14 11M14 11c1.5-5 5-7.5 7-8-.5 3-3 6.5-7 8zM9 16l-2-2',
     multishotChance: 'M3 13 14 2M9 2h5v5M10 22 21 11M16 11h5v5',
-    gates: 'M6 22V3M6 4h12l-3 4 3 4H6',
+    reinforcements: 'M6 22V3M6 4h12l-3 4 3 4H6',
     frenzy: 'M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 3 1 4 2 4 0-4-1-7 1-10z',
-    unique: 'M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z',
 };
 
 export function StatIcon(props: StatIconProps) {

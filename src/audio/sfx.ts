@@ -6,6 +6,9 @@ interface Sound {
     pitchSpread: number;
 }
 
+export type SoundId = keyof typeof sounds;
+export type Sfx = ReturnType<typeof createSfx>;
+
 const sounds = {
     bladeHit: { volume: 0.35, minGap: 0.06, pitchSpread: 0.12 },
     axeHit: { volume: 0.35, minGap: 0.08, pitchSpread: 0.12 },
@@ -56,45 +59,23 @@ const sounds = {
     xpPickup: { volume: 0.3, minGap: 0.04, pitchSpread: 0 },
     chest: { volume: 2.5, minGap: 0, pitchSpread: 0 },
     levelUp: { volume: 0.8, minGap: 0, pitchSpread: 0 },
-    gate: { volume: 0.8, minGap: 0, pitchSpread: 0 },
+    reinforcement: { volume: 0.8, minGap: 0, pitchSpread: 0 },
     defeat: { volume: 1, minGap: 0, pitchSpread: 0 },
     start: { volume: 0.8, minGap: 0, pitchSpread: 0 },
 } satisfies { [key: string]: Sound };
-export type SoundId = keyof typeof sounds;
 
 const SOUNDS: { [Key in SoundId]: Sound } = sounds;
 const SOUND_IDS = Object.keys(sounds) as SoundId[];
-const SOUND_FILE_URLS = soundFileUrlsById(
-    import.meta.glob<string>('../../assets/sfx/*/*.wav', { eager: true, import: 'default', query: '?url' }),
-);
+const SOUND_FILES = import.meta.glob<string>('../../assets/sfx/*/*.wav', {
+    eager: true,
+    import: 'default',
+    query: '?url',
+});
+const SOUND_FILE_URLS = soundFileUrlsById(SOUND_FILES);
 
 const SFX_GAIN = 0.49;
 const XP_PICKUP_STREAK_WINDOW = 0.5;
 const XP_PICKUP_STREAK_MAX = 12;
-
-function isSoundId(name: string): name is SoundId {
-    return Object.hasOwn(sounds, name);
-}
-
-function soundFileUrlsById(files: { [path: string]: string }) {
-    const emptyEntries = SOUND_IDS.map((id): [SoundId, string[]] => [id, []]);
-    const urls = new Map(emptyEntries);
-    for (const [path, url] of Object.entries(files)) {
-        const folder = path.split('/').at(-2)!;
-        if (!isSoundId(folder)) {
-            throw new Error(`Sound file ${path} is in folder ${folder}, which isn't the name of any sound`);
-        }
-
-        urls.get(folder)!.push(url);
-    }
-
-    const missing = SOUND_IDS.filter((id) => urls.get(id)!.length === 0);
-    if (missing.length > 0) {
-        throw new Error(`No sound files for ${missing.join(', ')}`);
-    }
-
-    return urls;
-}
 
 export function createSfx(output: AudioOutput) {
     const { context } = output;
@@ -144,7 +125,7 @@ export function createSfx(output: AudioOutput) {
         const buffers = soundBuffers.get(id);
         const now = context.currentTime;
         const sinceLast = now - (lastPlayed.get(id) ?? -Infinity);
-        if (output.isPaused() || !buffers || sinceLast < minGap) {
+        if (!buffers || sinceLast < minGap) {
             return;
         }
 
@@ -160,4 +141,26 @@ export function createSfx(output: AudioOutput) {
     return { load, play };
 }
 
-export type Sfx = ReturnType<typeof createSfx>;
+function isSoundId(name: string): name is SoundId {
+    return Object.hasOwn(sounds, name);
+}
+
+function soundFileUrlsById(files: { [path: string]: string }) {
+    const emptyEntries = SOUND_IDS.map((id): [SoundId, string[]] => [id, []]);
+    const urls = new Map(emptyEntries);
+    for (const [path, url] of Object.entries(files)) {
+        const folder = path.split('/').at(-2)!;
+        if (!isSoundId(folder)) {
+            throw new Error(`Sound file ${path} is in folder ${folder}, which isn't the name of any sound`);
+        }
+
+        urls.get(folder)!.push(url);
+    }
+
+    const missing = SOUND_IDS.filter((id) => urls.get(id)!.length === 0);
+    if (missing.length > 0) {
+        throw new Error(`No sound files for ${missing.join(', ')}`);
+    }
+
+    return urls;
+}

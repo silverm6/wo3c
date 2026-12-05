@@ -13,21 +13,27 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 await mkdir(OUT, { recursive: true });
 
 const only = process.argv.slice(2).map((id) => `${id}.glb`);
-const files = (await readdir(SRC)).filter((f) => f.endsWith('.glb') && (only.length === 0 || only.includes(f)));
+const sourceFiles = await readdir(SRC);
+const files = sourceFiles.filter((f) => f.endsWith('.glb') && (only.length === 0 || only.includes(f)));
+const transforms = [
+    dedup(),
+    prune({ keepLeaves: true, keepAttributes: true }),
+    resample(),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [MAX_TEXTURE, MAX_TEXTURE] }),
+];
 let before = 0;
 let after = 0;
 
 for (const file of files) {
-    const doc = await io.read(join(SRC, file));
-    await doc.transform(
-        dedup(),
-        prune({ keepLeaves: true, keepAttributes: true }),
-        resample(),
-        textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [MAX_TEXTURE, MAX_TEXTURE] }),
-    );
-    await io.write(join(OUT, file), doc);
-    const a = (await stat(join(SRC, file))).size;
-    const b = (await stat(join(OUT, file))).size;
+    const sourcePath = join(SRC, file);
+    const outputPath = join(OUT, file);
+    const doc = await io.read(sourcePath);
+    await doc.transform(...transforms);
+    await io.write(outputPath, doc);
+    const sourceStats = await stat(sourcePath);
+    const outputStats = await stat(outputPath);
+    const a = sourceStats.size;
+    const b = outputStats.size;
     before += a;
     after += b;
     console.log(`${file.padEnd(24)} ${kb(a).padStart(8)} -> ${kb(b).padStart(8)}`);

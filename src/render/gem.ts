@@ -14,6 +14,22 @@ const GIRDLE_RADIUS = 0.5;
 const SPECULAR_POWER = 48;
 const EMISSIVE_STRENGTH = 0.45;
 
+export function createGemMesh(name: string, color: Color3, scene: Scene) {
+    const mesh = new Mesh(name, scene);
+    const vertexData = buildVertexData();
+    vertexData.applyToMesh(mesh);
+
+    const material = new StandardMaterial(name, scene);
+    material.diffuseColor = Color3.White();
+    material.specularColor = Color3.White();
+    material.specularPower = SPECULAR_POWER;
+    material.emissiveColor = color.scale(EMISSIVE_STRENGTH);
+    material.backFaceCulling = false;
+    mesh.material = material;
+
+    return mesh;
+}
+
 function ringPoints(radius: number, y: number, offset: number) {
     return Array.from({ length: SIDES }, (_, index) => {
         const angle = ((index + offset) / SIDES) * Math.PI * 2;
@@ -46,12 +62,15 @@ function buildVertexData() {
     const indices: number[] = [];
 
     for (const [a, b, c] of buildFacets()) {
-        const normal = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize();
+        const edgeAB = b.subtract(a);
+        const edgeAC = c.subtract(a);
+        const normal = Vector3.Cross(edgeAB, edgeAC).normalize();
         const centroid = a
             .add(b)
             .add(c)
             .scale(1 / 3);
-        if (Vector3.Dot(normal, centroid.subtract(center)) < 0) {
+        const outward = centroid.subtract(center);
+        if (Vector3.Dot(normal, outward) < 0) {
             normal.scaleInPlace(-1);
         }
 
@@ -68,20 +87,4 @@ function buildVertexData() {
     data.indices = indices;
 
     return data;
-}
-
-export function createGemMesh(name: string, color: Color3, scene: Scene) {
-    const mesh = new Mesh(name, scene);
-    const vertexData = buildVertexData();
-    vertexData.applyToMesh(mesh);
-
-    const material = new StandardMaterial(name, scene);
-    material.diffuseColor = Color3.White();
-    material.specularColor = Color3.White();
-    material.specularPower = SPECULAR_POWER;
-    material.emissiveColor = color.scale(EMISSIVE_STRENGTH);
-    material.backFaceCulling = false;
-    mesh.material = material;
-
-    return mesh;
 }

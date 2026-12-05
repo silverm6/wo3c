@@ -48,10 +48,11 @@ export function blendDaylight(from: Daylight, to: Daylight, amount: number, targ
 }
 
 export function createLighting(root: TransformNode) {
+    const scene = root.getScene();
     const up = new Vector3(0, 1, 0);
-    const ambient = new HemisphericLight('ambient', up, root.getScene());
+    const ambient = new HemisphericLight('ambient', up, scene);
     const sunDirection = AFTERNOON.sunDirection.clone();
-    const sun = new DirectionalLight('sun', sunDirection, root.getScene());
+    const sun = new DirectionalLight('sun', sunDirection, scene);
     ambient.parent = root;
     sun.parent = root;
 

@@ -4,35 +4,6 @@ import { SIM_STEP_SECONDS, startFixedStepLoop } from '../loop';
 
 const STEP_MS = SIM_STEP_SECONDS * 1000;
 
-function createFakeLoop() {
-    let frame: (() => void) | undefined;
-    let deltaMs = 0;
-    const ticks: number[] = [];
-    const alphas: number[] = [];
-
-    const engine = {
-        runRenderLoop(callback: () => void) {
-            frame = callback;
-        },
-        getDeltaTime() {
-            return deltaMs;
-        },
-    } as unknown as Engine;
-
-    startFixedStepLoop(engine, {
-        tick: (deltaTime) => ticks.push(deltaTime),
-        render: (alpha) => alphas.push(alpha),
-    });
-
-    function step(ms: number) {
-        deltaMs = ms;
-        frame!();
-        return { ticks: ticks.splice(0), alpha: alphas.at(-1)!, renders: alphas.length };
-    }
-
-    return step;
-}
-
 describe('startLoop', () => {
     it('renders at most 60 frames a second on a faster display', () => {
         const step = createFakeLoop();
@@ -100,3 +71,32 @@ describe('startLoop', () => {
         expect(rendered).toBeGreaterThan(5);
     });
 });
+
+function createFakeLoop() {
+    let frame: (() => void) | undefined;
+    let deltaMs = 0;
+    const ticks: number[] = [];
+    const alphas: number[] = [];
+
+    const engine = {
+        runRenderLoop(callback: () => void) {
+            frame = callback;
+        },
+        getDeltaTime() {
+            return deltaMs;
+        },
+    } as unknown as Engine;
+
+    startFixedStepLoop(engine, {
+        tick: (deltaTime) => ticks.push(deltaTime),
+        render: (alpha) => alphas.push(alpha),
+    });
+
+    function step(ms: number) {
+        deltaMs = ms;
+        frame!();
+        return { ticks: ticks.splice(0), alpha: alphas.at(-1)!, renders: alphas.length };
+    }
+
+    return step;
+}

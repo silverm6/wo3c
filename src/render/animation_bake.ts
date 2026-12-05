@@ -6,15 +6,10 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { MorphTarget } from '@babylonjs/core/Morph/morphTarget';
 import type { Scene } from '@babylonjs/core/scene';
 
-export const BAKE_FPS = 30;
-
-const FLOATS_PER_MATRIX = 16;
-const FLOATS_PER_PIXEL = 4;
-
 export interface ClipSet<T> {
     walk: T;
     stand: T;
-    death: T;
+    death: T | undefined;
     attacks: T[];
 }
 
@@ -30,6 +25,11 @@ interface AnimationBake {
     clips: ClipSet<BakedClip>;
 }
 
+export const BAKE_FPS = 30;
+
+const FLOATS_PER_MATRIX = 16;
+const FLOATS_PER_PIXEL = 4;
+
 export function morphTargetsOf(meshes: AbstractMesh[]) {
     const targets: MorphTarget[] = [];
     for (const { morphTargetManager } of meshes) {
@@ -38,7 +38,8 @@ export function morphTargetsOf(meshes: AbstractMesh[]) {
         }
 
         for (let index = 0; index < morphTargetManager.numTargets; index++) {
-            targets.push(morphTargetManager.getTarget(index));
+            const target = morphTargetManager.getTarget(index);
+            targets.push(target);
         }
     }
 
@@ -52,7 +53,11 @@ export function bakeAnimations(
     meshes: AbstractMesh[],
     animationGroups: ClipSet<AnimationGroup>,
 ): AnimationBake {
-    const clipGroups = [animationGroups.walk, animationGroups.stand, animationGroups.death, ...animationGroups.attacks];
+    const clipGroups = [animationGroups.walk, animationGroups.stand];
+    if (animationGroups.death) {
+        clipGroups.push(animationGroups.death);
+    }
+    clipGroups.push(...animationGroups.attacks);
     const uniqueGroups = new Set(clipGroups);
     const usedGroups = [...uniqueGroups];
     const targets = morphTargetsOf(meshes);
@@ -72,7 +77,8 @@ export function bakeAnimations(
         for (let frame = 0; frame < frameCount; frame++) {
             group.goToFrame(Math.min(group.to, group.from + (frame / BAKE_FPS) * keysPerSecond));
             skeleton.prepare(true);
-            boneMatrices.set(skeleton.getTransformMatrices(skinnedMesh), (startFrame + frame) * floatsPerFrame);
+            const frameMatrices = skeleton.getTransformMatrices(skinnedMesh);
+            boneMatrices.set(frameMatrices, (startFrame + frame) * floatsPerFrame);
             targets.forEach((target, targetIndex) => {
                 morphWeights[frame * targets.length + targetIndex] = target.influence;
             });
@@ -98,7 +104,7 @@ export function bakeAnimations(
         clips: {
             walk: bakedClips.get(animationGroups.walk)!,
             stand: bakedClips.get(animationGroups.stand)!,
-            death: bakedClips.get(animationGroups.death)!,
+            death: animationGroups.death && bakedClips.get(animationGroups.death),
             attacks: animationGroups.attacks.map((group) => bakedClips.get(group)!),
         },
     };

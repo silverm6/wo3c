@@ -34,6 +34,7 @@ interface UnitView {
     clipSpeed: number;
     looping: boolean;
     shadowSize: number;
+    flyHeight: number;
     flashTimeLeft: number;
     attackTimeLeft: number;
     lockedHeading: number | undefined;
@@ -50,28 +51,26 @@ interface UnitViewOptions {
     scale?: number;
     heading?: number;
     lockHeading?: boolean;
+    castsShadow?: boolean;
+    travelsFarFromOrigin?: boolean;
 }
+
+export type UnitPool = ReturnType<typeof createUnitPool>;
+
+export type UnitViews<T extends MovingEntity> = ReturnType<typeof createUnitViews<T>>;
 
 const MAX_CORPSE_TIME = 2.5;
 const FLASH_DURATION = 0.14;
 const FLASH_ALPHA = 0.75;
 const SHADOW_SIZE_RATIO = 0.32;
 
-function returnView(view: UnitView) {
-    view.flashTimeLeft = 0;
-    for (const mesh of view.meshes) {
-        mesh.renderOverlay = false;
-    }
-    view.rootNode.setEnabled(false);
-    view.model.freeViews.push(view);
-}
-
 export function createUnitPool(scene: Scene) {
     const models = new Map<AssetContainer, UnitModel>();
 
     function addModel(container: AssetContainer, instance: InstantiatedEntries, meshes: AbstractMesh[]) {
         const skinned = meshes.find((mesh) => mesh.skeleton)!;
-        const { texture, clips } = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, findClips(instance));
+        const animationGroups = findClips(instance);
+        const { texture, clips } = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, animationGroups);
         const model: UnitModel = { texture, clips, shadowSize: measureShadowSize(meshes), freeViews: [] };
         models.set(container, model);
 
@@ -110,6 +109,7 @@ export function createUnitPool(scene: Scene) {
             clipSpeed: 1,
             looping: false,
             shadowSize: 0,
+            flyHeight: 0,
             flashTimeLeft: 0,
             attackTimeLeft: 0,
             lockedHeading: undefined,
@@ -158,24 +158,38 @@ export function createUnitPool(scene: Scene) {
     return { takeView, returnView, prebuildViews, warmUp };
 }
 
-export type UnitPool = ReturnType<typeof createUnitPool>;
-
-export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows: BlobShadows) {
+export function createUnitViews<T extends MovingEntity>(
+    pool: UnitPool,
+    shadows: BlobShadows,
+    groundHeightAt: (x: number, z: number) => number = flatGround,
+) {
     const views = new Map<T, UnitView>();
     const corpses: Corpse[] = [];
 
     function addUnit(unit: T, container: AssetContainer, options: UnitViewOptions = {}) {
-        const { flyHeight = 0, scale = 1, heading = 0, lockHeading = false } = options;
+        const {
+            flyHeight = 0,
+            scale = 1,
+            heading = 0,
+            lockHeading = false,
+            castsShadow = true,
+            travelsFarFromOrigin = false,
+        } = options;
         const view = pool.takeView(container);
         const { rootNode } = view;
-        rootNode.position.set(unit.x, flyHeight, unit.z);
+        for (const mesh of view.meshes) {
+            mesh.alwaysSelectAsActiveMesh = travelsFarFromOrigin;
+        }
+        rootNode.position.set(unit.x, groundHeightAt(unit.x, unit.z) + flyHeight, unit.z);
         rootNode.rotation.y = heading;
         rootNode.scaling.setAll(scale);
         rootNode.setEnabled(true);
-        view.shadowSize = view.model.shadowSize * scale;
+        view.flyHeight = flyHeight;
+        view.shadowSize = castsShadow ? view.model.shadowSize * scale : 0;
         view.lockedHeading = lockHeading ? heading : undefined;
         view.attackTimeLeft = 0;
-        loopIdleOrWalk(view, isMoving(unit));
+        const moving = isMoving(unit);
+        loopIdleOrWalk(view, moving);
         views.set(unit, view);
     }
 
@@ -185,8 +199,12 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
             return;
         }
 
-        view.rootNode.rotation.y = headingOf(targetX - unit.x, targetZ - unit.z);
         const { attacks } = view.model.clips;
+        if (attacks.length === 0) {
+            return;
+        }
+
+        view.rootNode.rotation.y = headingOf(targetX - unit.x, targetZ - unit.z);
         const clip = attacks[Math.floor(Math.random() * attacks.length)]!;
         playClip(view, clip, false, clip.duration / swingTime, false);
         view.attackTimeLeft = swingTime;
@@ -214,18 +232,33 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
 
         views.delete(unit);
         const { death } = view.model.clips;
+        if (!death) {
+            pool.returnView(view);
+            return;
+        }
+
         playClip(view, death, false, 1, false);
         const duration = Math.min(death.duration, MAX_CORPSE_TIME);
         corpses.push({ view, timeLeft: duration, duration });
     }
 
+    function addShadow(view: UnitView, opacity: number) {
+        if (view.shadowSize === 0) {
+            return;
+        }
+
+        const { position } = view.rootNode;
+        const groundY = position.y - view.flyHeight;
+        shadows.add(position.x, groundY, position.z, view.shadowSize, view.flyHeight, opacity);
+    }
+
     function update(interpolation: number, deltaTime: number) {
-        shadows.clear();
         for (const [unit, view] of views) {
             const { position, rotation } = view.rootNode;
             position.x = lerp(unit.previousX, unit.x, interpolation);
             position.z = lerp(unit.previousZ, unit.z, interpolation);
-            shadows.add(position.x, position.z, view.shadowSize, position.y, 1);
+            position.y = groundHeightAt(position.x, position.z) + view.flyHeight;
+            addShadow(view, 1);
             fadeFlash(view, deltaTime);
 
             view.attackTimeLeft = Math.max(0, view.attackTimeLeft - deltaTime);
@@ -252,10 +285,8 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
             }
 
             advanceClip(corpse.view, deltaTime);
-            const { position } = corpse.view.rootNode;
-            shadows.add(position.x, position.z, corpse.view.shadowSize, position.y, corpse.timeLeft / corpse.duration);
+            addShadow(corpse.view, corpse.timeLeft / corpse.duration);
         }
-        shadows.flush();
     }
 
     function dispose() {
@@ -267,18 +298,49 @@ export function createUnitViews<T extends MovingEntity>(pool: UnitPool, shadows:
         }
         views.clear();
         corpses.length = 0;
-        shadows.clear();
-        shadows.flush();
     }
 
     return { addUnit, playAttack, flash, playDeath, update, dispose };
 }
 
-export type UnitViews<T extends MovingEntity> = ReturnType<typeof createUnitViews<T>>;
-
 // Models face -X after glTF import, so the heading is measured from -X.
 export function headingOf(directionX: number, directionZ: number) {
     return Math.atan2(directionZ, -directionX);
+}
+
+export function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
+    const normalizedClips = entry.animationGroups.map((group) => ({
+        group,
+        name: group.name.toLowerCase().replaceAll(/[\s-]/g, ''),
+    }));
+
+    function matching(pattern: RegExp) {
+        return normalizedClips.filter((clip) => pattern.test(clip.name)).map((clip) => clip.group);
+    }
+
+    const [stand] = matching(/^stand1?$/);
+    const [walk = stand] = matching(/^walk$/);
+    if (!walk) {
+        throw new Error('Models need a stand or walk clip');
+    }
+
+    const [death] = matching(/^death$/);
+    const attacks = matching(/^attack\d*$/);
+
+    return { walk, stand: stand ?? walk, death, attacks };
+}
+
+function returnView(view: UnitView) {
+    view.flashTimeLeft = 0;
+    for (const mesh of view.meshes) {
+        mesh.renderOverlay = false;
+    }
+    view.rootNode.setEnabled(false);
+    view.model.freeViews.push(view);
+}
+
+function flatGround() {
+    return 0;
 }
 
 function isMoving(unit: MovingEntity) {
@@ -395,26 +457,4 @@ function hideHeroGlow(root: Node) {
     for (const glow of root.getChildMeshes(false, (node) => node.name.startsWith('HeroGlow'))) {
         glow.setEnabled(false);
     }
-}
-
-export function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
-    const normalizedClips = entry.animationGroups.map((group) => ({
-        group,
-        name: group.name.toLowerCase().replaceAll(/[\s-]/g, ''),
-    }));
-
-    function matching(pattern: RegExp) {
-        return normalizedClips.filter((clip) => pattern.test(clip.name)).map((clip) => clip.group);
-    }
-
-    const [walk] = matching(/^walk$/);
-    const [death] = matching(/^death$/);
-    const attacks = matching(/^attack\d*$/);
-    if (!walk || !death || attacks.length === 0) {
-        throw new Error('Unit models need walk, death and attack clips');
-    }
-
-    const [stand = walk] = matching(/^stand1?$/);
-
-    return { walk, stand, death, attacks };
 }

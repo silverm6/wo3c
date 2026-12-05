@@ -5,7 +5,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { createInstanceBatch } from './instance_batch';
-import { createUnlitMaterial } from './materials';
+import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from './materials';
 import { swapRemove } from '../util/swap_remove';
 
 interface FloatingNumber {
@@ -26,6 +26,8 @@ export interface DamageNumberStyle {
     color: Color3;
 }
 
+export type DamageNumbers = ReturnType<typeof createDamageNumbers>;
+
 const DIGIT_COUNT = 10;
 const DIGIT_CELL_PIXELS = 64;
 const FONT = `${DIGIT_CELL_PIXELS * 0.8}px 'Friz Quadrata', 'Marcellus', Georgia, serif`;
@@ -36,7 +38,6 @@ const POP_END_PROGRESS = 0.15;
 const POP_SCALE = 1.4;
 const FADE_START_PROGRESS = 0.7;
 const MAX_NUMBERS = 150;
-const OVERLAY_RENDERING_GROUP = 1;
 
 export function createDamageNumbers(root: TransformNode, tilt: number) {
     const scene = root.getScene();
@@ -113,8 +114,6 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
     return { add, update, clear };
 }
 
-export type DamageNumbers = ReturnType<typeof createDamageNumbers>;
-
 function scaleAtProgress(progress: number) {
     if (progress < POP_END_PROGRESS) {
         return (progress / POP_END_PROGRESS) * POP_SCALE;
@@ -151,8 +150,9 @@ function createDigitAtlas(scene: Scene) {
         for (let digit = 0; digit < DIGIT_COUNT; digit++) {
             const x = (digit + 0.5) * DIGIT_CELL_PIXELS;
             const y = DIGIT_CELL_PIXELS * 0.54;
-            context.strokeText(String(digit), x, y);
-            context.fillText(String(digit), x, y);
+            const label = String(digit);
+            context.strokeText(label, x, y);
+            context.fillText(label, x, y);
         }
         texture.update();
     }

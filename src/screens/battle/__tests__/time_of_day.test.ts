@@ -3,12 +3,6 @@ import { AFTERNOON } from '../../../render/lighting';
 import { BOSS_INTERVAL } from '../../../rulebook/difficulty';
 import { createTimeOfDay } from '../time_of_day';
 
-function sunAt(runTime: number) {
-    const { sunColor, sunIntensity, sunDirection } = createTimeOfDay().daylightAt(runTime);
-
-    return { sunColor: sunColor.asArray(), sunIntensity, sunDirection: sunDirection.asArray() };
-}
-
 describe('createTimeOfDay', () => {
     it('keeps the afternoon light until the first boss arrives', () => {
         const afternoon = {
@@ -16,8 +10,10 @@ describe('createTimeOfDay', () => {
             sunIntensity: AFTERNOON.sunIntensity,
             sunDirection: AFTERNOON.sunDirection.asArray(),
         };
-        expect(sunAt(0)).toEqual(afternoon);
-        expect(sunAt(BOSS_INTERVAL - 1)).toEqual(afternoon);
+        const atStart = sunAt(0);
+        const beforeFirstBoss = sunAt(BOSS_INTERVAL - 1);
+        expect(atStart).toEqual(afternoon);
+        expect(beforeFirstBoss).toEqual(afternoon);
     });
 
     it('lowers the sun into dusk after the first boss', () => {
@@ -38,6 +34,14 @@ describe('createTimeOfDay', () => {
         const night = sunAt(BOSS_INTERVAL * 3);
         expect(night.sunIntensity).toBeLessThan(AFTERNOON.sunIntensity);
         expect(night.sunColor[2]).toBeGreaterThan(night.sunColor[0]!);
-        expect(sunAt(BOSS_INTERVAL * 20)).toEqual(night);
+        const muchLater = sunAt(BOSS_INTERVAL * 20);
+        expect(muchLater).toEqual(night);
     });
 });
+
+function sunAt(runTime: number) {
+    const timeOfDay = createTimeOfDay();
+    const { sunColor, sunIntensity, sunDirection } = timeOfDay.daylightAt(runTime);
+
+    return { sunColor: sunColor.asArray(), sunIntensity, sunDirection: sunDirection.asArray() };
+}

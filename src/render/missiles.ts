@@ -19,8 +19,6 @@ interface MissileStyle {
     alphaCutout: boolean;
 }
 
-// TODO: the meshes and textures in assets/missiles are Warcraft III missiles, pulled from a local install by
-// `pnpm missiles` as placeholders. Replace them with original art before the game is shared.
 const MISSILE_MESHES = import.meta.glob<MissileMesh>('../../assets/missiles/*.json', {
     eager: true,
     import: 'default',

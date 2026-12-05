@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ATTACK_SPEED_BONUS, attackRateMultiplier } from '../../rulebook/combat';
 import { SQUAD_UNITS } from '../../rulebook/squad';
-import { PERKS, UNIQUE_MAX_LEVEL, UNIT_MAX_LEVEL, xpToLevelUp } from '../../rulebook/upgrades';
+import { GLOBAL_UPGRADES, PERKS, UNIT_MAX_LEVEL, xpToLevelUp } from '../../rulebook/upgrades';
 import { createProgression, type Card } from '../progression';
 import { createRng } from '../rng';
-
-function subject(card: Card) {
-    if (card.kind === 'heal') {
-        return undefined;
-    }
-    return card.kind === 'globalUpgrade' ? card.upgrade : card.unit;
-}
 
 describe('createProgression', () => {
     it('offers one choice per level gained', () => {
@@ -19,8 +12,10 @@ describe('createProgression', () => {
         progression.addXp(xpToLevelUp(1) + xpToLevelUp(2));
         expect(progression.level).toBe(3);
 
-        expect(progression.chooseCard(0)).toBeDefined();
-        expect(progression.chooseCard(0)).toBeDefined();
+        const firstChoice = progression.chooseCard(0);
+        expect(firstChoice).toBeDefined();
+        const secondChoice = progression.chooseCard(0);
+        expect(secondChoice).toBeDefined();
         expect(progression.offeredCards).toBeUndefined();
     });
 
@@ -36,6 +31,42 @@ describe('createProgression', () => {
         }
     });
 
+    it('offers mechanic upgrades less often than plain stat upgrades', () => {
+        const offers = { mechanic: 0, plain: 0 };
+        for (let seed = 0; seed < 1000; seed++) {
+            const rng = createRng(seed);
+            const progression = createProgression(rng, { footmen: 2 });
+            progression.grantPicks(1);
+            for (const card of progression.offeredCards!) {
+                if (card.kind === 'globalUpgrade') {
+                    offers[GLOBAL_UPGRADES[card.upgrade].mechanic ? 'mechanic' : 'plain']++;
+                }
+            }
+        }
+
+        expect(offers.mechanic / 6 / (offers.plain / 9)).toBeLessThan(0.2);
+    });
+
+    it('keeps offering an owned mechanic upgrade less often than an owned plain one', () => {
+        const offers = { lightning: 0, drums: 0 };
+        for (let seed = 0; seed < 1000; seed++) {
+            const rng = createRng(seed);
+            const progression = createProgression(rng, { footmen: 2 });
+            for (const id of ['lightning', 'drums'] as const) {
+                progression.globalUpgrades.push({ id, definition: GLOBAL_UPGRADES[id], level: 1, bonus: 0 });
+            }
+            progression.grantPicks(1);
+            for (const card of progression.offeredCards!) {
+                if (card.kind === 'globalUpgrade' && (card.upgrade === 'lightning' || card.upgrade === 'drums')) {
+                    offers[card.upgrade]++;
+                }
+            }
+        }
+
+        expect(offers.drums).toBeGreaterThan(0);
+        expect(offers.lightning / offers.drums).toBeLessThan(0.2);
+    });
+
     it('applies training to the unit stats and caps the unit level', () => {
         const rng = createRng(2);
         const progression = createProgression(rng, { archers: 3 });
@@ -44,38 +75,26 @@ describe('createProgression', () => {
         progression.grantPicks(200);
         while (progression.offeredCards) {
             const train = progression.offeredCards.findIndex(
-                (card) => (card.kind === 'train' || card.kind === 'unique') && card.unit === 'archers',
+                (card) => card.kind === 'train' && card.unit === 'archers',
             );
             progression.chooseCard(Math.max(0, train));
         }
 
         const trained = progression.unitStats(owned);
         expect(owned.level).toBe(UNIT_MAX_LEVEL);
-        expect(trained.damage * owned.bodies).toBeGreaterThan(base.damage * 3);
+        expect(trained.damage * owned.troops).toBeGreaterThan(base.damage * 3);
     });
 
     it('gives less for each extra point of attack speed', () => {
-        expect(attackRateMultiplier(0)).toBe(1);
-        expect(attackRateMultiplier(0.15)).toBeGreaterThan(1.13);
-        expect(attackRateMultiplier(1) - attackRateMultiplier(0.5)).toBeLessThan(
-            attackRateMultiplier(0.5) - attackRateMultiplier(0),
-        );
-        expect(attackRateMultiplier(100)).toBeLessThan(1 + MAX_ATTACK_SPEED_BONUS);
-    });
-
-    it('offers a unit its unique upgrade and applies it to the stats', () => {
-        const rng = createRng(2);
-        const progression = createProgression(rng, { archers: 3 });
-        const owned = progression.units[0]!;
-        const base = progression.unitStats(owned);
-        progression.grantPicks(400);
-        while (progression.offeredCards) {
-            const mine = progression.offeredCards.findIndex((card) => 'unit' in card && card.unit === 'archers');
-            progression.chooseCard(Math.max(0, mine));
-        }
-
-        expect(owned.uniqueLevel).toBe(UNIQUE_MAX_LEVEL);
-        expect(progression.unitStats(owned).critChance).toBeGreaterThan(base.critChance + 0.3);
+        const withoutBonus = attackRateMultiplier(0);
+        const smallBonus = attackRateMultiplier(0.15);
+        const halfBonus = attackRateMultiplier(0.5);
+        const fullBonus = attackRateMultiplier(1);
+        const hugeBonus = attackRateMultiplier(100);
+        expect(withoutBonus).toBe(1);
+        expect(smallBonus).toBeGreaterThan(1.13);
+        expect(fullBonus - halfBonus).toBeLessThan(halfBonus - withoutBonus);
+        expect(hugeBonus).toBeLessThan(1 + MAX_ATTACK_SPEED_BONUS);
     });
 
     it('scales the item cards of a unit type by its perk power', () => {
@@ -95,3 +114,10 @@ describe('createProgression', () => {
         expect(found!.amount).toBeCloseTo(expected);
     });
 });
+
+function subject(card: Card) {
+    if (card.kind === 'heal') {
+        return undefined;
+    }
+    return card.kind === 'globalUpgrade' ? card.upgrade : card.unit;
+}

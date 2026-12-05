@@ -25,8 +25,10 @@ describe('layoutFormation', () => {
     it('keeps every front unit in the first row', () => {
         const front = slots.slice(0, 7);
         const back = slots.slice(7);
-        expect(front.every((slot) => slot.frontRow)).toBe(true);
-        expect(back.some((slot) => slot.frontRow)).toBe(false);
+        const frontAllInFirstRow = front.every((slot) => slot.frontRow);
+        const backAnyInFirstRow = back.some((slot) => slot.frontRow);
+        expect(frontAllInFirstRow).toBe(true);
+        expect(backAnyInFirstRow).toBe(false);
     });
 
     it('holds front units that do not fit the first row in reserve behind the back line', () => {
@@ -77,6 +79,7 @@ describe('createGrid', () => {
         const grid = createSpatialGrid<{ x: number; z: number }>();
         grid.rebuild([{ x: 0, z: 0 }]);
         grid.rebuild([]);
-        expect(grid.findNear(0, 0, 3, [])).toHaveLength(0);
+        const found = grid.findNear(0, 0, 3, []);
+        expect(found).toHaveLength(0);
     });
 });

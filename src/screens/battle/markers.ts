@@ -37,10 +37,6 @@ const GEM_BOB = 0.05;
 const GEM_BOB_SPEED = 4;
 const ORB_POP_HEIGHT = 1.2;
 
-function barHeight(radius: number, flying: boolean) {
-    return (flying ? FLY_HEIGHT : 0) + BAR_BASE_Y + radius * BAR_Y_PER_RADIUS;
-}
-
 export function createBattleOverlays(root: TransformNode) {
     const scene = root.getScene();
     const unlitMaterial = createUnlitMaterial('marker-flat', scene);
@@ -70,7 +66,8 @@ export function createBattleOverlays(root: TransformNode) {
         const { hp, radius, flying } = enemy.stats;
         const x = lerp(enemy.previousX, enemy.x, interpolation);
         const z = lerp(enemy.previousZ, enemy.z, interpolation);
-        addBar(x, barHeight(radius, flying), z, Math.max(BAR_MIN_WIDTH, radius * BAR_WIDTH_PER_RADIUS), enemy.hp / hp);
+        const y = barHeight(radius, flying);
+        addBar(x, y, z, Math.max(BAR_MIN_WIDTH, radius * BAR_WIDTH_PER_RADIUS), enemy.hp / hp);
     }
 
     function addGroupBar(group: SquadGroup, interpolation: number) {
@@ -91,7 +88,8 @@ export function createBattleOverlays(root: TransformNode) {
         }
 
         const { radius, flying } = group.members[0]!.stats;
-        addBar(x / living, barHeight(radius, flying), z / living, GROUP_BAR_WIDTH, group.hp / maxHp);
+        const y = barHeight(radius, flying);
+        addBar(x / living, y, z / living, GROUP_BAR_WIDTH, group.hp / maxHp);
     }
 
     function addBar(x: number, y: number, z: number, width: number, healthFraction: number) {
@@ -121,11 +119,14 @@ export function createBattleOverlays(root: TransformNode) {
         for (const projectile of game.projectiles) {
             const length = Math.hypot(projectile.velocityX, projectile.velocityZ);
             const speed = length === 0 ? 1 : length;
+            const { weapon } = definitionOf(projectile.source);
+            const x = lerp(projectile.previousX, projectile.x, interpolation);
+            const z = lerp(projectile.previousZ, projectile.z, interpolation);
             missiles.add(
-                definitionOf(projectile.source).weapon,
-                lerp(projectile.previousX, projectile.x, interpolation),
+                weapon,
+                x,
                 PROJECTILE_Y,
-                lerp(projectile.previousZ, projectile.z, interpolation),
+                z,
                 projectile.velocityX / speed,
                 projectile.velocityZ / speed,
                 renderTime,
@@ -179,4 +180,8 @@ export function createBattleOverlays(root: TransformNode) {
     }
 
     return { draw, warmUp };
+}
+
+function barHeight(radius: number, flying: boolean) {
+    return (flying ? FLY_HEIGHT : 0) + BAR_BASE_Y + radius * BAR_Y_PER_RADIUS;
 }

@@ -17,7 +17,6 @@ const boundsLeft = Math.min(...letterLefts);
 const boundsTop = Math.min(...letterTops);
 const boundsRight = Math.max(...letterRights);
 const boundsBottom = Math.max(...letterBottoms);
-const asPercent = (value: number, total: number) => `${(value / total) * 100}%`;
 
 export function WarLettering() {
     const width = boundsRight - boundsLeft;
@@ -41,4 +40,8 @@ export function WarLettering() {
             </For>
         </span>
     );
+}
+
+function asPercent(value: number, total: number) {
+    return `${(value / total) * 100}%`;
 }

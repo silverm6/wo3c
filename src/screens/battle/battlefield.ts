@@ -69,103 +69,6 @@ const SHAKE_DECAY = 1.8;
 const SHAKE_RATE_X = 71;
 const SHAKE_RATE_Z = 53;
 
-function bankRise(x: number, z: number) {
-    const side = x < 0 ? -1 : 1;
-    const wobble = patchNoise(z / BANK_WOBBLE_SIZE, side * BANK_SIDE_OFFSET, TERRAIN_SEED + 1);
-    const distance = Math.abs(x) - BANK_START - wobble * BANK_WOBBLE;
-
-    return smoothstep(clamp01(distance / BANK_WIDTH));
-}
-
-function groundHeightAt(x: number, z: number) {
-    const hill = patchNoise(x / HILL_SIZE, z / HILL_SIZE, TERRAIN_SEED + 2);
-    const rise = bankRise(x, z);
-
-    return rise * BANK_HEIGHT + rise * rise * hill * HILL_HEIGHT;
-}
-
-function tileAt(x: number, z: number): TileId {
-    const patch = tilePatch(x, z, TERRAIN_SEED);
-    if (Math.abs(x) < FIELD_HALF_WIDTH) {
-        return roadTile(patch);
-    }
-
-    const rise = bankRise(x, z);
-    if (rise < BANK_FOOT_BELOW) {
-        return 'dirtGrass';
-    }
-
-    if (rise < BANK_TOP_ABOVE) {
-        return patch > BANK_ROCK_ABOVE ? 'rock' : 'dirtGrass';
-    }
-
-    return wildTile(patch);
-}
-
-function pickVariant(variants: PropId[], roll: number) {
-    return variants[Math.floor(roll * variants.length)]!;
-}
-
-function pickProp(x: number, z: number, roll: number, variantRoll: number): PropId | undefined {
-    const clearance = Math.abs(x) - FIELD_HALF_WIDTH;
-    if (clearance < GRASS_TUFT_CLEARANCE) {
-        return undefined;
-    }
-
-    const rise = bankRise(x, z);
-    const forest = patchNoise(x / FOREST_SIZE, z / FOREST_SIZE, TERRAIN_SEED + 3);
-    if (rise > TREE_RISE_ABOVE && forest > FOREST_ABOVE && roll < TREE_CHANCE) {
-        return pickVariant(TREES, variantRoll);
-    }
-
-    if (clearance >= PROP_CLEARANCE) {
-        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHANCE) {
-            return pickVariant(ROCKS, variantRoll);
-        }
-
-        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHUNK_CHANCE) {
-            return pickVariant(ROCK_CHUNKS, variantRoll);
-        }
-
-        if (rise < DEBRIS_RISE_BELOW && roll < DEBRIS_CHANCE) {
-            return pickVariant(DEBRIS, variantRoll);
-        }
-    }
-
-    return roll < GRASS_TUFT_CHANCE ? pickVariant(GRASS_TUFTS, variantRoll) : undefined;
-}
-
-function scatterProps(surfaceHeightAt: (x: number, z: number) => number) {
-    const placements: PropPlacement[] = [];
-    const lastColumn = Math.ceil(PROP_MAX_X / PROP_CELL);
-    for (let row = Math.floor(PROP_MIN_Z / PROP_CELL); row <= PROP_MAX_Z / PROP_CELL; row++) {
-        for (let column = -lastColumn; column < lastColumn; column++) {
-            const x = (column + hashNoise(column, row, TERRAIN_SEED + 10)) * PROP_CELL;
-            const z = (row + hashNoise(column, row, TERRAIN_SEED + 11)) * PROP_CELL;
-            const roll = hashNoise(column, row, TERRAIN_SEED + 12);
-            const variantRoll = hashNoise(column, row, TERRAIN_SEED + 13);
-            const prop = pickProp(x, z, roll, variantRoll);
-            if (!prop) {
-                continue;
-            }
-
-            const isTree = TREES.includes(prop);
-            const scale = isTree ? TREE_SCALE : PROP_SCALE;
-            const yawRoll = hashNoise(column, row, TERRAIN_SEED + 14);
-            placements.push({
-                prop,
-                x,
-                y: surfaceHeightAt(x, z) - SINK_DEPTH,
-                z,
-                yaw: isTree ? (yawRoll - 0.5) * 2 * TREE_YAW_JITTER : yawRoll * 2 * Math.PI,
-                scale: lerp(scale.min, scale.max, hashNoise(column, row, TERRAIN_SEED + 15)),
-            });
-        }
-    }
-
-    return placements;
-}
-
 export async function createBattlefield(root: TransformNode) {
     const scene = root.getScene();
     const engine = scene.getEngine();
@@ -247,5 +150,105 @@ export async function createBattlefield(root: TransformNode) {
     activate();
     update(0);
 
-    return { shake, update, setDaylight, activate };
+    return { groundHeightAt: terrain.surfaceHeightAt, shake, update, setDaylight, activate };
+}
+
+function bankRise(x: number, z: number) {
+    const side = x < 0 ? -1 : 1;
+    const wobble = patchNoise(z / BANK_WOBBLE_SIZE, side * BANK_SIDE_OFFSET, TERRAIN_SEED + 1);
+    const distance = Math.abs(x) - BANK_START - wobble * BANK_WOBBLE;
+
+    const progress = clamp01(distance / BANK_WIDTH);
+
+    return smoothstep(progress);
+}
+
+function groundHeightAt(x: number, z: number) {
+    const hill = patchNoise(x / HILL_SIZE, z / HILL_SIZE, TERRAIN_SEED + 2);
+    const rise = bankRise(x, z);
+
+    return rise * BANK_HEIGHT + rise * rise * hill * HILL_HEIGHT;
+}
+
+function tileAt(x: number, z: number): TileId {
+    const patch = tilePatch(x, z, TERRAIN_SEED);
+    if (Math.abs(x) < FIELD_HALF_WIDTH) {
+        return roadTile(patch);
+    }
+
+    const rise = bankRise(x, z);
+    if (rise < BANK_FOOT_BELOW) {
+        return 'dirtGrass';
+    }
+
+    if (rise < BANK_TOP_ABOVE) {
+        return patch > BANK_ROCK_ABOVE ? 'rock' : 'dirtGrass';
+    }
+
+    return wildTile(patch);
+}
+
+function pickVariant(variants: PropId[], roll: number) {
+    return variants[Math.floor(roll * variants.length)]!;
+}
+
+function pickProp(x: number, z: number, roll: number, variantRoll: number): PropId | undefined {
+    const clearance = Math.abs(x) - FIELD_HALF_WIDTH;
+    if (clearance < GRASS_TUFT_CLEARANCE) {
+        return undefined;
+    }
+
+    const rise = bankRise(x, z);
+    const forest = patchNoise(x / FOREST_SIZE, z / FOREST_SIZE, TERRAIN_SEED + 3);
+    if (rise > TREE_RISE_ABOVE && forest > FOREST_ABOVE && roll < TREE_CHANCE) {
+        return pickVariant(TREES, variantRoll);
+    }
+
+    if (clearance >= PROP_CLEARANCE) {
+        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHANCE) {
+            return pickVariant(ROCKS, variantRoll);
+        }
+
+        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHUNK_CHANCE) {
+            return pickVariant(ROCK_CHUNKS, variantRoll);
+        }
+
+        if (rise < DEBRIS_RISE_BELOW && roll < DEBRIS_CHANCE) {
+            return pickVariant(DEBRIS, variantRoll);
+        }
+    }
+
+    return roll < GRASS_TUFT_CHANCE ? pickVariant(GRASS_TUFTS, variantRoll) : undefined;
+}
+
+function scatterProps(surfaceHeightAt: (x: number, z: number) => number) {
+    const placements: PropPlacement[] = [];
+    const lastColumn = Math.ceil(PROP_MAX_X / PROP_CELL);
+    for (let row = Math.floor(PROP_MIN_Z / PROP_CELL); row <= PROP_MAX_Z / PROP_CELL; row++) {
+        for (let column = -lastColumn; column < lastColumn; column++) {
+            const x = (column + hashNoise(column, row, TERRAIN_SEED + 10)) * PROP_CELL;
+            const z = (row + hashNoise(column, row, TERRAIN_SEED + 11)) * PROP_CELL;
+            const roll = hashNoise(column, row, TERRAIN_SEED + 12);
+            const variantRoll = hashNoise(column, row, TERRAIN_SEED + 13);
+            const prop = pickProp(x, z, roll, variantRoll);
+            if (!prop) {
+                continue;
+            }
+
+            const isTree = TREES.includes(prop);
+            const scale = isTree ? TREE_SCALE : PROP_SCALE;
+            const yawRoll = hashNoise(column, row, TERRAIN_SEED + 14);
+            const scaleRoll = hashNoise(column, row, TERRAIN_SEED + 15);
+            placements.push({
+                prop,
+                x,
+                y: surfaceHeightAt(x, z) - SINK_DEPTH,
+                z,
+                yaw: isTree ? (yawRoll - 0.5) * 2 * TREE_YAW_JITTER : yawRoll * 2 * Math.PI,
+                scale: lerp(scale.min, scale.max, scaleRoll),
+            });
+        }
+    }
+
+    return placements;
 }

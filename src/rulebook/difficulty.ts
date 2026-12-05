@@ -1,5 +1,7 @@
 import type { EnemyId } from './enemies';
 
+export type EnemyScaling = ReturnType<typeof enemyScaling>;
+
 export const PACK_THREAT_BUDGET = { min: 6, max: 11 };
 export const PACK_SIZE = { min: 6, max: 40 };
 export const PACK_SPACING = 7;
@@ -40,5 +42,3 @@ export function enemyScaling(time: number, boss = false) {
         armor: Math.floor(minutes / MINUTES_PER_ARMOR),
     };
 }
-
-export type EnemyScaling = ReturnType<typeof enemyScaling>;

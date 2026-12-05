@@ -9,9 +9,15 @@ import { TERRAIN_ALPHA_INDEX } from '../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
 import { SQUAD_UNITS } from '../../rulebook/squad';
 import { preloadedIconImage, unitIcon } from './icons';
-import type { Gate, GateOffer, GateSide } from '../../sim/entities';
+import type { Reinforcement, ReinforcementOffer, ReinforcementSide } from '../../sim/entities';
 import type { Game } from '../../sim/game';
 import { lerp } from '../../util/math';
+
+interface Panel {
+    mesh: Mesh;
+    material: Material;
+    texture: DynamicTexture;
+}
 
 const TEXTURE_WIDTH = 1024;
 const TEXTURE_HEIGHT = 470;
@@ -35,65 +41,61 @@ const NAME_FONT_SIZE = 84;
 const GLOW_BLUR = 30;
 const FONT_FAMILY = "'Friz Quadrata', 'Marcellus', Georgia, serif";
 
-export const GATE_COLORS: { [Key in GateOffer['kind']]: Color3 } = {
+export const REINFORCEMENT_COLORS: { [Key in ReinforcementOffer['kind']]: Color3 } = {
     add: new Color3(0.25, 0.7, 1),
     multiply: new Color3(0.8, 0.45, 1),
     recruit: new Color3(0.25, 0.7, 1),
 };
 
-export function gatePanelX(side: GateSide) {
+export function reinforcementPanelX(side: ReinforcementSide) {
     return ((side === 0 ? -1 : 1) * (MIDDLE_GAP + PANEL_WIDTH)) / 2;
 }
 
-function gateOfferLabel(offer: GateOffer) {
-    return offer.kind === 'multiply' ? `×${offer.factor}` : `+${offer.amount}`;
-}
-
-interface Panel {
-    mesh: Mesh;
-    material: Material;
-    texture: DynamicTexture;
-}
-
-export function createGateViews(root: TransformNode) {
+export function createReinforcementViews(root: TransformNode) {
     const panels = [createPanel(root), createPanel(root)];
-    let shownGate: Gate | undefined;
+    let shownReinforcement: Reinforcement | undefined;
 
     function draw(game: Game, interpolation: number) {
-        const gate = game.gates[0];
-        if (!gate) {
+        const reinforcement = game.reinforcements[0];
+        if (!reinforcement) {
             clear();
             return;
         }
 
-        if (gate !== shownGate) {
-            shownGate = gate;
-            panels.forEach((panel, side) => drawGateTexture(panel.texture, gate.sides[side]!));
+        if (reinforcement !== shownReinforcement) {
+            shownReinforcement = reinforcement;
+            panels.forEach((panel, side) => drawReinforcementTexture(panel.texture, reinforcement.sides[side]!));
         }
 
-        const z = lerp(gate.previousZ, gate.z, interpolation);
+        const z = lerp(reinforcement.previousZ, reinforcement.z, interpolation);
         const fadeIn = Math.min(1, (SPAWN_Z - z) / FADE_DISTANCE);
         panels.forEach((panel, side) => {
-            const opacity = side === game.gateSide ? CHOSEN_OPACITY : UNCHOSEN_OPACITY;
-            placePanel(panel, gatePanelX(side as GateSide), z, fadeIn * opacity);
+            const opacity = side === game.reinforcementSide ? CHOSEN_OPACITY : UNCHOSEN_OPACITY;
+            const x = reinforcementPanelX(side as ReinforcementSide);
+            placePanel(panel, x, z, fadeIn * opacity);
         });
     }
 
     function warmUp(z: number) {
         panels.forEach((panel, side) => {
-            drawGateTexture(panel.texture, { kind: 'recruit', unit: 'footmen', amount: 2 });
-            placePanel(panel, gatePanelX(side as GateSide), z, 1);
+            drawReinforcementTexture(panel.texture, { kind: 'recruit', unit: 'footmen', amount: 2 });
+            const x = reinforcementPanelX(side as ReinforcementSide);
+            placePanel(panel, x, z, 1);
         });
     }
 
     function clear() {
-        shownGate = undefined;
+        shownReinforcement = undefined;
         for (const panel of panels) {
             panel.mesh.setEnabled(false);
         }
     }
 
     return { draw, warmUp };
+}
+
+function reinforcementOfferLabel(offer: ReinforcementOffer) {
+    return offer.kind === 'multiply' ? `×${offer.factor}` : `+${offer.amount}`;
 }
 
 function placePanel(panel: Panel, x: number, z: number, opacity: number) {
@@ -104,14 +106,14 @@ function placePanel(panel: Panel, x: number, z: number, opacity: number) {
 
 function createPanel(root: TransformNode): Panel {
     const scene = root.getScene();
-    const texture = new DynamicTexture('gate', { width: TEXTURE_WIDTH, height: TEXTURE_HEIGHT }, scene, true);
+    const texture = new DynamicTexture('reinforcement', { width: TEXTURE_WIDTH, height: TEXTURE_HEIGHT }, scene, true);
     texture.hasAlpha = true;
-    const material = createUnlitMaterial('gate', scene, texture);
+    const material = createUnlitMaterial('reinforcement', scene, texture);
     material.useAlphaFromDiffuseTexture = true;
     material.transparencyMode = Material.MATERIAL_ALPHABLEND;
     material.disableDepthWrite = true;
 
-    const mesh = CreatePlane('gate', { width: PANEL_WIDTH, height: PANEL_HEIGHT }, scene);
+    const mesh = CreatePlane('reinforcement', { width: PANEL_WIDTH, height: PANEL_HEIGHT }, scene);
     mesh.material = material;
     mesh.rotation.x = Math.PI / 2;
     mesh.parent = root;
@@ -121,21 +123,28 @@ function createPanel(root: TransformNode): Panel {
     return { mesh, material, texture };
 }
 
-function drawGateTexture(texture: DynamicTexture, offer: GateOffer) {
-    const icon = preloadedIconImage(unitIcon(offer.unit));
+function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementOffer) {
+    const iconUrl = unitIcon(offer.unit);
+    const icon = preloadedIconImage(iconUrl);
     const context = texture.getContext() as CanvasRenderingContext2D;
-    const color = GATE_COLORS[offer.kind];
+    const color = REINFORCEMENT_COLORS[offer.kind];
     const glowColor = rgba(color, 1);
-    const lightColor = rgba(mixColor(color, 1, 0.75), 1);
+    const light = mixColor(color, 1, 0.75);
+    const lightColor = rgba(light, 1);
+    const curtainTop = rgba(color, 0.35);
+    const curtainMiddle = rgba(color, 0.12);
+    const curtainBottom = rgba(color, 0.4);
+    const edgeInner = rgba(color, 0.55);
+    const edgeOuter = rgba(color, 0);
     context.clearRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT);
     context.save();
 
     const left = PILLAR_INSET + PILLAR_WIDTH / 2;
     const right = TEXTURE_WIDTH - left;
     const curtain = context.createLinearGradient(0, BEAM_TOP, 0, TEXTURE_HEIGHT);
-    curtain.addColorStop(0, rgba(color, 0.35));
-    curtain.addColorStop(0.5, rgba(color, 0.12));
-    curtain.addColorStop(1, rgba(color, 0.4));
+    curtain.addColorStop(0, curtainTop);
+    curtain.addColorStop(0.5, curtainMiddle);
+    curtain.addColorStop(1, curtainBottom);
     context.fillStyle = curtain;
     context.fillRect(left, BEAM_TOP, right - left, TEXTURE_HEIGHT - BEAM_TOP);
     for (const [from, to] of [
@@ -143,8 +152,8 @@ function drawGateTexture(texture: DynamicTexture, offer: GateOffer) {
         [right, right - EDGE_GLOW_WIDTH],
     ] as const) {
         const edge = context.createLinearGradient(from, 0, to, 0);
-        edge.addColorStop(0, rgba(color, 0.55));
-        edge.addColorStop(1, rgba(color, 0));
+        edge.addColorStop(0, edgeInner);
+        edge.addColorStop(1, edgeOuter);
         context.fillStyle = edge;
         context.fillRect(Math.min(from, to), BEAM_TOP, EDGE_GLOW_WIDTH, TEXTURE_HEIGHT - BEAM_TOP);
     }
@@ -164,7 +173,7 @@ function drawGateTexture(texture: DynamicTexture, offer: GateOffer) {
     context.roundRect(left, BEAM_TOP - BEAM_HEIGHT / 2, right - left, BEAM_HEIGHT, BEAM_HEIGHT / 2);
     context.fill();
 
-    const amount = gateOfferLabel(offer);
+    const amount = reinforcementOfferLabel(offer);
     const name = SQUAD_UNITS[offer.unit].name;
     const amountFont = `bold ${AMOUNT_FONT_SIZE}px ${FONT_FAMILY}`;
     const nameFont = `bold ${NAME_FONT_SIZE}px ${FONT_FAMILY}`;
