@@ -21,8 +21,8 @@ even if that means reworking code the task didn't directly touch.
 
 ## Plan
 
-The game is an endless top-down horde shooter. `PLAN.md` has the full design and the build plan with the status of each
-step. Update the statuses there when a step moves.
+The game is an endless top-down horde shooter. `PLAN.md` has the core design notes and the build plan with the status of
+each step. Update the statuses there when a step moves.
 
 ## Dev server
 
