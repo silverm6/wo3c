@@ -17,12 +17,6 @@ export function createMusic(output: AudioOutput) {
 
     let trackIndex = Math.floor(Math.random() * trackUrls.length);
 
-    function playNext() {
-        trackIndex = (trackIndex + 1) % trackUrls.length;
-        element.src = trackUrls[trackIndex]!;
-        element.play();
-    }
-
     function startOnceRunning() {
         if (context.state !== 'running') {
             return;
@@ -30,6 +24,12 @@ export function createMusic(output: AudioOutput) {
 
         context.removeEventListener('statechange', startOnceRunning);
         playNext();
+    }
+
+    function playNext() {
+        trackIndex = (trackIndex + 1) % trackUrls.length;
+        element.src = trackUrls[trackIndex]!;
+        element.play();
     }
 
     element.addEventListener('ended', playNext);

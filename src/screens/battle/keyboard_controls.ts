@@ -5,6 +5,16 @@ export function createKeyboardControls(onTogglePause: () => void) {
 
     const heldKeys: string[] = [];
 
+    function isAnyHeld(keys: string[]) {
+        return keys.some((key) => heldKeys.includes(key));
+    }
+
+    function dispose() {
+        window.removeEventListener('keydown', onKeyDown);
+        window.removeEventListener('keyup', onKeyUp);
+        window.removeEventListener('blur', releaseAll);
+    }
+
     function onKeyDown(event: KeyboardEvent) {
         if (event.code === pauseKey && !event.repeat) {
             event.preventDefault();
@@ -29,22 +39,12 @@ export function createKeyboardControls(onTogglePause: () => void) {
         }
     }
 
-    function releaseAll() {
-        heldKeys.length = 0;
-    }
-
-    function isAnyHeld(keys: string[]) {
-        return keys.some((key) => heldKeys.includes(key));
-    }
-
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', releaseAll);
 
-    function dispose() {
-        window.removeEventListener('keydown', onKeyDown);
-        window.removeEventListener('keyup', onKeyUp);
-        window.removeEventListener('blur', releaseAll);
+    function releaseAll() {
+        heldKeys.length = 0;
     }
 
     return {

@@ -10,8 +10,14 @@ export function createAudioSettings(output: AudioOutput) {
     const [savedVolume, setSavedVolume] = localStorageSignal('three-crowns.volume', defaultVolume);
     const [muted, setMuted] = createSignal(true);
 
-    function audibleVolume() {
-        return muted() ? 0 : savedVolume();
+    function toggleMuted() {
+        if (audibleVolume() > 0) {
+            setMuted(true);
+            output.setVolume(0);
+            return;
+        }
+
+        setVolume(savedVolume() === 0 ? defaultVolume : savedVolume());
     }
 
     function setVolume(volume: number) {
@@ -21,14 +27,8 @@ export function createAudioSettings(output: AudioOutput) {
         output.setVolume(audible);
     }
 
-    function toggleMuted() {
-        if (audibleVolume() > 0) {
-            setMuted(true);
-            output.setVolume(0);
-            return;
-        }
-
-        setVolume(savedVolume() === 0 ? defaultVolume : savedVolume());
+    function audibleVolume() {
+        return muted() ? 0 : savedVolume();
     }
 
     const initialVolume = audibleVolume();

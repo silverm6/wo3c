@@ -85,11 +85,9 @@ export function createSfx(output: AudioOutput) {
     const lastPlayed: { [Id in SoundId]?: number } = {};
     let xpPickupStreak = 0;
 
-    async function decode(url: string) {
-        const response = await fetch(url);
-        const bytes = await response.arrayBuffer();
-
-        return context.decodeAudioData(bytes);
+    async function load() {
+        const loading = SOUND_IDS.map((id) => loadSound(id, soundFileUrls[id]!));
+        await Promise.all(loading);
     }
 
     async function loadSound(id: SoundId, urls: string[]) {
@@ -98,18 +96,11 @@ export function createSfx(output: AudioOutput) {
         soundBuffers[id] = buffers;
     }
 
-    async function load() {
-        const loading = SOUND_IDS.map((id) => loadSound(id, soundFileUrls[id]!));
-        await Promise.all(loading);
-    }
+    async function decode(url: string) {
+        const response = await fetch(url);
+        const bytes = await response.arrayBuffer();
 
-    // XP pickups in quick succession each play one semitone higher, up to an octave, so collecting
-    // a trail of orbs plays a rising scale. A pause longer than the window resets it to normal pitch.
-    function advanceXpPickupPitch(sinceLastXpPickup: number) {
-        const continuesStreak = sinceLastXpPickup < xpPickupStreakWindow;
-        xpPickupStreak = continuesStreak ? Math.min(xpPickupStreakMax, xpPickupStreak + 1) : 0;
-
-        return 2 ** (xpPickupStreak / 12);
+        return context.decodeAudioData(bytes);
     }
 
     // Skipped if the same sound played less than its minGap ago. Plays one of the sound's files at random.
@@ -132,6 +123,15 @@ export function createSfx(output: AudioOutput) {
         lastPlayed[id] = now;
     }
 
+    // XP pickups in quick succession each play one semitone higher, up to an octave, so collecting
+    // a trail of orbs plays a rising scale. A pause longer than the window resets it to normal pitch.
+    function advanceXpPickupPitch(sinceLastXpPickup: number) {
+        const continuesStreak = sinceLastXpPickup < xpPickupStreakWindow;
+        xpPickupStreak = continuesStreak ? Math.min(xpPickupStreakMax, xpPickupStreak + 1) : 0;
+
+        return 2 ** (xpPickupStreak / 12);
+    }
+
     return { load, play };
 }
 
@@ -140,10 +140,6 @@ function randomPitch(id: SoundId) {
     const offset = Math.random() * 2 - 1;
 
     return 1 + offset * sounds[id].pitchSpread;
-}
-
-function isSoundId(name: string): name is SoundId {
-    return Object.hasOwn(sounds, name);
 }
 
 function soundFileUrlsById(files: { [path: string]: string }) {
@@ -164,4 +160,8 @@ function soundFileUrlsById(files: { [path: string]: string }) {
     }
 
     return urls;
+}
+
+function isSoundId(name: string): name is SoundId {
+    return Object.hasOwn(sounds, name);
 }

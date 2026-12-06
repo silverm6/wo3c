@@ -76,11 +76,6 @@ export function createBattleScreen(
         </>
     ));
 
-    function setPaused(paused: boolean) {
-        setPauseOpen(paused);
-        game.setPausedByPlayer(paused);
-    }
-
     function togglePause() {
         if (result() !== undefined || offeredCards() !== undefined) {
             return;
@@ -88,6 +83,25 @@ export function createBattleScreen(
 
         const open = pauseOpen();
         setPaused(!open);
+    }
+
+    function setPaused(paused: boolean) {
+        setPauseOpen(paused);
+        game.setPausedByPlayer(paused);
+    }
+
+    function tick(secondsSinceLastUpdate: number) {
+        game.steer(keyboard.direction);
+        game.tick(secondsSinceLastUpdate);
+        if (!game.paused) {
+            wildlife.tick(secondsSinceLastUpdate);
+        }
+
+        setOfferedCards(game.defeated ? undefined : game.progression.offeredCards);
+        refreshStatus();
+        if (game.defeated && result() === undefined) {
+            endBattle();
+        }
     }
 
     function endBattle() {
@@ -106,20 +120,6 @@ export function createBattleScreen(
             kills: game.kills,
             level: game.progression.level,
         });
-    }
-
-    function tick(secondsSinceLastUpdate: number) {
-        game.steer(keyboard.direction);
-        game.tick(secondsSinceLastUpdate);
-        if (!game.paused) {
-            wildlife.tick(secondsSinceLastUpdate);
-        }
-
-        setOfferedCards(game.defeated ? undefined : game.progression.offeredCards);
-        refreshStatus();
-        if (game.defeated && result() === undefined) {
-            endBattle();
-        }
     }
 
     function render(interpolation: number, secondsSinceLastUpdate: number) {

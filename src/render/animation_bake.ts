@@ -27,22 +27,6 @@ interface AnimationBake {
 
 export const BAKE_FPS = 30;
 
-export function morphTargetsOf(meshes: AbstractMesh[]) {
-    const targets: MorphTarget[] = [];
-    for (const { morphTargetManager } of meshes) {
-        if (morphTargetManager === null) {
-            continue;
-        }
-
-        for (let index = 0; index < morphTargetManager.numTargets; index++) {
-            const target = morphTargetManager.getTarget(index);
-            targets.push(target);
-        }
-    }
-
-    return targets;
-}
-
 export function bakeAnimations(
     scene: Scene,
     skeleton: Skeleton,
@@ -114,4 +98,20 @@ export function bakeAnimations(
             attacks: animationGroups.attacks.map((group) => bakedClips.get(group)!),
         },
     };
+}
+
+export function morphTargetsOf(meshes: AbstractMesh[]) {
+    const targets: MorphTarget[] = [];
+    for (const { morphTargetManager } of meshes) {
+        if (morphTargetManager === null) {
+            continue;
+        }
+
+        for (let index = 0; index < morphTargetManager.numTargets; index++) {
+            const target = morphTargetManager.getTarget(index);
+            targets.push(target);
+        }
+    }
+
+    return targets;
 }

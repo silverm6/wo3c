@@ -95,6 +95,45 @@ export function createEventEffects(options: EventEffectsOptions) {
     const { particles, damageNumbers, lightningArcs, unitViews, modelContainers, sfx, shake, squadX } = options;
     const pickups: PickupGlow[] = [];
 
+    function onEvent(event: SimEvent) {
+        switch (event.kind) {
+            case 'hit':
+                onHit(event.target, event.attacker, event.amount, event.crit);
+                break;
+            case 'died':
+                onDeath(event.unit);
+                break;
+            case 'collected':
+                pickups.push({ orb: event.orb, age: 0 });
+                sfx.play(event.orb.kind === 'chest' ? 'chest' : 'xpPickup');
+                break;
+            case 'leveled':
+                onLevelUp();
+                break;
+            case 'passedReinforcement':
+                onPassedReinforcement(event.reinforcement, event.side, event.troopsAdded);
+                break;
+            case 'defeated':
+                sfx.play('defeat');
+                break;
+            case 'fired':
+                onFired(event.unit);
+                break;
+            case 'arced':
+                onArc(event.from, event.to);
+                break;
+            case 'blasted':
+                onBlast(event.x, event.z, event.radius);
+                break;
+            case 'spawned':
+                onSpawn(event.unit);
+                break;
+            case 'attacked':
+                unitViews.playAttack(event.attacker, event.target.x, event.target.z, event.swingTime);
+                break;
+        }
+    }
+
     function onSpawn(unit: Unit) {
         const isSquad = unit.kind === 'squad';
         const { model, modelScale } = definitionOf(unit);
@@ -205,45 +244,6 @@ export function createEventEffects(options: EventEffectsOptions) {
         particles.burst(reinforcementFountain, color, panelX, 0.8, SQUAD_Z);
         particles.burst(reinforcementRing, color, ringX, ringY, SQUAD_Z);
         sfx.play('reinforcement');
-    }
-
-    function onEvent(event: SimEvent) {
-        switch (event.kind) {
-            case 'hit':
-                onHit(event.target, event.attacker, event.amount, event.crit);
-                break;
-            case 'died':
-                onDeath(event.unit);
-                break;
-            case 'collected':
-                pickups.push({ orb: event.orb, age: 0 });
-                sfx.play(event.orb.kind === 'chest' ? 'chest' : 'xpPickup');
-                break;
-            case 'leveled':
-                onLevelUp();
-                break;
-            case 'passedReinforcement':
-                onPassedReinforcement(event.reinforcement, event.side, event.troopsAdded);
-                break;
-            case 'defeated':
-                sfx.play('defeat');
-                break;
-            case 'fired':
-                onFired(event.unit);
-                break;
-            case 'arced':
-                onArc(event.from, event.to);
-                break;
-            case 'blasted':
-                onBlast(event.x, event.z, event.radius);
-                break;
-            case 'spawned':
-                onSpawn(event.unit);
-                break;
-            case 'attacked':
-                unitViews.playAttack(event.attacker, event.target.x, event.target.z, event.swingTime);
-                break;
-        }
     }
 
     function update(secondsSinceLastUpdate: number) {
