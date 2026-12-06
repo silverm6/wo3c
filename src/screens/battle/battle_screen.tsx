@@ -8,11 +8,11 @@ import { createUnitViews } from '../../render/unit_views';
 import type { Unit } from '../../sim/entities';
 import { createGame } from '../../sim/game';
 import type { Card } from '../../sim/progression';
+import { localStorageSignal } from '../../util/local_storage_signal';
 import { BattleHud } from './components/battle_hud';
 import { createBattleStatus } from './battle_status';
 import { CardPicker } from './components/card_picker';
 import { GameOver, type BattleResult } from './components/game_over';
-import { highScore, setHighScore } from './high_score';
 import { PauseMenu } from './components/pause_menu';
 import { createTimeOfDay } from './scene/time_of_day';
 import { createWildlife } from './scene/wildlife';
@@ -56,6 +56,7 @@ export function createBattleScreen(
     const game = createGame({ seed, onEvent: eventEffects.onEvent });
     const { status, refresh: refreshStatus } = createBattleStatus(game);
     const timeOfDay = createTimeOfDay();
+    const [highScore, setHighScore] = localStorageSignal('three-crowns.high-score', 0);
 
     const [offeredCards, setOfferedCards] = createSignal<Card[]>();
     const [result, setResult] = createSignal<BattleResult>();
