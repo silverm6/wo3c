@@ -13,7 +13,6 @@ import {
 import { PACK_SPACING, type EnemyScaling } from '../rulebook/difficulty';
 import type { Combat } from './combat';
 import { MAX_UNIT_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from './entities';
-import { swapRemove } from '../util/swap_remove';
 
 export function createHorde(squad: SquadMember[], emit: Emit) {
     const enemies: Enemy[] = [];
@@ -65,7 +64,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
             enemy.slowTimeLeft = Math.max(0, enemy.slowTimeLeft - secondsSinceLastUpdate);
 
             const target = nearestSquadMember(enemy, !ranged);
-            if (!target) {
+            if (target === undefined) {
                 enemy.velocityX = 0;
                 enemy.velocityZ = 0;
                 continue;
@@ -151,7 +150,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
 
     function removeDeadAt(index: number) {
         const enemy = enemies[index]!;
-        swapRemove(enemies, index);
+        enemies.splice(index, 1);
         emit({ kind: 'died', unit: enemy });
     }
 

@@ -9,7 +9,6 @@ import { createHorde } from './horde';
 import { createProgression, type Progression } from './progression';
 import { createRng } from './rng';
 import { createSquad } from './squad';
-import { swapRemove } from '../util/swap_remove';
 
 export type Game = ReturnType<typeof createGame>;
 
@@ -132,7 +131,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
             const distance = Math.hypot(deltaX, deltaZ);
             if (distance <= pullDistance) {
                 collectOrb(orb);
-                swapRemove(orbs, index);
+                orbs.splice(index, 1);
                 continue;
             }
 
@@ -161,7 +160,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         if (card?.kind === 'heal') {
             squad.healFully();
         }
-        if (card) {
+        if (card !== undefined) {
             squad.syncWithProgression();
         }
 

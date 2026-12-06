@@ -75,7 +75,7 @@ export function createMissiles(root: TransformNode) {
         color: Color3,
     ) {
         const style = missileStyles[weapon];
-        if (!style) {
+        if (style === undefined) {
             return;
         }
 

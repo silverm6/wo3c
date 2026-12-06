@@ -4,7 +4,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { lerp, smoothstep } from '../util/math';
+import { linearInterpolation, smoothstep } from '../util/math';
 import atlas from '../../assets/terrain/atlas.json';
 import atlasUrl from '../../assets/terrain/atlas.webp?url';
 
@@ -51,7 +51,7 @@ export function patchNoise(x: number, z: number, seed: number) {
 
     const base = valueNoise(x, z, seed);
 
-    return lerp(base, detail, detailWeight);
+    return linearInterpolation(base, detail, detailWeight);
 }
 
 export function tilePatch(x: number, z: number, seed: number) {
@@ -141,10 +141,10 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         const farLeft = cornerHeight(column, row + 1);
         const farRight = cornerHeight(column + 1, row + 1);
 
-        const near = lerp(nearLeft, nearRight, blendX);
-        const far = lerp(farLeft, farRight, blendX);
+        const near = linearInterpolation(nearLeft, nearRight, blendX);
+        const far = linearInterpolation(farLeft, farRight, blendX);
 
-        return lerp(near, far, blendZ);
+        return linearInterpolation(near, far, blendZ);
     }
 
     // Every tile corner gets a ground type and a height. Each tile is first drawn in the lowest ground type among its
@@ -279,8 +279,8 @@ function valueNoise(x: number, z: number, seed: number) {
     const farLeft = hashNoise(cellX, cellZ + 1, seed);
     const farRight = hashNoise(cellX + 1, cellZ + 1, seed);
 
-    const near = lerp(nearLeft, nearRight, blendX);
-    const far = lerp(farLeft, farRight, blendX);
+    const near = linearInterpolation(nearLeft, nearRight, blendX);
+    const far = linearInterpolation(farLeft, farRight, blendX);
 
-    return lerp(near, far, blendZ);
+    return linearInterpolation(near, far, blendZ);
 }

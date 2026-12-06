@@ -45,7 +45,7 @@ describe('createGame', () => {
             },
         });
         for (let n = 0; n < 180 / DT && !game.defeated; n++) {
-            if (game.progression.offeredCards) {
+            if (game.progression.offeredCards !== undefined) {
                 game.chooseCard(0);
             }
             game.tick(DT);
@@ -112,7 +112,7 @@ describe('createGame', () => {
         const game = createGame({ seed: 3, startingSquad: { footmen: 2 } });
 
         for (let n = 0; n < 120 / DT && !game.defeated; n++) {
-            if (game.progression.offeredCards) {
+            if (game.progression.offeredCards !== undefined) {
                 game.chooseCard(0);
             }
             game.tick(DT);
@@ -124,7 +124,7 @@ describe('createGame', () => {
 
     it('pauses while an upgrade choice is pending', () => {
         const game = createGame({ seed: 1 });
-        while (!game.progression.offeredCards) {
+        while (game.progression.offeredCards === undefined) {
             game.tick(DT);
         }
 
@@ -169,7 +169,7 @@ function play(seed: number, seconds: number) {
     const events: SimEvent[] = [];
     const game = createGame({ seed, onEvent: (event) => events.push(event) });
     for (let n = 0; n < seconds / DT && !game.defeated; n++) {
-        if (game.progression.offeredCards) {
+        if (game.progression.offeredCards !== undefined) {
             game.chooseCard(0);
         }
         game.tick(DT);

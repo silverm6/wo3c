@@ -96,7 +96,7 @@ describe('bakeAnimations', () => {
 async function loadModel(model: ModelId) {
     const { scene, entry } = await loadModelFile(model);
     const meshes = entry.rootNodes.flatMap((root) => root.getChildMeshes(false));
-    const skinned = meshes.find((mesh) => mesh.skeleton)!;
+    const skinned = meshes.find((mesh) => mesh.skeleton !== null)!;
     const groups = entry.animationGroups;
     for (const group of groups) {
         group.stop();

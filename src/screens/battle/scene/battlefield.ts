@@ -14,7 +14,7 @@ import {
     type TileId,
 } from '../../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
-import { clamp01, lerp, smoothstep } from '../../../util/math';
+import { clampBetweenZeroAndOne, linearInterpolation, smoothstep } from '../../../util/math';
 
 export const CAMERA_PITCH = 0.8;
 
@@ -152,7 +152,7 @@ function bankRise(x: number, z: number, seed: number) {
     const wobble = patchNoise(z / bankWobbleSize, side * bankSideOffset, seed + 1);
     const distance = Math.abs(x) - bankStart - wobble * bankWobble;
 
-    const progress = clamp01(distance / bankWidth);
+    const progress = clampBetweenZeroAndOne(distance / bankWidth);
 
     return smoothstep(progress);
 }
@@ -256,7 +256,7 @@ function scatterProps(surfaceHeightAt: (x: number, z: number) => number, seed: n
             const roll = hashNoise(column, row, seed + 12);
             const variantRoll = hashNoise(column, row, seed + 13);
             const prop = pickProp(x, z, seed, roll, variantRoll);
-            if (!prop) {
+            if (prop === undefined) {
                 continue;
             }
 
@@ -270,7 +270,7 @@ function scatterProps(surfaceHeightAt: (x: number, z: number) => number, seed: n
                 y: surfaceHeightAt(x, z) - sinkDepth,
                 z,
                 yaw: isTree ? (yawRoll - 0.5) * 2 * treeYawJitter : yawRoll * 2 * Math.PI,
-                scale: lerp(scale.min, scale.max, scaleRoll),
+                scale: linearInterpolation(scale.min, scale.max, scaleRoll),
             });
         }
     }

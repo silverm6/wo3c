@@ -1,6 +1,5 @@
 import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '../rulebook/rules';
 import { SQUAD_UNIT_IDS, type FormationLine } from '../rulebook/squad';
-import { removeItem } from '../util/remove_item';
 import type { Combat } from './combat';
 import {
     groupMaxHp,
@@ -68,7 +67,7 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     function findOrCreateGroup(ownedUnit: SquadGroup['ownedUnit'], hpPerTroop: number) {
         let group = groups.find((candidate) => candidate.ownedUnit === ownedUnit);
-        if (!group) {
+        if (group === undefined) {
             group = { ownedUnit, members: [], hpPerTroop, hp: 0 };
             groups.push(group);
         }
@@ -135,7 +134,7 @@ export function createSquad(progression: Progression, emit: Emit) {
 
             const reach = attackReach(member);
             const target = combat.findTarget(member, reach);
-            if (target) {
+            if (target !== undefined) {
                 combat.startAttack(member, target);
             }
         }
@@ -147,7 +146,8 @@ export function createSquad(progression: Progression, emit: Emit) {
             const member = members[index]!;
             if (!member.alive) {
                 members.splice(index, 1);
-                removeItem(member.group.members, member);
+                const groupIndex = member.group.members.indexOf(member);
+                member.group.members.splice(groupIndex, 1);
                 member.ownedUnit.troops--;
                 removedCount++;
                 emit({ kind: 'died', unit: member });

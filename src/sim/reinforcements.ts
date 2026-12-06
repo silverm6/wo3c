@@ -9,11 +9,9 @@ import {
 } from '../rulebook/reinforcements';
 import { SPAWN_Z, SQUAD_Z } from '../rulebook/rules';
 import { SQUAD_UNIT_IDS, SQUAD_UNITS } from '../rulebook/squad';
-import { removeItem } from '../util/remove_item';
 import type { Emit, Reinforcement, ReinforcementOffer, ReinforcementSide } from './entities';
 import type { Progression } from './progression';
 import type { Rng } from './rng';
-import { swapRemove } from '../util/swap_remove';
 
 export function createReinforcements(rng: Rng, progression: Progression, emit: Emit) {
     const reinforcements: Reinforcement[] = [];
@@ -29,7 +27,7 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
             const { troopsPerPick, reinforcement } = SQUAD_UNITS[unit];
             const bonus = progression.globalBonus('reinforcements');
             const amount = reinforcementSize(troopsPerPick, reinforcement, time, bonus);
-            if (!owned) {
+            if (owned === undefined) {
                 list.push({ kind: 'recruit', unit, amount });
                 continue;
             }
@@ -57,7 +55,8 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
         }
 
         const left = rng.pickWeighted(pool, reinforcementOfferWeight);
-        removeItem(pool, left);
+        const leftIndex = pool.indexOf(left);
+        pool.splice(leftIndex, 1);
         const right = rng.pickWeighted(pool, reinforcementOfferWeight);
         reinforcements.push({ sides: [left, right], z: SPAWN_Z, previousZ: SPAWN_Z });
     }
@@ -103,7 +102,7 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
             const reinforcement = reinforcements[index]!;
             reinforcement.z -= REINFORCEMENT_SPEED * secondsSinceLastUpdate;
             if (reinforcement.z <= SQUAD_Z) {
-                swapRemove(reinforcements, index);
+                reinforcements.splice(index, 1);
                 passReinforcement(reinforcement, side);
                 passed = true;
             }

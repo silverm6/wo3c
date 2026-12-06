@@ -46,7 +46,7 @@ export async function createProps(root: TransformNode) {
         const node =
             container.meshes.find((candidate) => candidate.name === prop) ??
             container.transformNodes.find((candidate) => candidate.name === prop);
-        if (!node) {
+        if (node === undefined) {
             throw new Error(`Prop ${prop} is missing from props.glb`);
         }
 

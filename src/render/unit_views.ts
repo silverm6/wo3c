@@ -13,8 +13,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { BAKE_FPS, bakeAnimations, morphTargetsOf, type BakedClip, type ClipSet } from './animation_bake';
 import type { BlobShadows } from './blob_shadows';
 import type { MovingEntity } from '../sim/entities';
-import { swapRemove } from '../util/swap_remove';
-import { lerp } from '../util/math';
+import { linearInterpolation } from '../util/math';
 
 export type UnitPool = ReturnType<typeof createUnitPool>;
 export type UnitViews<T extends MovingEntity> = ReturnType<typeof createUnitViews<T>>;
@@ -70,7 +69,7 @@ export function createUnitPool(scene: Scene) {
         rootNode: TransformNode,
         meshes: AbstractMesh[],
     ) {
-        const skinned = meshes.find((mesh) => mesh.skeleton)!;
+        const skinned = meshes.find((mesh) => mesh.skeleton !== null)!;
         const animationGroups = findClips(instance);
         const { texture, clips } = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, animationGroups);
         const shadowSize = measureShadowSize(rootNode);
@@ -88,7 +87,7 @@ export function createUnitPool(scene: Scene) {
         vertexAnimationManager.texture = model.texture;
 
         for (const mesh of meshes) {
-            if (mesh.skeleton) {
+            if (mesh.skeleton !== null) {
                 mesh.bakedVertexAnimationManager = vertexAnimationManager;
             }
         }
@@ -132,7 +131,7 @@ export function createUnitPool(scene: Scene) {
             const containerNeedingMore = containers.find(
                 (container) => (models.get(container)?.freeViews.length ?? 0) < count,
             );
-            if (containerNeedingMore) {
+            if (containerNeedingMore !== undefined) {
                 const view = createView(containerNeedingMore);
                 returnView(view);
             } else {
@@ -210,7 +209,7 @@ export function createUnitViews<T extends MovingEntity>(
     // Turns to face the target and plays a random attack animation, sped up or slowed down to fit the swing time.
     function playAttack(unit: T, targetX: number, targetZ: number, swingTime: number) {
         const view = views.get(unit);
-        if (!view) {
+        if (view === undefined) {
             return;
         }
 
@@ -228,7 +227,7 @@ export function createUnitViews<T extends MovingEntity>(
 
     function flash(unit: T, color: Color3) {
         const view = views.get(unit);
-        if (!view) {
+        if (view === undefined) {
             return;
         }
 
@@ -242,13 +241,13 @@ export function createUnitViews<T extends MovingEntity>(
 
     function playDeath(unit: T) {
         const view = views.get(unit);
-        if (!view) {
+        if (view === undefined) {
             return;
         }
 
         views.delete(unit);
         const { death } = view.model.clips;
-        if (!death) {
+        if (death === undefined) {
             pool.returnView(view);
             return;
         }
@@ -273,8 +272,8 @@ export function createUnitViews<T extends MovingEntity>(
     function update(interpolation: number, secondsSinceLastUpdate: number) {
         for (const [unit, view] of views) {
             const { position, rotation } = view.rootNode;
-            position.x = lerp(unit.previousX, unit.x, interpolation);
-            position.z = lerp(unit.previousZ, unit.z, interpolation);
+            position.x = linearInterpolation(unit.previousX, unit.x, interpolation);
+            position.z = linearInterpolation(unit.previousZ, unit.z, interpolation);
             position.y = (groundHeightAt?.(position.x, position.z) ?? 0) + view.flyHeight;
             addShadow(view, 1);
             fadeFlash(view, secondsSinceLastUpdate);
@@ -298,7 +297,7 @@ export function createUnitViews<T extends MovingEntity>(
             corpse.timeLeft -= secondsSinceLastUpdate;
             if (corpse.timeLeft <= 0) {
                 pool.returnView(corpse.view);
-                swapRemove(corpses, index);
+                corpses.splice(index, 1);
                 continue;
             }
 
@@ -339,7 +338,7 @@ export function findClips(entry: InstantiatedEntries): ClipSet<AnimationGroup> {
 
     const [stand] = matching(/^stand1?$/);
     const [walk = stand] = matching(/^walk$/);
-    if (!walk) {
+    if (walk === undefined) {
         throw new Error('Models need a stand or walk clip');
     }
 
@@ -451,7 +450,7 @@ function instantiateUnit(container: AssetContainer, parent: TransformNode) {
 
     const meshes = instance.rootNodes.flatMap((root) => root.getChildMeshes(false, (node) => node.isEnabled(false)));
     for (const { morphTargetManager } of meshes) {
-        if (morphTargetManager) {
+        if (morphTargetManager !== null) {
             morphTargetManager.numMaxInfluencers = morphTargetManager.numTargets;
         }
     }

@@ -12,7 +12,7 @@ import { createMissiles } from '../../../render/missiles';
 import { FLY_HEIGHT, ORB_POP_TIME } from '../../../rulebook/rules';
 import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '../../../sim/entities';
 import type { Game } from '../../../sim/game';
-import { lerp } from '../../../util/math';
+import { linearInterpolation } from '../../../util/math';
 
 export const ORB_COLORS = { xp: new Color3(0.35, 0.85, 1), chest: new Color3(1, 0.8, 0.25) };
 export const ORB_Y = 0.35;
@@ -67,8 +67,8 @@ export function createBattleOverlays(root: TransformNode) {
 
     function addEnemyBar(enemy: Enemy, interpolation: number) {
         const { hp, radius, flying } = enemy.stats;
-        const x = lerp(enemy.previousX, enemy.x, interpolation);
-        const z = lerp(enemy.previousZ, enemy.z, interpolation);
+        const x = linearInterpolation(enemy.previousX, enemy.x, interpolation);
+        const z = linearInterpolation(enemy.previousZ, enemy.z, interpolation);
         const y = barHeight(radius, flying);
         addBar(x, y, z, Math.max(barMinWidth, radius * barWidthPerRadius), enemy.hp / hp);
     }
@@ -81,8 +81,8 @@ export function createBattleOverlays(root: TransformNode) {
         for (const member of group.members) {
             if (member.alive) {
                 living++;
-                x += lerp(member.previousX, member.x, interpolation);
-                z += lerp(member.previousZ, member.z, interpolation);
+                x += linearInterpolation(member.previousX, member.x, interpolation);
+                z += linearInterpolation(member.previousZ, member.z, interpolation);
             }
         }
 
@@ -127,8 +127,8 @@ export function createBattleOverlays(root: TransformNode) {
             const length = Math.hypot(projectile.velocityX, projectile.velocityZ);
             const speed = length === 0 ? 1 : length;
             const { weapon } = definitionOf(projectile.source);
-            const x = lerp(projectile.previousX, projectile.x, interpolation);
-            const z = lerp(projectile.previousZ, projectile.z, interpolation);
+            const x = linearInterpolation(projectile.previousX, projectile.x, interpolation);
+            const z = linearInterpolation(projectile.previousZ, projectile.z, interpolation);
             missiles.add(
                 weapon,
                 x,
@@ -144,9 +144,9 @@ export function createBattleOverlays(root: TransformNode) {
         for (const orb of game.orbs) {
             const popProgress = Math.min(1, orb.age / ORB_POP_TIME);
             const growScale = 0.4 + 0.6 * popProgress;
-            const x = lerp(orb.previousX, orb.x, interpolation);
+            const x = linearInterpolation(orb.previousX, orb.x, interpolation);
             const y = ORB_Y + Math.sin(popProgress * Math.PI) * orbPopHeight;
-            const z = lerp(orb.previousZ, orb.z, interpolation);
+            const z = linearInterpolation(orb.previousZ, orb.z, interpolation);
             if (orb.kind === 'chest') {
                 const size = chestSize * growScale;
                 chests.add(x, y, z, size, size, size, ORB_COLORS.chest);

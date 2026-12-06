@@ -11,7 +11,7 @@ import { SQUAD_UNITS } from '../../../rulebook/squad';
 import { preloadedIconImages, unitIcon } from '../icons';
 import type { Reinforcement, ReinforcementOffer, ReinforcementSide } from '../../../sim/entities';
 import type { Game } from '../../../sim/game';
-import { lerp } from '../../../util/math';
+import { linearInterpolation } from '../../../util/math';
 
 interface Panel {
     side: ReinforcementSide;
@@ -47,7 +47,7 @@ export function createReinforcementViews(root: TransformNode) {
 
     function draw(game: Game, interpolation: number) {
         const reinforcement = game.reinforcements[0];
-        if (!reinforcement) {
+        if (reinforcement === undefined) {
             clear();
             return;
         }
@@ -59,7 +59,7 @@ export function createReinforcementViews(root: TransformNode) {
             }
         }
 
-        const z = lerp(reinforcement.previousZ, reinforcement.z, interpolation);
+        const z = linearInterpolation(reinforcement.previousZ, reinforcement.z, interpolation);
         const fadeIn = Math.min(1, (SPAWN_Z - z) / fadeDistance);
         for (const panel of panels) {
             const opacity = panel.side === game.reinforcementSide ? chosenOpacity : unchosenOpacity;

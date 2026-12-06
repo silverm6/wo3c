@@ -82,7 +82,7 @@ export function createBattleScreen(
     }
 
     function togglePause() {
-        if (result() || offeredCards()) {
+        if (result() !== undefined || offeredCards() !== undefined) {
             return;
         }
 
@@ -117,7 +117,7 @@ export function createBattleScreen(
 
         setOfferedCards(game.defeated ? undefined : game.progression.offeredCards);
         refreshStatus();
-        if (game.defeated && !result()) {
+        if (game.defeated && result() === undefined) {
             endBattle();
         }
     }

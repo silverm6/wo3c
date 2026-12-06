@@ -18,7 +18,6 @@ import {
     type SimEvent,
     type Unit,
 } from '../../../sim/entities';
-import { swapRemove } from '../../../util/swap_remove';
 
 interface PickupGlow {
     orb: Orb;
@@ -110,7 +109,7 @@ export function createEventEffects(options: EventEffectsOptions) {
 
     function onFired(unit: Unit) {
         const { launch } = WEAPON_SOUNDS[definitionOf(unit).weapon];
-        if (launch) {
+        if (launch !== undefined) {
             sfx.play(launch);
         }
     }
@@ -263,7 +262,7 @@ export function createEventEffects(options: EventEffectsOptions) {
             pickup.age += secondsSinceLastUpdate;
             const progress = pickup.age / pickupGlowDuration;
             if (progress >= 1) {
-                swapRemove(pickups, index);
+                pickups.splice(index, 1);
                 continue;
             }
 

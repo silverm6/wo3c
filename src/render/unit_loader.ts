@@ -12,7 +12,7 @@ export function createUnitLoader(scene: Scene, onProgress: (loaded: number, tota
 
     function loadUnitModel(id: ModelId) {
         const cached = cache[id];
-        if (cached) {
+        if (cached !== undefined) {
             return cached;
         }
 

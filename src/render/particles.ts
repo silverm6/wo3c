@@ -5,7 +5,6 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createInstanceBatch } from './instance_batch';
 import { createRadialTexture, createUnlitMaterial } from './materials';
-import { swapRemove } from '../util/swap_remove';
 
 export interface BurstStyle {
     count: number;
@@ -88,7 +87,7 @@ export function createParticles(root: TransformNode, tilt: number) {
             const particle = particles[index]!;
             particle.age += secondsSinceLastUpdate;
             if (particle.age >= particle.lifetime) {
-                swapRemove(particles, index);
+                particles.splice(index, 1);
                 continue;
             }
 

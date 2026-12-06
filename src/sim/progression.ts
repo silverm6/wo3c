@@ -1,5 +1,4 @@
 import { attackRateMultiplier, type CombatStats, type NumericStat } from '../rulebook/combat';
-import { removeItem } from '../util/remove_item';
 import {
     SQUAD_UNIT_IDS,
     SQUAD_UNITS,
@@ -179,7 +178,8 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         const cards: Card[] = [];
         while (cards.length < CARDS_PER_CHOICE && remaining.length > 0) {
             const option = rng.pickWeighted(remaining, (candidate) => candidate.weight);
-            removeItem(remaining, option);
+            const optionIndex = remaining.indexOf(option);
+            remaining.splice(optionIndex, 1);
             const card = option.make();
             cards.push(card);
         }
@@ -188,14 +188,14 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
     }
 
     function offerCardsIfPicksPending() {
-        if (!offeredCards && pendingPicks > 0) {
+        if (offeredCards === undefined && pendingPicks > 0) {
             offeredCards = dealCards();
         }
     }
 
     function enlist(id: SquadUnitId, count: number) {
         const owned = ownedUnit(id);
-        if (owned) {
+        if (owned !== undefined) {
             owned.troops += count;
             return;
         }
@@ -228,7 +228,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
             }
             case 'globalUpgrade': {
                 const owned = ownedGlobalUpgrade(card.upgrade);
-                if (owned) {
+                if (owned !== undefined) {
                     owned.level++;
                     owned.bonus += card.amount;
                 } else {
@@ -266,7 +266,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
 
     function chooseCard(index: number) {
         const card = offeredCards?.[index];
-        if (!card) {
+        if (card === undefined) {
             return undefined;
         }
 

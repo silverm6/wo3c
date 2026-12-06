@@ -120,7 +120,7 @@ describe('createProgression', () => {
         const base = progression.unitStats(owned);
 
         progression.grantPicks(200);
-        while (progression.offeredCards) {
+        while (progression.offeredCards !== undefined) {
             const train = progression.offeredCards.findIndex(
                 (card) => card.kind === 'train' && card.unit === 'archers',
             );
@@ -150,7 +150,7 @@ describe('createProgression', () => {
         const rng = createRng(4);
         const progression = createProgression(rng, { giants: 1 });
         let found: Extract<Card, { kind: 'train' }> | undefined;
-        for (let pick = 0; pick < 40 && !found; pick++) {
+        for (let pick = 0; pick < 40 && found === undefined; pick++) {
             progression.grantPicks(1);
             const cards = progression.offeredCards ?? [];
             found = cards.find((card): card is Extract<Card, { kind: 'train' }> => card.kind === 'train');

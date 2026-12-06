@@ -6,7 +6,6 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { createInstanceBatch } from './instance_batch';
 import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from './materials';
-import { swapRemove } from '../util/swap_remove';
 
 export interface DamageNumberStyle {
     size: number;
@@ -62,8 +61,7 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
     // screen, a new one replaces the one that has been up longest.
     function add(x: number, y: number, z: number, amount: number, { size, lifetime, color }: DamageNumberStyle) {
         if (numbers.length >= maxNumbers) {
-            const oldest = oldestIndex(numbers);
-            swapRemove(numbers, oldest);
+            numbers.shift();
         }
 
         const shownAmount = Math.max(1, Math.round(amount));
@@ -92,7 +90,7 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
             const number = numbers[index]!;
             number.age += secondsSinceLastUpdate;
             if (number.age >= number.lifetime) {
-                swapRemove(numbers, index);
+                numbers.splice(index, 1);
                 continue;
             }
 
@@ -117,17 +115,6 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
     }
 
     return { add, update, clear };
-}
-
-function oldestIndex(numbers: FloatingNumber[]) {
-    let oldest = 0;
-    for (let index = 1; index < numbers.length; index++) {
-        if (numbers[index]!.age > numbers[oldest]!.age) {
-            oldest = index;
-        }
-    }
-
-    return oldest;
 }
 
 // Pops in a bit bigger than normal, settles to normal size, then shrinks away at the end of its life.

@@ -112,20 +112,13 @@ export function createSfx(output: AudioOutput) {
         return 2 ** (xpPickupStreak / 12);
     }
 
-    // Every other sound plays at a slightly random pitch so repeated hits don't sound identical.
-    function randomPitch(id: SoundId) {
-        const offset = Math.random() * 2 - 1;
-
-        return 1 + offset * sounds[id].pitchSpread;
-    }
-
     // Skipped if the same sound played less than its minGap ago. Plays one of the sound's files at random.
     function play(id: SoundId) {
         const { volume, minGap } = sounds[id];
         const buffers = soundBuffers[id];
         const now = context.currentTime;
         const sinceLast = now - (lastPlayed[id] ?? -Infinity);
-        if (!buffers || sinceLast < minGap) {
+        if (buffers === undefined || sinceLast < minGap) {
             return;
         }
 
@@ -140,6 +133,13 @@ export function createSfx(output: AudioOutput) {
     }
 
     return { load, play };
+}
+
+// Every other sound plays at a slightly random pitch so repeated hits don't sound identical.
+function randomPitch(id: SoundId) {
+    const offset = Math.random() * 2 - 1;
+
+    return 1 + offset * sounds[id].pitchSpread;
 }
 
 function isSoundId(name: string): name is SoundId {
@@ -158,7 +158,7 @@ function soundFileUrlsById(files: { [path: string]: string }) {
         urls[folder].push(url);
     }
 
-    const missing = SOUND_IDS.filter((id) => !urls[id]);
+    const missing = SOUND_IDS.filter((id) => urls[id] === undefined);
     if (missing.length > 0) {
         throw new Error(`No sound files for ${missing.join(', ')}`);
     }

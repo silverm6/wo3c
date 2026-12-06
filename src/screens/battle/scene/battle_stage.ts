@@ -16,7 +16,6 @@ import { preloadIcons } from '../icons';
 import { createBattleOverlays } from './markers';
 import { WILDLIFE_MODELS } from './wildlife';
 import type { LoadPhase } from '../../../components/loading_screen';
-import { waitForPaint } from '../../../util/wait_for_paint';
 
 export type BattleStage = Awaited<ReturnType<typeof createBattleStage>>;
 export type ModelContainers = { [Id in ModelId]?: AssetContainer };
@@ -111,4 +110,13 @@ function renderWarmUpFrames(scene: Scene) {
     for (let frame = 0; frame < warmupFrames; frame++) {
         scene.render();
     }
+}
+
+function waitForPaint() {
+    const hiddenWaitMs = 50;
+
+    return new Promise<void>((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve));
+        setTimeout(resolve, hiddenWaitMs);
+    });
 }

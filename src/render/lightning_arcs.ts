@@ -6,7 +6,6 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createInstanceBatch } from './instance_batch';
 import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from './materials';
-import { swapRemove } from '../util/swap_remove';
 import lightningUrl from '../../assets/effects/lightning.png?url';
 
 export type LightningArcs = ReturnType<typeof createLightningArcs>;
@@ -63,7 +62,7 @@ export function createLightningArcs(root: TransformNode) {
             const arc = arcs[index]!;
             arc.age += secondsSinceLastUpdate;
             if (arc.age >= lifetime) {
-                swapRemove(arcs, index);
+                arcs.splice(index, 1);
                 continue;
             }
 

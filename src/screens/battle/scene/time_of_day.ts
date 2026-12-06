@@ -2,7 +2,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { AFTERNOON, blendDaylight, copyDaylight, type Daylight } from '../../../render/lighting';
 import { BOSS_INTERVAL } from '../../../rulebook/difficulty';
-import { clamp01, smoothstep } from '../../../util/math';
+import { clampBetweenZeroAndOne, smoothstep } from '../../../util/math';
 
 export function createTimeOfDay() {
     const dusk: Daylight = {
@@ -37,7 +37,7 @@ export function createTimeOfDay() {
         const to = phases[phase]!;
 
         const sincePhaseStart = runTime - phase * BOSS_INTERVAL;
-        const progress = clamp01(sincePhaseStart / transitionSeconds);
+        const progress = clampBetweenZeroAndOne(sincePhaseStart / transitionSeconds);
         const blend = smoothstep(progress);
 
         blendDaylight(from, to, blend, daylight);

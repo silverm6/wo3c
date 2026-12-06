@@ -30,7 +30,7 @@ export const BAKE_FPS = 30;
 export function morphTargetsOf(meshes: AbstractMesh[]) {
     const targets: MorphTarget[] = [];
     for (const { morphTargetManager } of meshes) {
-        if (!morphTargetManager) {
+        if (morphTargetManager === null) {
             continue;
         }
 
@@ -57,7 +57,7 @@ export function bakeAnimations(
     if (animationGroups.stand !== animationGroups.walk) {
         usedGroups.push(animationGroups.stand);
     }
-    if (animationGroups.death) {
+    if (animationGroups.death !== undefined) {
         usedGroups.push(animationGroups.death);
     }
     usedGroups.push(...animationGroups.attacks);
@@ -110,7 +110,7 @@ export function bakeAnimations(
         clips: {
             walk: bakedClips.get(animationGroups.walk)!,
             stand: bakedClips.get(animationGroups.stand)!,
-            death: animationGroups.death && bakedClips.get(animationGroups.death),
+            death: animationGroups.death === undefined ? undefined : bakedClips.get(animationGroups.death),
             attacks: animationGroups.attacks.map((group) => bakedClips.get(group)!),
         },
     };

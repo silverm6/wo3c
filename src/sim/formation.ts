@@ -50,7 +50,7 @@ export function layoutFormation(members: FormationMember[], maxWidth: number, ma
     function fillRows(indexes: number[], group: RowGroup) {
         for (const index of indexes) {
             let row = rows.at(-1);
-            if (!row || row.group !== group || rowWidthWith(row, index) > maxWidth) {
+            if (row === undefined || row.group !== group || rowWidthWith(row, index) > maxWidth) {
                 row = startRow(group);
             }
             addToRow(row, index);

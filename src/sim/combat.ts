@@ -24,7 +24,6 @@ import {
     type PendingStrike,
     type Unit,
 } from './entities';
-import { swapRemove } from '../util/swap_remove';
 import { createSpatialGrid } from './grid';
 import type { Rng } from './rng';
 
@@ -43,20 +42,6 @@ interface Projectile extends MovingEntity {
     bouncesLeft: number;
 }
 
-export function trackTarget(aim: Aim) {
-    const { target } = aim;
-    if (!target) {
-        return;
-    }
-    if (!isAlive(target)) {
-        aim.target = undefined;
-        return;
-    }
-
-    aim.x = target.x;
-    aim.z = target.z;
-}
-
 export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], emit: Emit) {
     const projectileHitRadius = 0.25;
     const homingProjectileLifetime = 10;
@@ -73,32 +58,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         grids.enemy.rebuild(enemies);
     }
 
-    function foeGrid(unit: Unit) {
-        return unit.kind === 'squad' ? grids.enemy : grids.squad;
-    }
-
-    // Distance counts to the foe's edge, not its center.
-    // `skip` holds foes that must not be picked even when closest: the main target for a multishot extra arrow,
-    // and the units a bouncing or homing projectile has already hit.
-    function closestFoe(source: Unit, x: number, z: number, reach: number, skip?: Unit[]) {
-        let best: Unit | undefined;
-        let bestDistance = Infinity;
-
-        for (const candidate of foeGrid(source).findNear(x, z, reach + MAX_UNIT_RADIUS, nearbyScratch)) {
-            if (!isAlive(candidate) || skip?.includes(candidate)) {
-                continue;
-            }
-            const distance = Math.hypot(candidate.x - x, candidate.z - z);
-            if (distance - candidate.stats.radius <= reach && distance < bestDistance) {
-                best = candidate;
-                bestDistance = distance;
-            }
-        }
-
-        return best;
-    }
-
-    // Distance counts from the unit's edge to the foe's edge.
     function findTarget(unit: Unit, reach: number) {
         return closestFoe(unit, unit.x, unit.z, reach + unit.stats.radius);
     }
@@ -107,7 +66,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     // foe near where it was.
     function updateAim(source: Unit, aim: Aim, skip?: Unit[]) {
         trackTarget(aim);
-        if (!aim.target && source.stats.seeksNewTarget) {
+
+        if (aim.target === undefined && source.stats.seeksNewTarget) {
             aim.target = closestFoe(source, aim.x, aim.z, RETARGET_RANGE, skip);
             trackTarget(aim);
         }
@@ -137,7 +97,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         for (const group of [squad, enemies]) {
             for (const unit of group) {
                 const { pendingStrike } = unit;
-                if (!pendingStrike) {
+                if (pendingStrike === undefined) {
                     continue;
                 }
 
@@ -151,6 +111,21 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
                 if (isAlive(unit)) {
                     releaseStrike(unit, pendingStrike);
                 }
+            }
+        }
+    }
+
+    function tickProjectiles(secondsSinceLastUpdate: number) {
+        for (let index = projectiles.length - 1; index >= 0; index--) {
+            const projectile = projectiles[index]!;
+            projectile.timeToLive -= secondsSinceLastUpdate;
+            if (
+                projectile.timeToLive <= 0 ||
+                !(projectile.straight
+                    ? flyStraight(projectile, secondsSinceLastUpdate)
+                    : flyHoming(projectile, secondsSinceLastUpdate))
+            ) {
+                projectiles.splice(index, 1);
             }
         }
     }
@@ -174,10 +149,10 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     function fireExtraShot(source: Unit, aim: Aim, damage: number, crit: boolean) {
-        const skip = aim.target ? [aim.target] : [];
+        const skip = aim.target === undefined ? [] : [aim.target];
 
         const extraTarget = closestFoe(source, aim.x, aim.z, MULTISHOT_RANGE, skip);
-        if (extraTarget) {
+        if (extraTarget !== undefined) {
             launchProjectile(source, { target: extraTarget, x: extraTarget.x, z: extraTarget.z }, damage, crit);
         }
     }
@@ -213,143 +188,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
             piercesLeft: stats.pierceCount,
             bouncesLeft: stats.bounceCount,
         });
-    }
-
-    // The main target takes full damage and can set off a lightning arc. With splash, every other foe touching the
-    // splash area around the impact takes part of the damage. Lifesteal heals from the main hit plus a quarter of the
-    // splash damage, but the splash part never heals more than the main hit.
-    function hitWithSplash(
-        source: Unit,
-        damage: number,
-        crit: boolean,
-        primary: Unit | undefined,
-        x: number,
-        z: number,
-    ) {
-        const { stats } = source;
-        let primaryDealt = 0;
-        let splashDealt = 0;
-
-        if (primary) {
-            primaryDealt = applyHit(source, primary, damage, crit);
-            arcLightning(source, primary, damage);
-        }
-
-        if (stats.splashRadius > 0 && stats.splashDamageRatio > 0) {
-            const reach = stats.splashRadius + MAX_UNIT_RADIUS;
-            for (const candidate of foeGrid(source).findNear(x, z, reach, splashScratch)) {
-                if (
-                    candidate !== primary &&
-                    isAlive(candidate) &&
-                    Math.hypot(candidate.x - x, candidate.z - z) - candidate.stats.radius <= stats.splashRadius
-                ) {
-                    splashDealt += applyHit(source, candidate, damage * stats.splashDamageRatio, crit);
-                }
-            }
-        }
-
-        const splashHealed = Math.min(splashDealt * SPLASH_LIFESTEAL_SHARE, primaryDealt);
-        stealLife(source, primaryDealt + splashHealed);
-    }
-
-    // Projectile block reduces ranged hits, then armor reduces what is left. Then come on-hit effects: execute, slow
-    // (only on enemies, capped, short, and replacing any earlier slow), thorns and death burst.
-    function applyHit(attacker: Unit, target: Unit, rawDamage: number, crit: boolean) {
-        const blockedFraction = attacker.stats.projectileSpeed > 0 ? target.stats.projectileBlock : 0;
-        const wasAlive = isAlive(target);
-        const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats) * (1 - blockedFraction);
-        damageUnit(target, dealt);
-        const amount = dealt + executeIfLow(attacker, target);
-
-        const { slowOnHit } = attacker.stats;
-        if (slowOnHit > 0 && target.kind === 'enemy') {
-            target.slowAmount = Math.min(maxSlow, slowOnHit);
-            target.slowTimeLeft = SLOW_DURATION;
-        }
-
-        emit({ kind: 'hit', target, attacker, amount, crit });
-        reflectThorns(attacker, target, amount);
-        blastIfSlain(attacker, target, wasAlive);
-
-        return amount;
-    }
-
-    // Only melee attackers get hurt back, for a share of the damage they dealt, ignoring armor.
-    function reflectThorns(attacker: Unit, target: Unit, amount: number) {
-        const { thorns } = target.stats;
-        const meleeAttack = attacker.stats.projectileSpeed <= 0;
-        if (thorns > 0 && meleeAttack && isAlive(attacker)) {
-            dealBonusDamage(target, attacker, amount * thorns);
-        }
-    }
-
-    // Has a chance to send a bolt from the target to the closest other foe nearby, for 60% of the hit's damage,
-    // ignoring armor.
-    function arcLightning(source: Unit, primary: Unit, damage: number) {
-        const { chainChance } = source.stats;
-        if (chainChance <= 0 || rng.next() >= chainChance) {
-            return;
-        }
-
-        let closest: Unit | undefined;
-        let closestDistance = Infinity;
-        for (const candidate of foeGrid(source).findNear(primary.x, primary.z, CHAIN_RANGE, chainScratch)) {
-            const distance = Math.hypot(candidate.x - primary.x, candidate.z - primary.z);
-            if (candidate !== primary && isAlive(candidate) && distance <= CHAIN_RANGE && distance < closestDistance) {
-                closest = candidate;
-                closestDistance = distance;
-            }
-        }
-
-        if (closest) {
-            emit({ kind: 'arced', from: primary, to: closest });
-            dealBonusDamage(source, closest, damage * CHAIN_DAMAGE_RATIO);
-        }
-    }
-
-    // If the killer has death burst, a kill explodes: every other foe nearby takes a share of the dead foe's max HP,
-    // ignoring armor. Kills from the blast can explode too.
-    function blastIfSlain(killer: Unit, target: Unit, wasAlive: boolean) {
-        const { deathBurst } = killer.stats;
-        if (deathBurst <= 0 || !wasAlive || isAlive(target)) {
-            return;
-        }
-
-        const blast = target.stats.hp * deathBurst;
-        const victims: Unit[] = [];
-        foeGrid(killer).findNear(target.x, target.z, DEATH_BURST_RADIUS + MAX_UNIT_RADIUS, victims);
-
-        emit({ kind: 'blasted', x: target.x, z: target.z, radius: DEATH_BURST_RADIUS });
-        for (const victim of victims) {
-            const distance = Math.hypot(victim.x - target.x, victim.z - target.z) - victim.stats.radius;
-            if (victim !== target && isAlive(victim) && distance <= DEATH_BURST_RADIUS) {
-                dealBonusDamage(killer, victim, blast);
-            }
-        }
-    }
-
-    // Extra damage from thorns, lightning and death burst. It ignores armor and projectile block, doesn't heal through
-    // lifesteal, and sets off no on-hit effects except death burst.
-    function dealBonusDamage(source: Unit, target: Unit, amount: number) {
-        const wasAlive = isAlive(target);
-        damageUnit(target, amount);
-        emit({ kind: 'hit', target, attacker: source, amount, crit: false });
-        blastIfSlain(source, target, wasAlive);
-    }
-
-    function tickProjectiles(secondsSinceLastUpdate: number) {
-        for (let index = projectiles.length - 1; index >= 0; index--) {
-            const projectile = projectiles[index]!;
-            projectile.timeToLive -= secondsSinceLastUpdate;
-            if (
-                projectile.timeToLive <= 0 ||
-                !(projectile.straight
-                    ? flyStraight(projectile, secondsSinceLastUpdate)
-                    : flyHoming(projectile, secondsSinceLastUpdate))
-            ) {
-                swapRemove(projectiles, index);
-            }
-        }
     }
 
     // Hits every living foe it passes through, each only once, until it has hit one more foe than its pierce count.
@@ -401,7 +239,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
         const { target } = aim;
         hitWithSplash(source, projectile.damage, projectile.crit, target, aim.x, aim.z);
-        if (!target || projectile.bouncesLeft <= 0) {
+        if (target === undefined || projectile.bouncesLeft <= 0) {
             return false;
         }
 
@@ -415,6 +253,155 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return aim.target !== undefined;
     }
 
+    // The main target takes full damage and can set off a lightning arc. With splash, every other foe touching the
+    // splash area around the impact takes part of the damage. Lifesteal heals from the main hit plus a quarter of the
+    // splash damage, but the splash part never heals more than the main hit.
+    function hitWithSplash(
+        source: Unit,
+        damage: number,
+        crit: boolean,
+        primary: Unit | undefined,
+        x: number,
+        z: number,
+    ) {
+        const { stats } = source;
+        let primaryDealt = 0;
+        let splashDealt = 0;
+
+        if (primary !== undefined) {
+            primaryDealt = applyHit(source, primary, damage, crit);
+            arcLightning(source, primary, damage);
+        }
+
+        if (stats.splashRadius > 0 && stats.splashDamageRatio > 0) {
+            const reach = stats.splashRadius + MAX_UNIT_RADIUS;
+            for (const candidate of foeGrid(source).findNear(x, z, reach, splashScratch)) {
+                if (
+                    candidate !== primary &&
+                    isAlive(candidate) &&
+                    Math.hypot(candidate.x - x, candidate.z - z) - candidate.stats.radius <= stats.splashRadius
+                ) {
+                    splashDealt += applyHit(source, candidate, damage * stats.splashDamageRatio, crit);
+                }
+            }
+        }
+
+        const splashHealed = Math.min(splashDealt * SPLASH_LIFESTEAL_SHARE, primaryDealt);
+        stealLife(source, primaryDealt + splashHealed);
+    }
+
+    // Projectile block reduces ranged hits, then armor reduces what is left. Then come on-hit effects: execute, slow
+    // (only on enemies, capped, short, and replacing any earlier slow), thorns and death burst.
+    function applyHit(attacker: Unit, target: Unit, rawDamage: number, crit: boolean) {
+        const blockedFraction = attacker.stats.projectileSpeed > 0 ? target.stats.projectileBlock : 0;
+        const wasAlive = isAlive(target);
+        const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats) * (1 - blockedFraction);
+        damageUnit(target, dealt);
+        const executed = canExecute(attacker, target) ? target.hp : 0;
+        damageUnit(target, executed);
+        const amount = dealt + executed;
+
+        const { slowOnHit } = attacker.stats;
+        if (slowOnHit > 0 && target.kind === 'enemy') {
+            target.slowAmount = Math.min(maxSlow, slowOnHit);
+            target.slowTimeLeft = SLOW_DURATION;
+        }
+
+        emit({ kind: 'hit', target, attacker, amount, crit });
+        reflectThorns(attacker, target, amount);
+        blastIfSlain(attacker, target, wasAlive);
+
+        return amount;
+    }
+
+    // Has a chance to send a bolt from the target to the closest other foe nearby, for 60% of the hit's damage,
+    // ignoring armor.
+    function arcLightning(source: Unit, primary: Unit, damage: number) {
+        const { chainChance } = source.stats;
+        if (chainChance <= 0 || rng.next() >= chainChance) {
+            return;
+        }
+
+        let closest: Unit | undefined;
+        let closestDistance = Infinity;
+        for (const candidate of foeGrid(source).findNear(primary.x, primary.z, CHAIN_RANGE, chainScratch)) {
+            const distance = Math.hypot(candidate.x - primary.x, candidate.z - primary.z);
+            if (candidate !== primary && isAlive(candidate) && distance <= CHAIN_RANGE && distance < closestDistance) {
+                closest = candidate;
+                closestDistance = distance;
+            }
+        }
+
+        if (closest !== undefined) {
+            emit({ kind: 'arced', from: primary, to: closest });
+            dealBonusDamage(source, closest, damage * CHAIN_DAMAGE_RATIO);
+        }
+    }
+
+    // Only melee attackers get hurt back, for a share of the damage they dealt, ignoring armor.
+    function reflectThorns(attacker: Unit, target: Unit, amount: number) {
+        const { thorns } = target.stats;
+        const meleeAttack = attacker.stats.projectileSpeed <= 0;
+        if (thorns > 0 && meleeAttack && isAlive(attacker)) {
+            dealBonusDamage(target, attacker, amount * thorns);
+        }
+    }
+
+    // If the killer has death burst, a kill explodes: every other foe nearby takes a share of the dead foe's max HP,
+    // ignoring armor. Kills from the blast can explode too.
+    function blastIfSlain(killer: Unit, target: Unit, wasAlive: boolean) {
+        const { deathBurst } = killer.stats;
+        if (deathBurst <= 0 || !wasAlive || isAlive(target)) {
+            return;
+        }
+
+        const blast = target.stats.hp * deathBurst;
+        const victims: Unit[] = [];
+        foeGrid(killer).findNear(target.x, target.z, DEATH_BURST_RADIUS + MAX_UNIT_RADIUS, victims);
+
+        emit({ kind: 'blasted', x: target.x, z: target.z, radius: DEATH_BURST_RADIUS });
+        for (const victim of victims) {
+            const distance = Math.hypot(victim.x - target.x, victim.z - target.z) - victim.stats.radius;
+            if (victim !== target && isAlive(victim) && distance <= DEATH_BURST_RADIUS) {
+                dealBonusDamage(killer, victim, blast);
+            }
+        }
+    }
+
+    // Extra damage from thorns, lightning and death burst. It ignores armor and projectile block, doesn't heal through
+    // lifesteal, and sets off no on-hit effects except death burst.
+    function dealBonusDamage(source: Unit, target: Unit, amount: number) {
+        const wasAlive = isAlive(target);
+        damageUnit(target, amount);
+        emit({ kind: 'hit', target, attacker: source, amount, crit: false });
+        blastIfSlain(source, target, wasAlive);
+    }
+
+    // Distance counts to the foe's edge, not its center.
+    // `skip` holds foes that must not be picked even when closest: the main target for a multishot extra arrow,
+    // and the units a bouncing or homing projectile has already hit.
+    function closestFoe(source: Unit, x: number, z: number, reach: number, skip?: Unit[]) {
+        let best: Unit | undefined;
+        let bestDistance = Infinity;
+
+        for (const candidate of foeGrid(source).findNear(x, z, reach + MAX_UNIT_RADIUS, nearbyScratch)) {
+            if (!isAlive(candidate) || skip?.includes(candidate) === true) {
+                continue;
+            }
+            const distance = Math.hypot(candidate.x - x, candidate.z - z);
+            if (distance - candidate.stats.radius <= reach && distance < bestDistance) {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
+    function foeGrid(unit: Unit) {
+        return unit.kind === 'squad' ? grids.enemy : grids.squad;
+    }
+
     return {
         projectiles,
         enemyGrid: grids.enemy,
@@ -425,6 +412,20 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         tickStrikes,
         tickProjectiles,
     };
+}
+
+export function trackTarget(aim: Aim) {
+    const { target } = aim;
+    if (target === undefined) {
+        return;
+    }
+    if (!isAlive(target)) {
+        aim.target = undefined;
+        return;
+    }
+
+    aim.x = target.x;
+    aim.z = target.z;
 }
 
 function missingHealthShare(member: SquadMember) {
@@ -440,18 +441,12 @@ function stealLife(attacker: Unit, dealt: number) {
     }
 }
 
-// Non-boss enemies that drop below the execute threshold of their max HP die instantly. Returns the HP that removed.
-function executeIfLow(attacker: Unit, target: Unit) {
+// Living non-boss enemies below the attacker's execute threshold of their max HP can be executed.
+function canExecute(attacker: Unit, target: Unit): target is Enemy {
     const { executeThreshold } = attacker.stats;
     if (executeThreshold <= 0 || target.kind !== 'enemy' || target.definition.isBoss || !isAlive(target)) {
-        return 0;
-    }
-    if (target.hp >= target.stats.hp * executeThreshold) {
-        return 0;
+        return false;
     }
 
-    const remaining = target.hp;
-    damageUnit(target, remaining);
-
-    return remaining;
+    return target.hp < target.stats.hp * executeThreshold;
 }

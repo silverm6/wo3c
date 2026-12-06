@@ -3,7 +3,7 @@ import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { lerp } from '../util/math';
+import { linearInterpolation } from '../util/math';
 
 export interface Daylight {
     sunColor: Color3;
@@ -43,9 +43,9 @@ export function blendDaylight(from: Daylight, to: Daylight, amount: number, targ
     Color3.LerpToRef(from.ambientColor, to.ambientColor, amount, target.ambientColor);
     Color3.LerpToRef(from.ambientGroundColor, to.ambientGroundColor, amount, target.ambientGroundColor);
 
-    target.sunIntensity = lerp(from.sunIntensity, to.sunIntensity, amount);
-    target.ambientIntensity = lerp(from.ambientIntensity, to.ambientIntensity, amount);
-    target.shadowOpacity = lerp(from.shadowOpacity, to.shadowOpacity, amount);
+    target.sunIntensity = linearInterpolation(from.sunIntensity, to.sunIntensity, amount);
+    target.ambientIntensity = linearInterpolation(from.ambientIntensity, to.ambientIntensity, amount);
+    target.shadowOpacity = linearInterpolation(from.shadowOpacity, to.shadowOpacity, amount);
 }
 
 export function createLighting(root: TransformNode) {

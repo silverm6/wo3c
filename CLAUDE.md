@@ -17,6 +17,7 @@ even if that means reworking code the task didn't directly touch.
 - Don't pass a function call's result straight into another call. Store it in a named `const` first and pass the name: `const gain = sliderToGain(volume); master.gain.setTargetAtTime(gain, …)`, not `master.gain.setTargetAtTime(sliderToGain(volume), …)`. Plain common ones e.g (`Math.min`, `Math.max`) stays inline.
 - Prefer to order each file as types and constants at the top, then the exported functions, then the module-level helper functions at the bottom.
 - Write named functions as `function` declarations, never as a `const` holding an arrow or function expression.
+- No truthy/falsy checks. Every condition (`if`, `while`, `?:`, `!`, `&&`, `||`, array predicates) must be a real boolean: compare explicitly, `x === undefined`, `x !== null`, `list.length > 0`, `text !== ''`, `count !== 0`. Not `if (!target)` or `if (owned)`.
 
 ## Plan
 

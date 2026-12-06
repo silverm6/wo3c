@@ -1,5 +1,3 @@
-import { swapRemove } from '../../util/swap_remove';
-
 export function createKeyboardControls(onTogglePause: () => void) {
     const leftKeys = ['ArrowLeft', 'KeyA'];
     const rightKeys = ['ArrowRight', 'KeyD'];
@@ -27,7 +25,7 @@ export function createKeyboardControls(onTogglePause: () => void) {
     function onKeyUp(event: KeyboardEvent) {
         const index = heldKeys.indexOf(event.code);
         if (index !== -1) {
-            swapRemove(heldKeys, index);
+            heldKeys.splice(index, 1);
         }
     }
 
