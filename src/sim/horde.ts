@@ -19,6 +19,8 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
     const enemies: Enemy[] = [];
     const nearbyScratch: Unit[] = [];
 
+    // The enemy's listed stats with HP and damage scaled up for the time, the time's extra armor added, and 2.5 times
+    // the move speed.
     function spawn(id: EnemyId, x: number, z: number, scaling: EnemyScaling, packId: number) {
         const definition = ENEMIES[id];
         const stats: CombatStats = {
@@ -52,6 +54,10 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
         emit({ kind: 'spawned', unit: enemy });
     }
 
+    // Melee enemies go for the closest troop in the front row, ranged ones for the closest troop overall. They stop
+    // once the gap between edges is within their standoff: 85% of range for ranged, range but at most 0.5 for melee.
+    // Slowed enemies lose the slow's share of their speed. They attack when the gap is within range and their cooldown
+    // is done.
     function chaseAndAttack(deltaTime: number, combat: Combat) {
         for (const enemy of enemies) {
             const { stats } = enemy;
@@ -84,6 +90,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
         }
     }
 
+    // True once any enemy of the pack is 7 or more units in front of the spawn line, or none of it is left.
     function isPackClearOfSpawn(pack: number) {
         let packAlive = false;
         for (const enemy of enemies) {
@@ -116,6 +123,8 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
         return nearest;
     }
 
+    // Overlapping enemies on the same layer (ground or air) each move away from the other by a quarter of the overlap.
+    // Enemies are then kept inside the field and in front of the squad line.
     function pushApartOverlaps(combat: Combat) {
         for (const enemy of enemies) {
             const { radius, flying } = enemy.stats;

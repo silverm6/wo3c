@@ -12,8 +12,6 @@ interface Slot {
     frontRow: boolean;
 }
 
-type RowGroup = 'front' | 'back' | 'reserve' | 'rear';
-
 interface Row {
     group: RowGroup;
     members: number[];
@@ -21,6 +19,12 @@ interface Row {
     depth: number;
 }
 
+type RowGroup = 'front' | 'back' | 'reserve' | 'rear';
+
+// Front-line members go into one front row while it stays within maxFrontRowWidth; the ones that don't fit become
+// reserve. Then back-line, reserve and rear members fill rows of up to maxWidth, each group starting a new row. Rows
+// are centered on x = 0 and stacked backward from z = 0, each as deep as its biggest member, with FORMATION_GAP between
+// members and between rows. Only the first row counts as the front row.
 export function layoutFormation(members: FormationMember[], maxWidth: number, maxFrontRowWidth: number) {
     const rows: Row[] = [];
     const back: number[] = [];

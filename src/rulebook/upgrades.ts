@@ -6,12 +6,6 @@ export interface Rarity {
     power: number;
 }
 
-interface UnitPerkDefinition {
-    amount: number;
-}
-
-export type UnitPerk = keyof typeof perks;
-
 export interface GlobalUpgrade {
     name: string;
     stat: StatId;
@@ -20,15 +14,12 @@ export interface GlobalUpgrade {
     mechanic?: true;
 }
 
-export type GlobalUpgradeId = keyof typeof globalUpgrades;
+interface UnitPerkDefinition {
+    amount: number;
+}
 
-export const RARITIES: [Rarity, ...Rarity[]] = [
-    { id: 'common', weight: 60, power: 1 },
-    { id: 'uncommon', weight: 25, power: 1.3 },
-    { id: 'rare', weight: 10, power: 1.6 },
-    { id: 'epic', weight: 4, power: 2 },
-    { id: 'legendary', weight: 1, power: 2.5 },
-];
+export type UnitPerk = keyof typeof perks;
+export type GlobalUpgradeId = keyof typeof globalUpgrades;
 
 const perks = {
     damage: { amount: 0.15 },
@@ -38,10 +29,6 @@ const perks = {
     range: { amount: 0.3 },
     splashRadius: { amount: 0.15 },
 } satisfies { [Key in StatId]?: UnitPerkDefinition };
-
-export const PERKS: { [Key in UnitPerk]: UnitPerkDefinition } = perks;
-
-export const MECHANIC_OFFER_WEIGHT = 0.13;
 
 const globalUpgrades = {
     drums: { name: 'Warsong Battle Drums', stat: 'damage', amount: 0.05 },
@@ -64,14 +51,25 @@ const globalUpgrades = {
     unholyFrenzy: { name: 'Unholy Frenzy', stat: 'frenzy', amount: 0.2, mechanic: true },
 } satisfies { [key: string]: GlobalUpgrade };
 
+export const RARITIES: [Rarity, ...Rarity[]] = [
+    { id: 'common', weight: 60, power: 1 },
+    { id: 'uncommon', weight: 25, power: 1.3 },
+    { id: 'rare', weight: 10, power: 1.6 },
+    { id: 'epic', weight: 4, power: 2 },
+    { id: 'legendary', weight: 1, power: 2.5 },
+];
+
+export const PERKS: { [Key in UnitPerk]: UnitPerkDefinition } = perks;
+export const MECHANIC_OFFER_WEIGHT = 0.13;
 export const GLOBAL_UPGRADES: { [Key in GlobalUpgradeId]: GlobalUpgrade } = globalUpgrades;
 export const GLOBAL_UPGRADE_IDS = Object.keys(globalUpgrades) as GlobalUpgradeId[];
-
 export const UNIT_MAX_LEVEL = 8;
 export const GLOBAL_UPGRADE_MAX_LEVEL = 5;
 export const CARDS_PER_CHOICE = 3;
 export const CHEST_PICKS = { min: 1, max: 3 };
 
+// Level 1 needs 5 XP, and each level after needs more than the one before, with the step growing as levels go up. Level
+// 2 needs 11, level 5 needs 35, level 10 needs 99.
 export function xpToLevelUp(level: number) {
     const levelsGained = level - 1;
 

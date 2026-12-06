@@ -4,13 +4,6 @@ import { UNIT_DEFINITIONS } from '../rulebook/roster';
 import type { SquadUnitId } from '../rulebook/squad';
 import type { OwnedUnit } from './progression';
 
-interface Positioned {
-    x: number;
-    z: number;
-    previousX: number;
-    previousZ: number;
-}
-
 export interface MovingEntity extends Positioned {
     velocityX: number;
     velocityZ: number;
@@ -62,25 +55,32 @@ export interface Enemy extends MovingEntity {
     packId: number;
 }
 
-export type Unit = SquadMember | Enemy;
-
 export interface Orb extends Positioned {
     kind: 'xp' | 'chest';
     amount: number;
     age: number;
 }
 
-export type ReinforcementOffer =
-    | { kind: 'recruit' | 'add'; unit: SquadUnitId; amount: number }
-    | { kind: 'multiply'; unit: SquadUnitId; factor: number };
-
-export type ReinforcementSide = 0 | 1;
-
 export interface Reinforcement {
     sides: [ReinforcementOffer, ReinforcementOffer];
     z: number;
     previousZ: number;
 }
+
+interface Positioned {
+    x: number;
+    z: number;
+    previousX: number;
+    previousZ: number;
+}
+
+export type Unit = SquadMember | Enemy;
+
+export type ReinforcementOffer =
+    | { kind: 'recruit' | 'add'; unit: SquadUnitId; amount: number }
+    | { kind: 'multiply'; unit: SquadUnitId; factor: number };
+
+export type ReinforcementSide = 0 | 1;
 
 export type SimEvent =
     | { kind: 'spawned' | 'died'; unit: Unit }
@@ -97,6 +97,7 @@ export type SimEvent =
 export type Emit = (event: SimEvent) => void;
 
 const UNIT_RADII = UNIT_DEFINITIONS.map((definition) => definition.stats.radius);
+
 export const MAX_UNIT_RADIUS = Math.max(...UNIT_RADII);
 
 export function isAlive(unit: Unit) {
@@ -118,6 +119,8 @@ export function groupMaxHp(group: SquadGroup) {
     return countLiving(group) * group.hpPerTroop;
 }
 
+// Enemies have their own HP. Squad troops of one unit type share one HP pool, and whenever it drops to what one troop
+// fewer would have at full health, a troop dies: the one that was hit first, then the others in order.
 export function damageUnit(unit: Unit, amount: number) {
     if (unit.kind === 'enemy') {
         unit.hp -= amount;
@@ -134,6 +137,7 @@ export function damageUnit(unit: Unit, amount: number) {
     }
 }
 
+// Enemies heal up to their max HP. Squad heals go into the group pool, up to the full HP of its living troops.
 export function healUnit(unit: Unit, amount: number) {
     if (unit.kind === 'enemy') {
         unit.hp = Math.min(unit.stats.hp, unit.hp + amount);

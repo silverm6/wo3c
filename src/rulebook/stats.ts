@@ -1,15 +1,14 @@
 import type { NumericStat } from './combat';
 
+export type StatId = keyof typeof stats;
+
 type StatFormat = 'percent' | 'flat';
+type UnitStatId = StatId & NumericStat;
 
 interface StatDefinition {
     label: string;
     format: StatFormat;
 }
-
-export type StatId = keyof typeof stats;
-
-type UnitStatId = StatId & NumericStat;
 
 const stats = {
     damage: { label: 'damage', format: 'percent' },
@@ -32,8 +31,6 @@ const stats = {
     reinforcements: { label: 'troops from reinforcements', format: 'percent' },
     frenzy: { label: 'damage as a unit type loses health', format: 'percent' },
 } satisfies { [key: string]: StatDefinition };
-
-const STATS: { [Key in StatId]: StatDefinition } = stats;
 
 export const SCALED_STATS = ['hp', 'damage', 'range', 'splashRadius'] as const satisfies readonly UnitStatId[];
 
@@ -60,9 +57,11 @@ export const STAT_CAPS: { [Key in NumericStat]?: number } = {
 };
 
 export function describeStat(stat: StatId, amount: number) {
-    const { label, format } = STATS[stat];
-    const formattedAmount =
-        format === 'percent' ? `${Math.round(amount * 1000) / 10}%` : String(Math.round(amount * 10) / 10);
+    const definition: StatDefinition = stats[stat];
+    const { label, format } = definition;
+    if (format === 'percent') {
+        return `+${Math.round(amount * 1000) / 10}% ${label}`;
+    }
 
-    return `+${formattedAmount} ${label}`;
+    return `+${Math.round(amount * 10) / 10} ${label}`;
 }

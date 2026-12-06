@@ -8,8 +8,6 @@ export interface ReinforcementRules {
     offerWeight: number;
 }
 
-export type FormationLine = 'front' | 'back' | 'rear';
-
 export interface SquadUnitDefinition {
     name: string;
     model: ModelId;
@@ -25,16 +23,16 @@ export interface SquadUnitDefinition {
     perkPower: number;
 }
 
+export type FormationLine = 'front' | 'back' | 'rear';
+export type SquadUnitId = keyof typeof squadUnits;
+export type StartingSquad = { [Key in SquadUnitId]?: number };
+
 type SquadUnitInput = UnitCombat &
     Pick<SquadUnitDefinition, 'perkItemNames'> & {
         unit: Pick<SquadUnitDefinition, 'name' | 'model' | 'formationLine' | 'troopsPerPick'> &
             Partial<Pick<SquadUnitDefinition, 'modelScale' | 'perkPower'>>;
         reinforcement?: Partial<ReinforcementRules>;
     };
-
-export type SquadUnitId = keyof typeof squadUnits;
-
-export type StartingSquad = { [Key in SquadUnitId]?: number };
 
 const squadUnits = {
     footmen: defineSquadUnit({

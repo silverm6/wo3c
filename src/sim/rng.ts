@@ -3,6 +3,7 @@ export type Rng = ReturnType<typeof createRng>;
 export function createRng(seed: number) {
     let state = seed >>> 0;
 
+    // Mulberry32: a float in [0, 1) from the seeded state.
     function next() {
         state = (state + 0x6d2b79f5) >>> 0;
         let mixed = state;
@@ -26,6 +27,7 @@ export function createRng(seed: number) {
         return items[Math.floor(next() * items.length)] as T;
     }
 
+    // Each item's chance is its weight divided by the total weight.
     function pickWeighted<T>(items: T[], weight: (item: T) => number) {
         let roll = next() * items.reduce((total, item) => total + weight(item), 0);
         for (const item of items) {

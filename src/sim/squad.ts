@@ -13,8 +13,6 @@ import {
 import { layoutFormation } from './formation';
 import type { Progression } from './progression';
 
-const LINE_ORDER: { [Line in FormationLine]: number } = { front: 0, back: 1, rear: 2 };
-
 export function createSquad(progression: Progression, emit: Emit) {
     const members: SquadMember[] = [];
     const groups: SquadGroup[] = [];
@@ -26,6 +24,8 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     syncWithProgression();
 
+    // Applies the latest stats to every troop. When HP per troop changes, the group's current HP scales by the same
+    // ratio, keeping its health percentage. Missing troops are added at full HP, then the formation is rebuilt.
     function syncWithProgression() {
         for (const ownedUnit of progression.units) {
             const stats = progression.unitStats(ownedUnit);
@@ -76,6 +76,8 @@ export function createSquad(progression: Progression, emit: Emit) {
         return group;
     }
 
+    // Troops are sorted by formation line (front, back, rear), then by roster order, and laid out in rows up to
+    // FORMATION_WIDTH wide. The front row can span the whole field.
     function arrangeFormation() {
         const membersByRank = members.toSorted((first, second) => formationRank(first) - formationRank(second));
         const troops = membersByRank.map((member) => ({
@@ -95,6 +97,8 @@ export function createSquad(progression: Progression, emit: Emit) {
         depth = formation.depth;
     }
 
+    // The squad center moves with the steering at SQUAD_SPEED, kept where its widest row stays inside the field. Each
+    // troop heads for its slot at up to 1.6 times SQUAD_SPEED without overshooting.
     function moveTowardFormation(deltaTime: number) {
         const maxStep = SQUAD_SPEED * deltaTime;
         const maxX = Math.max(0, FIELD_HALF_WIDTH - halfWidth);
@@ -112,6 +116,7 @@ export function createSquad(progression: Progression, emit: Emit) {
         }
     }
 
+    // Each group heals its regenRate share of its max HP per second.
     function regenerate(deltaTime: number) {
         for (const group of groups) {
             const regenRate = group.members[0]?.stats.regenRate ?? 0;
@@ -168,6 +173,7 @@ export function createSquad(progression: Progression, emit: Emit) {
         get depth() {
             return depth;
         },
+        // The side the squad's center is on. At exactly 0 it is the side it last steered toward.
         get reinforcementSide(): ReinforcementSide {
             return x < 0 || (x === 0 && lastSteerDirection < 0) ? 0 : 1;
         },
@@ -186,6 +192,7 @@ export function createSquad(progression: Progression, emit: Emit) {
     };
 }
 
+// Ranged troops get range plus how far their slot is behind the squad line. Melee troops use plain range.
 function attackReach(member: SquadMember) {
     const { range } = member.stats;
 
@@ -193,8 +200,10 @@ function attackReach(member: SquadMember) {
 }
 
 function formationRank(member: SquadMember) {
+    const lineOrder: { [Line in FormationLine]: number } = { front: 0, back: 1, rear: 2 };
+
     return (
-        LINE_ORDER[member.ownedUnit.definition.formationLine] * SQUAD_UNIT_IDS.length +
+        lineOrder[member.ownedUnit.definition.formationLine] * SQUAD_UNIT_IDS.length +
         SQUAD_UNIT_IDS.indexOf(member.ownedUnit.id)
     );
 }

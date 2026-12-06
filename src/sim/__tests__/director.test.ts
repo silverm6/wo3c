@@ -4,8 +4,6 @@ import type { EnemyId } from '../../rulebook/enemies';
 import { createEndlessWaves, type EndlessWaves } from '../director';
 import { createRng } from '../rng';
 
-const DT = 1 / 30;
-
 describe('createDirector', () => {
     it('only sends the opening enemies before the opening ends', () => {
         for (const seed of [1, 2, 3, 4, 5]) {
@@ -33,12 +31,14 @@ describe('createDirector', () => {
 });
 
 function run(director: EndlessWaves, seconds: number) {
+    const dt = 1 / 30;
+
     const spawned: { enemy: EnemyId; time: number }[] = [];
     let time = 0;
-    for (let n = 0; n < seconds / DT; n++) {
-        time += DT;
+    for (let n = 0; n < seconds / dt; n++) {
+        time += dt;
         director.tick(
-            DT,
+            dt,
             (enemy) => spawned.push({ enemy, time }),
             () => true,
         );

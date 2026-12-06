@@ -95,13 +95,13 @@ describe('level-up cards', () => {
         const progression = createProgression(rng, { footmen: 2 });
         progression.ownedUnit('footmen')!.troops = 0;
         progression.enlist('archers', 3);
-        const trained = new Set<string>();
+        const trained: string[] = [];
 
         for (let n = 0; n < 40; n++) {
             progression.grantPicks(1);
             for (const card of progression.offeredCards!) {
                 if (card.kind === 'train') {
-                    trained.add(card.unit);
+                    trained.push(card.unit);
                 }
             }
             progression.chooseCard(0);

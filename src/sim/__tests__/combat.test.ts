@@ -19,7 +19,7 @@ import {
 import { groupMaxHp, moveByVelocity } from '../entities';
 import { SQUAD_UNITS, type SquadUnitId } from '../../rulebook/squad';
 import { createCombat, trackTarget } from '../combat';
-import type { Aim, Enemy, SimEvent, Unit } from '../entities';
+import type { Aim, Enemy, SimEvent } from '../entities';
 import { createHorde } from '../horde';
 import { createProgression } from '../progression';
 import { createRng } from '../rng';
@@ -98,7 +98,7 @@ describe('updateAim', () => {
         horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
         const [target, farther, closest] = horde.enemies as [Enemy, Enemy, Enemy];
         const aim: Aim = { target, x: 0, z: 5 };
-        const skip = new Set<Unit>([closest]);
+        const skip = [closest];
         target.hp = 0;
         combat.rebuildGrids();
 

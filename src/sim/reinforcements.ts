@@ -20,6 +20,8 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
     let time = 0;
     let nextReinforcementAt = REINFORCEMENT_FIRST_AT;
 
+    // Every squad unit can be offered: recruit if the squad doesn't have it yet, otherwise add. Units that can multiply
+    // and have at least 3 troops can also be offered as multiply (×2).
     function possibleOffers() {
         const list: ReinforcementOffer[] = [];
         for (const unit of SQUAD_UNIT_IDS) {
@@ -41,6 +43,9 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
         return list;
     }
 
+    // Skipped when the squad already has 40 troops or there are fewer than 2 possible offers. Otherwise two different
+    // offers are drawn, weighted by each unit's offerWeight, one for each side. Both sides can be the same unit, e.g.
+    // add and multiply.
     function spawnReinforcement() {
         if (progression.totalTroops >= MAX_SQUAD_TROOPS) {
             return;
@@ -69,6 +74,8 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
         }
     }
 
+    // The offer on the squad's side is applied, cut down to the room left under the 40-troop cap. Multiply ×2 adds as
+    // many troops as the unit already has.
     function passReinforcement(reinforcement: Reinforcement, side: ReinforcementSide) {
         const offer = reinforcement.sides[side];
         const freeTroopRoom = Math.max(0, MAX_SQUAD_TROOPS - progression.totalTroops);
@@ -82,6 +89,8 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
         emit({ kind: 'passedReinforcement', reinforcement, side, troopsAdded });
     }
 
+    // A reinforcement is offered at 5 seconds and then every 20 seconds. It moves toward the squad at 4.5 units per
+    // second and is applied when it reaches the squad line.
     function tick(deltaTime: number, side: ReinforcementSide) {
         time += deltaTime;
         if (time >= nextReinforcementAt) {

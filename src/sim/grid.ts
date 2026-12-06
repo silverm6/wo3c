@@ -7,11 +7,11 @@ interface Point {
 
 const CELL_SIZE = 2;
 const MARGIN = 4;
-const MIN_X = -FIELD_HALF_WIDTH - MARGIN;
-const MIN_Z = FIELD_END_Z - MARGIN;
 const COLS = Math.ceil((2 * FIELD_HALF_WIDTH + 2 * MARGIN) / CELL_SIZE);
 const ROWS = Math.ceil((SPAWN_Z - FIELD_END_Z + 2 * MARGIN) / CELL_SIZE);
 
+// Buckets items into 2-unit square cells covering the field plus a 4-unit margin; anything outside lands in the edge
+// cells.
 export function createSpatialGrid<T extends Point>() {
     const cells: T[][] = Array.from({ length: COLS * ROWS }, () => []);
 
@@ -25,6 +25,8 @@ export function createSpatialGrid<T extends Point>() {
         }
     }
 
+    // Returns everything in the cells that overlap the square around the point, so callers still check the real
+    // distance.
     function findNear(x: number, z: number, radius: number, results: T[]) {
         results.length = 0;
 
@@ -43,9 +45,13 @@ export function createSpatialGrid<T extends Point>() {
 }
 
 function columnAt(x: number) {
-    return Math.min(COLS - 1, Math.max(0, Math.floor((x - MIN_X) / CELL_SIZE)));
+    const minX = -FIELD_HALF_WIDTH - MARGIN;
+
+    return Math.min(COLS - 1, Math.max(0, Math.floor((x - minX) / CELL_SIZE)));
 }
 
 function rowAt(z: number) {
-    return Math.min(ROWS - 1, Math.max(0, Math.floor((z - MIN_Z) / CELL_SIZE)));
+    const minZ = FIELD_END_Z - MARGIN;
+
+    return Math.min(ROWS - 1, Math.max(0, Math.floor((z - minZ) / CELL_SIZE)));
 }
