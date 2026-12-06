@@ -23,6 +23,9 @@ importers:
       '@solid-primitives/storage':
         specifier: ^4.4.0
         version: 4.4.0(solid-js@1.9.18)
+      pure-rand:
+        specifier: ^8.4.2
+        version: 8.4.2
       solid-js:
         specifier: ^1.9.18
         version: 1.9.18
@@ -39,6 +42,9 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
+      gl-matrix:
+        specifier: ^3.4.4
+        version: 3.4.4
       mdx-m3-viewer:
         specifier: ^5.12.0
         version: 5.12.0
@@ -1107,6 +1113,9 @@ packages:
   gl-matrix@3.3.0:
     resolution: {integrity: sha512-COb7LDz+SXaHtl/h4LeaFcNdJdAQSDeVqjiIihSXNrkWObZLhDI4hIkZC11Aeqp7bcE72clzB0BnDXr2SmslRA==}
 
+  gl-matrix@3.4.4:
+    resolution: {integrity: sha512-latSnyDNt/8zYUB6VIJ6PCh2jBjJX6gnDsoCZ7LyW7GkqrD51EWwa9qCoGixj8YqBtETQK/xY7OmpTF8xz1DdQ==}
+
   html-entities@2.3.3:
     resolution: {integrity: sha512-DV5Ln36z34NNTDgnz0EWGBLZENelNAtkiFA4kyNOG2tDI6Mz1uSWiq1wAKdyjnJwyDiDO7Fa2SO1CTxPXL8VxA==}
 
@@ -1295,6 +1304,9 @@ packages:
 
   property-graph@4.1.0:
     resolution: {integrity: sha512-AvPcP7XECNWy4LGmFQ77k7un4lSKM4eS29PTvW4ck95uYeLxXPWJM7hLuBqK91FaHqCcgJvIUCuNJjjxKE7VKQ==}
+
+  pure-rand@8.4.2:
+    resolution: {integrity: sha512-vvuOGgcuPJAirlHvuQw1TrOiw7ptaIXXmIbNuiNOY6lNGJJH49PQ1Kj4nd783nPdQhQdicgOjVI2yI/9BD6/Ng==}
 
   readline-sync@1.4.10:
     resolution: {integrity: sha512-gNva8/6UAe8QYepIQH/jQ2qn91Qj0B9sYjMBBs3QOB8F2CXcKgLxQaJRP76sWVRQt+QU+8fAkCbCvjjMFu7Ycw==}
@@ -2248,6 +2260,8 @@ snapshots:
 
   gl-matrix@3.3.0: {}
 
+  gl-matrix@3.4.4: {}
+
   html-entities@2.3.3: {}
 
   iota-array@1.0.0: {}
@@ -2426,6 +2440,8 @@ snapshots:
       source-map-js: 1.2.2
 
   property-graph@4.1.0: {}
+
+  pure-rand@8.4.2: {}
 
   readline-sync@1.4.10: {}
 

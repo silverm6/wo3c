@@ -1,16 +1,14 @@
+import { uniformFloat64 } from 'pure-rand/distribution/uniformFloat64';
+import { uniformInt } from 'pure-rand/distribution/uniformInt';
+import { mersenne } from 'pure-rand/generator/mersenne';
+
 export type Rng = ReturnType<typeof createRng>;
 
 export function createRng(seed: number) {
-    let state = seed >>> 0;
+    const generator = mersenne(seed);
 
-    // The next random number between 0 and 1. The same seed always gives the same sequence.
     function next() {
-        state = (state + 0x6d2b79f5) >>> 0;
-        let mixed = state;
-        mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-        mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-
-        return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+        return uniformFloat64(generator);
     }
 
     function float(min: number, max: number) {
@@ -18,16 +16,15 @@ export function createRng(seed: number) {
     }
 
     function intInclusive(min: number, max: number) {
-        const value = float(min, max + 1);
-
-        return Math.floor(value);
+        return uniformInt(generator, min, max);
     }
 
     function pick<T>(items: T[]) {
-        return items[Math.floor(next() * items.length)] as T;
+        const index = intInclusive(0, items.length - 1);
+
+        return items[index] as T;
     }
 
-    // Each item's chance is its weight divided by the total weight.
     function pickWeighted<T>(items: T[], weight: (item: T) => number) {
         let roll = next() * items.reduce((total, item) => total + weight(item), 0);
         for (const item of items) {
