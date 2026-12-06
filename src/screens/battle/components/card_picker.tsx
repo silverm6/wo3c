@@ -1,12 +1,12 @@
 import './card_picker.css';
 import { For, Show } from 'solid-js';
-import { SQUAD_UNITS } from '../../rulebook/squad';
-import { describeStat, type StatId } from '../../rulebook/stats';
-import { GLOBAL_UPGRADES, type Rarity } from '../../rulebook/upgrades';
+import { SQUAD_UNITS } from '../../../rulebook/squad';
+import { describeStat, type StatId } from '../../../rulebook/stats';
+import { GLOBAL_UPGRADES, type Rarity } from '../../../rulebook/upgrades';
 import { describeGlobalUpgrade } from './format';
-import { globalUpgradeIcon, HEAL_ICON, perkIcon } from './icons';
+import { globalUpgradeIcon, HEAL_ICON, perkIcon } from '../icons';
 import { StatIcon } from './stat_icon';
-import type { Card } from '../../sim/progression';
+import type { Card } from '../../../sim/progression';
 
 interface CardPickerProps {
     cards: Card[];

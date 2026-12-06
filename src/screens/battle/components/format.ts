@@ -1,5 +1,5 @@
-import { describeStat } from '../../rulebook/stats';
-import { GLOBAL_UPGRADES, type GlobalUpgradeId } from '../../rulebook/upgrades';
+import { describeStat } from '../../../rulebook/stats';
+import { GLOBAL_UPGRADES, type GlobalUpgradeId } from '../../../rulebook/upgrades';
 
 export function formatScore(score: number) {
     return score.toLocaleString('en-US');

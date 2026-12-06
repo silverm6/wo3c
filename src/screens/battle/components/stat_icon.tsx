@@ -1,5 +1,5 @@
 import './stat_icon.css';
-import type { StatId } from '../../rulebook/stats';
+import type { StatId } from '../../../rulebook/stats';
 
 interface StatIconProps {
     glyph: StatId;

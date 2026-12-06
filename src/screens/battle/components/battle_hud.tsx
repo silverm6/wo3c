@@ -1,9 +1,9 @@
 import './battle_hud.css';
 import { createEffect, For, on } from 'solid-js';
-import { GLOBAL_UPGRADES } from '../../rulebook/upgrades';
-import type { BattleStatus } from './battle_status';
+import { GLOBAL_UPGRADES } from '../../../rulebook/upgrades';
+import type { BattleStatus } from '../battle_status';
 import { describeGlobalUpgrade, formatScore, formatTime } from './format';
-import { globalUpgradeIcon } from './icons';
+import { globalUpgradeIcon } from '../icons';
 
 interface BattleHudProps {
     status: BattleStatus;

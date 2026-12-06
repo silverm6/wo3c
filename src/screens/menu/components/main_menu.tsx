@@ -3,7 +3,7 @@ import '@fontsource/cinzel-decorative/700.css';
 import './main_menu.css';
 import { WarLettering } from './war_lettering';
 import { createSignal } from 'solid-js';
-import type { Sfx } from '../../audio/sfx';
+import type { Sfx } from '../../../audio/sfx';
 
 interface MainMenuProps {
     sfx: Sfx;

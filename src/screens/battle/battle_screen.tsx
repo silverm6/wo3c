@@ -1,21 +1,21 @@
 import { createSignal, Show } from 'solid-js';
-import { mountUi } from '../../ui/mount_ui';
-import type { BattleStage } from './battle_stage';
-import { createEventEffects } from './event_effects';
+import { mountUi } from '../../components/mount_ui';
+import type { BattleStage } from './scene/battle_stage';
+import { createEventEffects } from './scene/event_effects';
 import { createKeyboardControls } from './keyboard_controls';
 import type { ScreenContext } from '../../engine/screen';
 import { createUnitViews } from '../../render/unit_views';
 import type { Unit } from '../../sim/entities';
 import { createGame } from '../../sim/game';
 import type { Card } from '../../sim/progression';
-import { BattleHud } from './battle_hud';
+import { BattleHud } from './components/battle_hud';
 import { createBattleStatus } from './battle_status';
-import { CardPicker } from './card_picker';
-import { GameOver, type BattleResult } from './game_over';
+import { CardPicker } from './components/card_picker';
+import { GameOver, type BattleResult } from './components/game_over';
 import { highScore, setHighScore } from './high_score';
-import { PauseMenu } from './pause_menu';
-import { createTimeOfDay } from './time_of_day';
-import { createWildlife } from './wildlife';
+import { PauseMenu } from './components/pause_menu';
+import { createTimeOfDay } from './scene/time_of_day';
+import { createWildlife } from './scene/wildlife';
 
 interface BattleScreenOptions {
     onRestart: () => void;

@@ -2,11 +2,19 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { createLighting } from '../../render/lighting';
-import { createProps, type PropId, type PropPlacement } from '../../render/props';
-import { createTerrain, hashNoise, patchNoise, roadTile, tilePatch, wildTile, type TileId } from '../../render/terrain';
-import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
-import { clamp01, lerp, smoothstep } from '../../util/math';
+import { createLighting } from '../../../render/lighting';
+import { createProps, type PropId, type PropPlacement } from '../../../render/props';
+import {
+    createTerrain,
+    hashNoise,
+    patchNoise,
+    roadTile,
+    tilePatch,
+    wildTile,
+    type TileId,
+} from '../../../render/terrain';
+import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
+import { clamp01, lerp, smoothstep } from '../../../util/math';
 
 export const CAMERA_PITCH = 0.8;
 

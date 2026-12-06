@@ -4,14 +4,14 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { createUnlitMaterial } from '../../render/materials';
-import { TERRAIN_ALPHA_INDEX } from '../../render/terrain';
-import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
-import { SQUAD_UNITS } from '../../rulebook/squad';
-import { preloadedIconImages, unitIcon } from './icons';
-import type { Reinforcement, ReinforcementOffer, ReinforcementSide } from '../../sim/entities';
-import type { Game } from '../../sim/game';
-import { lerp } from '../../util/math';
+import { createUnlitMaterial } from '../../../render/materials';
+import { TERRAIN_ALPHA_INDEX } from '../../../render/terrain';
+import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
+import { SQUAD_UNITS } from '../../../rulebook/squad';
+import { preloadedIconImages, unitIcon } from '../icons';
+import type { Reinforcement, ReinforcementOffer, ReinforcementSide } from '../../../sim/entities';
+import type { Game } from '../../../sim/game';
+import { lerp } from '../../../util/math';
 
 interface Panel {
     side: ReinforcementSide;

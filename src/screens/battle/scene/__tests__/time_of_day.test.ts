@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AFTERNOON } from '../../../render/lighting';
-import { BOSS_INTERVAL } from '../../../rulebook/difficulty';
+import { AFTERNOON } from '../../../../render/lighting';
+import { BOSS_INTERVAL } from '../../../../rulebook/difficulty';
 import { createTimeOfDay } from '../time_of_day';
 
 describe('createTimeOfDay', () => {

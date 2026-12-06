@@ -1,9 +1,9 @@
-import type { BlobShadows } from '../../render/blob_shadows';
-import { createUnitViews, type UnitPool } from '../../render/unit_views';
-import type { ModelId } from '../../rulebook/models';
-import type { MovingEntity } from '../../sim/entities';
+import type { BlobShadows } from '../../../render/blob_shadows';
+import { createUnitViews, type UnitPool } from '../../../render/unit_views';
+import type { ModelId } from '../../../rulebook/models';
+import type { MovingEntity } from '../../../sim/entities';
 import type { ModelContainers } from './battle_stage';
-import { createRng } from '../../sim/rng';
+import { createRng } from '../../../sim/rng';
 
 interface Rat extends MovingEntity {
     targetX: number;

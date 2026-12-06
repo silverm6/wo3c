@@ -1,12 +1,12 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import type { Sfx } from '../../audio/sfx';
-import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '../../audio/death_sounds';
-import { WEAPON_SOUNDS } from '../../audio/weapon_sounds';
-import type { LightningArcs } from '../../render/lightning_arcs';
-import type { DamageNumbers, DamageNumberStyle } from '../../render/damage_numbers';
-import type { BurstStyle, Particles } from '../../render/particles';
-import { headingOf, type UnitViews } from '../../render/unit_views';
-import { FLY_HEIGHT, SQUAD_Z } from '../../rulebook/rules';
+import type { Sfx } from '../../../audio/sfx';
+import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '../../../audio/death_sounds';
+import { WEAPON_SOUNDS } from '../../../audio/weapon_sounds';
+import type { LightningArcs } from '../../../render/lightning_arcs';
+import type { DamageNumbers, DamageNumberStyle } from '../../../render/damage_numbers';
+import type { BurstStyle, Particles } from '../../../render/particles';
+import { headingOf, type UnitViews } from '../../../render/unit_views';
+import { FLY_HEIGHT, SQUAD_Z } from '../../../rulebook/rules';
 import type { ModelContainers } from './battle_stage';
 import { REINFORCEMENT_COLORS, reinforcementPanelX } from './reinforcement_views';
 import { ORB_COLORS, ORB_Y } from './markers';
@@ -17,8 +17,8 @@ import {
     type Orb,
     type SimEvent,
     type Unit,
-} from '../../sim/entities';
-import { swapRemove } from '../../util/swap_remove';
+} from '../../../sim/entities';
+import { swapRemove } from '../../../util/swap_remove';
 
 interface PickupGlow {
     orb: Orb;

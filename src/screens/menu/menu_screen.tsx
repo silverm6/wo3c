@@ -1,7 +1,7 @@
-import { mountUi } from '../../ui/mount_ui';
+import { mountUi } from '../../components/mount_ui';
 import type { ScreenContext } from '../../engine/screen';
 import { createMenuBackdrop, type LoadedArmy } from './backdrop';
-import { MainMenu } from './main_menu';
+import { MainMenu } from './components/main_menu';
 
 export function createMenuScreen(context: ScreenContext, armies: LoadedArmy[], onPlay: () => void) {
     const backdrop = createMenuBackdrop(context.scene, context.unitPool, armies);

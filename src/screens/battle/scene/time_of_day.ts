@@ -1,8 +1,8 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { AFTERNOON, blendDaylight, copyDaylight, type Daylight } from '../../render/lighting';
-import { BOSS_INTERVAL } from '../../rulebook/difficulty';
-import { clamp01, smoothstep } from '../../util/math';
+import { AFTERNOON, blendDaylight, copyDaylight, type Daylight } from '../../../render/lighting';
+import { BOSS_INTERVAL } from '../../../rulebook/difficulty';
+import { clamp01, smoothstep } from '../../../util/math';
 
 export function createTimeOfDay() {
     const dusk: Daylight = {
