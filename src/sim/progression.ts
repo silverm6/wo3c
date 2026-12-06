@@ -135,10 +135,12 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
     // goes up and one pick is added.
     function addXp(amount: number) {
         xp += amount * (1 + globalBonus('xp'));
-        while (xp >= xpToLevelUp(level)) {
-            xp -= xpToLevelUp(level);
+        let needed = xpToLevelUp(level);
+        while (xp >= needed) {
+            xp -= needed;
             level++;
             pendingPicks++;
+            needed = xpToLevelUp(level);
         }
 
         offerCardsIfPicksPending();

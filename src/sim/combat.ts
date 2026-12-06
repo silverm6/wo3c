@@ -90,12 +90,13 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
                 pendingStrike.timeLeft -= secondsSinceLastUpdate;
                 trackTarget(pendingStrike.aim);
-                if (isAlive(unit) && pendingStrike.timeLeft > 0) {
+                const alive = isAlive(unit);
+                if (alive && pendingStrike.timeLeft > 0) {
                     continue;
                 }
 
                 unit.pendingStrike = undefined;
-                if (isAlive(unit)) {
+                if (alive) {
                     releaseStrike(unit, pendingStrike);
                 }
             }
@@ -256,7 +257,9 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats);
         damageUnit(target, dealt);
         const executed = canExecute(attacker, target) ? target.hp : 0;
-        damageUnit(target, executed);
+        if (executed > 0) {
+            damageUnit(target, executed);
+        }
         const amount = dealt + executed;
 
         emit({ kind: 'hit', target, attacker, amount, crit });

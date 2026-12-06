@@ -67,18 +67,22 @@ export function BattleHud(props: BattleHudProps) {
                 <div class="battle-time">{formatTime(props.status.seconds)}</div>
                 <div class="battle-upgrades">
                     <For each={props.status.globalUpgrades}>
-                        {(owned) => (
-                            <div class="battle-upgrade" aria-label={GLOBAL_UPGRADES[owned.id].name}>
-                                <img src={globalUpgradeIcon(owned.id)} draggable={false} />
-                                <span class="battle-upgrade-level">{owned.level}</span>
-                                <div class="battle-upgrade-tooltip" role="tooltip">
-                                    <div class="battle-upgrade-name">{GLOBAL_UPGRADES[owned.id].name}</div>
-                                    <div class="battle-upgrade-total">
-                                        {describeGlobalUpgrade(owned.id, owned.bonus)}
+                        {(owned) => {
+                            const { name } = GLOBAL_UPGRADES[owned.id];
+
+                            return (
+                                <div class="battle-upgrade" aria-label={name}>
+                                    <img src={globalUpgradeIcon(owned.id)} draggable={false} />
+                                    <span class="battle-upgrade-level">{owned.level}</span>
+                                    <div class="battle-upgrade-tooltip" role="tooltip">
+                                        <div class="battle-upgrade-name">{name}</div>
+                                        <div class="battle-upgrade-total">
+                                            {describeGlobalUpgrade(owned.id, owned.bonus)}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        )}
+                            );
+                        }}
                     </For>
                 </div>
             </div>

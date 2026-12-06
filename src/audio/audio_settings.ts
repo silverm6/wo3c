@@ -17,7 +17,8 @@ export function createAudioSettings(output: AudioOutput) {
             return;
         }
 
-        setVolume(savedVolume() === 0 ? defaultVolume : savedVolume());
+        const saved = savedVolume();
+        setVolume(saved === 0 ? defaultVolume : saved);
     }
 
     function setVolume(volume: number) {

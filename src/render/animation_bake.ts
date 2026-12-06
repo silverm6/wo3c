@@ -49,7 +49,8 @@ export function bakeAnimations(
     const targets = morphTargetsOf(meshes);
 
     const floatsPerFrame = (skeleton.bones.length + 1) * floatsPerMatrix;
-    const frameCounts = usedGroups.map((group) => Math.max(1, Math.round(group.getLength() * BAKE_FPS)) + 1);
+    const durations = usedGroups.map((group) => group.getLength());
+    const frameCounts = durations.map((duration) => Math.max(1, Math.round(duration * BAKE_FPS)) + 1);
     const totalFrames = frameCounts.reduce((total, frames) => total + frames, 0);
     const boneMatrices = new Float32Array(floatsPerFrame * totalFrames);
     const bakedClips = new Map<AnimationGroup, BakedClip>();
@@ -74,7 +75,7 @@ export function bakeAnimations(
         }
 
         group.stop();
-        bakedClips.set(group, { startFrame, frameCount, duration: group.getLength(), morphWeights });
+        bakedClips.set(group, { startFrame, frameCount, duration: durations[index]!, morphWeights });
         startFrame += frameCount;
     });
 

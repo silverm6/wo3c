@@ -11,7 +11,7 @@ import { createBlobShadows } from '../../render/blob_shadows';
 import { createLighting } from '../../render/lighting';
 import { createRadialTexture } from '../../render/materials';
 import type { UnitLoader } from '../../render/unit_loader';
-import { createTerrain, roadTile, tilePatch, wildTile, type TileId } from '../../render/terrain';
+import { createTerrain, roadTile, tilePatch, wildTile, type TerrainCorner } from '../../render/terrain';
 import { createUnitViews, headingOf, type UnitPool, type UnitViews } from '../../render/unit_views';
 import { moveByVelocity, savePreviousPositions, type MovingEntity } from '../../sim/entities';
 import { createRng } from '../../sim/rng';
@@ -126,13 +126,14 @@ export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: Loa
     return { tick, render, dispose };
 }
 
-function tileAt(x: number, z: number): TileId {
+function cornerAt(x: number, z: number): TerrainCorner {
     const roadNearZ = -4;
     const roadFarZ = 8;
 
     const patch = tilePatch(x, z, TERRAIN_SEED);
+    const tile = z > roadNearZ && z < roadFarZ ? roadTile(patch) : wildTile(patch);
 
-    return z > roadNearZ && z < roadFarZ ? roadTile(patch) : wildTile(patch);
+    return { tile, height: 0 };
 }
 
 function createScenery(root: TransformNode) {
@@ -180,7 +181,7 @@ function createScenery(root: TransformNode) {
         tileSize,
         brightness: tileBrightness,
     });
-    terrain.generate({ seed: TERRAIN_SEED, tileAt });
+    terrain.generate({ seed: TERRAIN_SEED, cornerAt });
 
     function swayCamera(time: number) {
         camera.position.x = Math.sin(time * swaySpeed) * swayAmplitude;

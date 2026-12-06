@@ -11,7 +11,7 @@ import { createInstanceBatch } from '../../../render/instance_batch';
 import { createUnlitMaterial } from '../../../render/materials';
 import { createMissiles } from '../../../render/missiles';
 import { FLY_HEIGHT, ORB_POP_TIME } from '../../../rulebook/rules';
-import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '../../../sim/entities';
+import { definitionOf, type Enemy, type SquadGroup } from '../../../sim/entities';
 import type { Game } from '../../../sim/game';
 
 export const ORB_COLORS = { xp: new Color3(0.35, 0.85, 1), chest: new Color3(1, 0.8, 0.25) };
@@ -156,7 +156,7 @@ export function createBattleOverlays(root: TransformNode) {
             }
         }
 
-        const maxHp = groupMaxHp(group);
+        const maxHp = living * group.stats.hp;
         if (living === 0 || group.hp >= maxHp) {
             return;
         }

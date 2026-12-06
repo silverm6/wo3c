@@ -12,6 +12,7 @@ import {
     roadTile,
     tilePatch,
     wildTile,
+    type TerrainCorner,
     type TileId,
 } from '../../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
@@ -98,11 +99,16 @@ export async function createBattlefield(root: TransformNode) {
     function fitCameraToField() {
         const width = engine.getRenderWidth();
         const height = engine.getRenderHeight();
-        if (height === 0 || width / height === fittedAspect) {
+        if (height === 0) {
             return;
         }
 
-        fittedAspect = width / height;
+        const aspect = width / height;
+        if (aspect === fittedAspect) {
+            return;
+        }
+
+        fittedAspect = aspect;
         const sin = Math.sin(CAMERA_PITCH);
         const cos = Math.cos(CAMERA_PITCH);
         const tanVertical = Math.tan(cameraFov / 2);
@@ -116,11 +122,7 @@ export async function createBattlefield(root: TransformNode) {
     }
 
     function generate(seed: number) {
-        terrain.generate({
-            seed,
-            tileAt: (x, z) => tileAt(x, z, seed),
-            heightAt: (x, z) => groundHeightAt(x, z, seed),
-        });
+        terrain.generate({ seed, cornerAt: (x, z) => cornerAt(x, z, seed) });
         const placements = scatterProps(terrain.surfaceHeightAt, seed);
         props.place(placements);
     }
@@ -138,20 +140,27 @@ export async function createBattlefield(root: TransformNode) {
     return { groundHeightAt: terrain.surfaceHeightAt, generate, shake, update, setDaylight: lighting.apply, activate };
 }
 
-function groundHeightAt(x: number, z: number, seed: number) {
+function cornerAt(x: number, z: number, seed: number): TerrainCorner {
+    const rise = bankRise(x, z, seed);
+    const tile = tileAt(x, z, rise, seed);
+    const height = groundHeightAt(x, z, rise, seed);
+
+    return { tile, height };
+}
+
+function groundHeightAt(x: number, z: number, rise: number, seed: number) {
     const bankHeight = 1.3;
     const hillSize = 8;
     const hillHeight = 2.2;
 
     const hill = patchNoise(x / hillSize, z / hillSize, seed + 2);
-    const rise = bankRise(x, z, seed);
 
     return rise * bankHeight + rise * rise * hill * hillHeight;
 }
 
 // Dirt in the lane (rough dirt in some patches), dirt-grass at the foot of the bank, rock or dirt-grass on the slope,
 // and grass, dark grass or rock on top.
-function tileAt(x: number, z: number, seed: number): TileId {
+function tileAt(x: number, z: number, rise: number, seed: number): TileId {
     const bankTopAbove = 0.8;
     const bankRockAbove = 0.48;
 
@@ -160,7 +169,6 @@ function tileAt(x: number, z: number, seed: number): TileId {
         return roadTile(patch);
     }
 
-    const rise = bankRise(x, z, seed);
     if (rise < BANK_FOOT_BELOW) {
         return 'dirtGrass';
     }

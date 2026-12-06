@@ -69,24 +69,30 @@ export function CardPicker(props: CardPickerProps) {
 
 function cardFace(card: Card): CardFace {
     switch (card.kind) {
-        case 'train':
+        case 'train': {
+            const { name, perkItemNames } = SQUAD_UNITS[card.unit];
+
             return {
-                category: SQUAD_UNITS[card.unit].name,
-                title: SQUAD_UNITS[card.unit].perkItemNames[card.perk]!,
+                category: name,
+                title: perkItemNames[card.perk]!,
                 effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
                 icon: perkIcon(card.unit, card.perk),
                 statGlyph: card.perk,
             };
-        case 'globalUpgrade':
+        }
+        case 'globalUpgrade': {
+            const { name, stat } = GLOBAL_UPGRADES[card.upgrade];
+
             return {
                 category: 'Global',
-                title: GLOBAL_UPGRADES[card.upgrade].name,
+                title: name,
                 effect: describeGlobalUpgrade(card.upgrade, card.amount),
                 rarity: card.rarity.id,
                 icon: globalUpgradeIcon(card.upgrade),
-                statGlyph: GLOBAL_UPGRADES[card.upgrade].stat,
+                statGlyph: stat,
             };
+        }
         case 'heal':
             return {
                 category: 'Rest',

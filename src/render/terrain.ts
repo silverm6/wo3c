@@ -8,10 +8,14 @@ import { Clamp, Lerp, SmoothStep } from '@babylonjs/core/Maths/math.scalar.funct
 import atlas from '../../assets/terrain/atlas.json';
 import atlasUrl from '../../assets/terrain/atlas.webp?url';
 
-export interface TerrainLayout {
+export interface TerrainCorner {
+    tile: TileId;
+    height: number;
+}
+
+interface TerrainLayout {
     seed: number;
-    tileAt: (x: number, z: number) => TileId;
-    heightAt?: (x: number, z: number) => number;
+    cornerAt: (x: number, z: number) => TerrainCorner;
 }
 
 interface TerrainOptions {
@@ -127,14 +131,15 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
     // Every tile corner gets a ground type and a height. Each tile is first drawn in the lowest ground type among its
     // corners; every other ground type at its corners is then drawn on top as a transition piece, shaped by which
     // corners have it.
-    function generate({ seed, tileAt, heightAt }: TerrainLayout) {
+    function generate({ seed, cornerAt }: TerrainLayout) {
         for (let row = 0; row <= rows; row++) {
             for (let column = 0; column <= columns; column++) {
                 const x = minX + column * tileSize;
                 const z = minZ + row * tileSize;
-                const tile = tileAt(x, z);
-                cornerLayers[row * cornersPerRow + column] = tileLayers.indexOf(tile);
-                cornerHeights[row * cornersPerRow + column] = heightAt?.(x, z) ?? 0;
+                const { tile, height } = cornerAt(x, z);
+                const cornerIndex = row * cornersPerRow + column;
+                cornerLayers[cornerIndex] = tileLayers.indexOf(tile);
+                cornerHeights[cornerIndex] = height;
             }
         }
 

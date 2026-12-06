@@ -3,7 +3,6 @@ import { SQUAD_UNIT_IDS, type FormationLine, type SquadUnitId } from '../ruleboo
 import type { Combat } from './combat';
 import {
     groupMaxHp,
-    healGroup,
     isRanged,
     type Emit,
     type ReinforcementSide,
@@ -12,6 +11,8 @@ import {
 } from './entities';
 import { layoutFormation } from './formation';
 import type { OwnedUnit, Progression } from './progression';
+
+const LINE_ORDER: { [Line in FormationLine]: number } = { front: 0, back: 1, rear: 2 };
 
 export function createSquad(progression: Progression, emit: Emit) {
     const members: SquadMember[] = [];
@@ -108,7 +109,8 @@ export function createSquad(progression: Progression, emit: Emit) {
     function regenerate(secondsSinceLastUpdate: number) {
         for (const group of groups) {
             const maxHp = groupMaxHp(group);
-            healGroup(group, maxHp * group.stats.regenRate * secondsSinceLastUpdate);
+            const regenerated = maxHp * group.stats.regenRate * secondsSinceLastUpdate;
+            group.hp = Math.min(maxHp, group.hp + regenerated);
         }
     }
 
@@ -210,10 +212,8 @@ function attackReach(member: SquadMember) {
 }
 
 function formationRank(member: SquadMember) {
-    const lineOrder: { [Line in FormationLine]: number } = { front: 0, back: 1, rear: 2 };
-
     return (
-        lineOrder[member.ownedUnit.definition.formationLine] * SQUAD_UNIT_IDS.length +
+        LINE_ORDER[member.ownedUnit.definition.formationLine] * SQUAD_UNIT_IDS.length +
         SQUAD_UNIT_IDS.indexOf(member.ownedUnit.id)
     );
 }

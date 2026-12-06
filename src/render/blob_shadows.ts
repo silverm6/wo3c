@@ -22,7 +22,8 @@ export function createBlobShadows(root: TransformNode) {
     const heightFade = 0.25;
     const shadowColor = Color3.Black();
     const lengthScaleRange = { min: 0.6, max: 2.4 };
-    const afternoonSlope = shadowSlope(AFTERNOON);
+    const afternoonHorizontal = Math.hypot(AFTERNOON.sunDirection.x, AFTERNOON.sunDirection.z);
+    const afternoonSlope = shadowSlope(afternoonHorizontal, AFTERNOON.sunDirection.y);
 
     const scene = root.getScene();
     const texture = createRadialTexture('blob-shadow', scene, texturePixels, [
@@ -56,11 +57,12 @@ export function createBlobShadows(root: TransformNode) {
     // Shadows point away from the sun and get longer as the sun gets lower.
     function followSun(daylight: Daylight) {
         const { sunDirection } = daylight;
-        const horizontal = Math.max(Math.hypot(sunDirection.x, sunDirection.z), Number.EPSILON);
-        sunX = sunDirection.x / horizontal;
-        sunZ = sunDirection.z / horizontal;
+        const horizontal = Math.hypot(sunDirection.x, sunDirection.z);
+        const safeHorizontal = Math.max(horizontal, Number.EPSILON);
+        sunX = sunDirection.x / safeHorizontal;
+        sunZ = sunDirection.z / safeHorizontal;
 
-        const slope = shadowSlope(daylight) / afternoonSlope;
+        const slope = shadowSlope(horizontal, sunDirection.y) / afternoonSlope;
         lengthScale = Clamp(slope, lengthScaleRange.min, lengthScaleRange.max);
 
         opacityScale = daylight.shadowOpacity;
@@ -89,6 +91,6 @@ export function createBlobShadows(root: TransformNode) {
     return { followSun, add, clear: batch.clear, flush: batch.flush };
 }
 
-function shadowSlope({ sunDirection }: Daylight) {
-    return Math.hypot(sunDirection.x, sunDirection.z) / Math.max(Math.abs(sunDirection.y), Number.EPSILON);
+function shadowSlope(horizontal: number, vertical: number) {
+    return horizontal / Math.max(Math.abs(vertical), Number.EPSILON);
 }

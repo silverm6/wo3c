@@ -126,6 +126,7 @@ export function createBattleScreen(
         const { paused } = game;
         scene.animationsEnabled = !paused;
         const frameTime = paused ? 0 : secondsSinceLastUpdate;
+        const shownInterpolation = paused ? 1 : interpolation;
         battlefield.update(frameTime);
 
         const daylight = timeOfDay.daylightAt(game.time);
@@ -133,12 +134,12 @@ export function createBattleScreen(
         blobShadows.followSun(daylight);
 
         blobShadows.clear();
-        unitViews.update(paused ? 1 : interpolation, frameTime);
-        wildlife.update(paused ? 1 : interpolation, frameTime);
+        unitViews.update(shownInterpolation, frameTime);
+        wildlife.update(shownInterpolation, frameTime);
         blobShadows.flush();
 
-        overlays.draw(game, paused ? 1 : interpolation);
-        reinforcementViews.draw(game, paused ? 1 : interpolation);
+        overlays.draw(game, shownInterpolation);
+        reinforcementViews.draw(game, shownInterpolation);
         eventEffects.update(frameTime);
     }
 
