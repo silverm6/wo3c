@@ -41,28 +41,37 @@ export function createEventEffects(options: EventEffectsOptions) {
     const enemyHeading = headingOf(0, -1);
     const enemyFlash = Color3.White();
     const squadFlash = new Color3(1, 0.25, 0.2);
+
     const enemyHitNumber: DamageNumberStyle = { size: 0.55, lifetime: 0.7, color: new Color3(1, 0.96, 0.82) };
     const critHitNumber: DamageNumberStyle = { size: 0.95, lifetime: 1, color: new Color3(1, 0.72, 0.15) };
     const squadHitNumber: DamageNumberStyle = { size: 0.45, lifetime: 0.6, color: new Color3(1, 0.35, 0.3) };
     const numberBaseY = 1.1;
     const numberYPerRadius = 2.2;
-    const critSparkColor = new Color3(1, 0.75, 0.3);
-    const enemyBurstColor = new Color3(1, 0.4, 0.15);
-    const bossBurstColor = new Color3(1, 0.55, 0.9);
-    const squadBurstColor = new Color3(0.5, 0.75, 1);
-    const levelUpColor = new Color3(1, 0.82, 0.3);
-    const lightningColor = new Color3(0.55, 0.8, 1);
-    const blastColor = new Color3(1, 0.5, 0.15);
-    const lightningY = 0.8;
+
     const ringY = 0.15;
-    const blastRingSpeedPerRadius = 4;
+
+    const critSparkColor = new Color3(1, 0.75, 0.3);
     const critSparks: BurstStyle = { count: 6, speed: 5, upwardSpeed: 4, size: 0.3, lifetime: 0.35 };
+
+    const enemyBurstColor = new Color3(1, 0.4, 0.15);
+    const squadBurstColor = new Color3(0.5, 0.75, 1);
     const squadDeathBurst: BurstStyle = { count: 14, speed: 4, upwardSpeed: 5, size: 0.4, lifetime: 0.6 };
+
+    const bossBurstColor = new Color3(1, 0.55, 0.9);
     const bossDeathBurst: BurstStyle = { count: 80, speed: 9, upwardSpeed: 9, size: 0.8, lifetime: 1.2 };
     const bossDeathRing: BurstStyle = { count: 48, speed: 10, upwardSpeed: 0, size: 0.6, lifetime: 1, isRing: true };
+
+    const lightningColor = new Color3(0.55, 0.8, 1);
+    const lightningY = 0.8;
     const lightningSparks: BurstStyle = { count: 8, speed: 6, upwardSpeed: 3, size: 0.25, lifetime: 0.25 };
+
+    const blastColor = new Color3(1, 0.5, 0.15);
+    const blastRingSpeedPerRadius = 4;
+
+    const levelUpColor = new Color3(1, 0.82, 0.3);
     const levelUpFountain: BurstStyle = { count: 40, speed: 3, upwardSpeed: 11, size: 0.5, lifetime: 1 };
     const levelUpRing: BurstStyle = { count: 40, speed: 9, upwardSpeed: 0, size: 0.6, lifetime: 0.8, isRing: true };
+
     const reinforcementFountain: BurstStyle = { count: 50, speed: 6, upwardSpeed: 7, size: 0.45, lifetime: 0.8 };
     const reinforcementRing: BurstStyle = {
         count: 36,
@@ -72,8 +81,10 @@ export function createEventEffects(options: EventEffectsOptions) {
         lifetime: 0.7,
         isRing: true,
     };
+
     const pickupGlowDuration = 0.2;
     const pickupGlowSize = 0.5;
+
     const shakeCrit = 0.06;
     const shakeDeath = 0.05;
     const shakeSquadDeath = 0.3;
