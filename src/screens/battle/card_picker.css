@@ -151,19 +151,6 @@
     color: var(--gold);
 }
 
-.card-current {
-    font-size: 15px;
-    line-height: 1.25;
-    color: var(--gold-hi);
-    opacity: 0;
-    transition: opacity 0.15s ease-out;
-}
-
-.card:hover .card-current,
-.card:focus-visible .card-current {
-    opacity: 0.75;
-}
-
 .card-rarity {
     margin-top: auto;
     padding-top: 10px;
@@ -205,9 +192,5 @@
 
     .card-effect {
         font-size: 13px;
-    }
-
-    .card-current {
-        font-size: 11px;
     }
 }

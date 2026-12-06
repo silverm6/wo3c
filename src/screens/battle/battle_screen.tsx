@@ -56,15 +56,7 @@ export function createBattleScreen(
     const unmount = mountUi(uiRoot, () => (
         <>
             <BattleHud status={status} />
-            <Show when={offeredCards()}>
-                {(cards) => (
-                    <CardPicker
-                        cards={cards()}
-                        currentBonus={game.progression.currentBonus}
-                        onChoose={game.chooseCard}
-                    />
-                )}
-            </Show>
+            <Show when={offeredCards()}>{(cards) => <CardPicker cards={cards()} onChoose={game.chooseCard} />}</Show>
             <Show when={pauseOpen()}>
                 <PauseMenu onResume={() => setPaused(false)} onRestart={onRestart} onExit={onExit} />
             </Show>

@@ -10,7 +10,6 @@ import type { Card } from '../../sim/progression';
 
 interface CardPickerProps {
     cards: Card[];
-    currentBonus: (card: Card) => number;
     onChoose: (index: number) => void;
 }
 
@@ -18,7 +17,6 @@ interface CardFace {
     category: string;
     title: string;
     effect: string;
-    current: string | undefined;
     rarity: Rarity['id'];
     icon: string;
     statGlyph: StatId | undefined;
@@ -31,8 +29,7 @@ export function CardPicker(props: CardPickerProps) {
             <div class="card-row">
                 <For each={props.cards}>
                     {(card, index) => {
-                        const bonus = props.currentBonus(card);
-                        const face = cardFace(card, bonus);
+                        const face = cardFace(card);
 
                         function choose() {
                             const position = index();
@@ -49,7 +46,7 @@ export function CardPicker(props: CardPickerProps) {
                             >
                                 <span class="card-kind">{face.category}</span>
                                 <span class="card-art">
-                                    <img class="card-icon" src={face.icon} alt="" draggable={false} />
+                                    <img class="card-icon" src={face.icon} draggable={false} />
                                     <Show when={face.statGlyph}>
                                         {(glyph) => (
                                             <span class="card-badge">
@@ -60,9 +57,6 @@ export function CardPicker(props: CardPickerProps) {
                                 </span>
                                 <span class="card-title">{face.title}</span>
                                 <span class="card-effect">{face.effect}</span>
-                                <Show when={face.current}>
-                                    {(current) => <span class="card-current">Current: {current()}</span>}
-                                </Show>
                                 <span class="card-rarity">{face.rarity}</span>
                             </button>
                         );
@@ -73,14 +67,13 @@ export function CardPicker(props: CardPickerProps) {
     );
 }
 
-function cardFace(card: Card, bonus: number): CardFace {
+function cardFace(card: Card): CardFace {
     switch (card.kind) {
         case 'train':
             return {
                 category: SQUAD_UNITS[card.unit].name,
                 title: SQUAD_UNITS[card.unit].perkItemNames[card.perk]!,
                 effect: describeStat(card.perk, card.amount),
-                current: describeStat(card.perk, bonus),
                 rarity: card.rarity.id,
                 icon: perkIcon(card.unit, card.perk),
                 statGlyph: card.perk,
@@ -90,7 +83,6 @@ function cardFace(card: Card, bonus: number): CardFace {
                 category: 'Global',
                 title: GLOBAL_UPGRADES[card.upgrade].name,
                 effect: describeGlobalUpgrade(card.upgrade, card.amount),
-                current: describeGlobalUpgrade(card.upgrade, bonus),
                 rarity: card.rarity.id,
                 icon: globalUpgradeIcon(card.upgrade),
                 statGlyph: GLOBAL_UPGRADES[card.upgrade].stat,
@@ -100,7 +92,6 @@ function cardFace(card: Card, bonus: number): CardFace {
                 category: 'Rest',
                 title: 'Heal',
                 effect: 'Restores the squad',
-                current: undefined,
                 rarity: 'common',
                 icon: HEAL_ICON,
                 statGlyph: undefined,

@@ -25,11 +25,6 @@ import {
 } from '../rulebook/upgrades';
 import type { Rng } from './rng';
 
-export type Card =
-    | { kind: 'train'; unit: SquadUnitId; perk: UnitPerk; amount: number; rarity: Rarity }
-    | { kind: 'globalUpgrade'; upgrade: GlobalUpgradeId; amount: number; rarity: Rarity }
-    | { kind: 'heal' };
-
 export interface OwnedUnit {
     id: SquadUnitId;
     definition: SquadUnitDefinition;
@@ -49,6 +44,11 @@ interface CardOption {
     weight: number;
     make: () => Card;
 }
+
+export type Card =
+    | { kind: 'train'; unit: SquadUnitId; perk: UnitPerk; amount: number; rarity: Rarity }
+    | { kind: 'globalUpgrade'; upgrade: GlobalUpgradeId; amount: number; rarity: Rarity }
+    | { kind: 'heal' };
 
 export type Progression = ReturnType<typeof createProgression>;
 
@@ -86,6 +86,8 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return total;
     }
 
+    // The unit's own perk bonus for the stat plus every global upgrade for it. Ranged-only upgrades don't count for
+    // melee units.
     function unitBonus(owned: OwnedUnit, stat: StatId) {
         const isRanged = owned.definition.attack === 'ranged';
         let total = owned.perkBonus[stat] ?? 0;
@@ -99,6 +101,9 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return total;
     }
 
+    // Attack speed bonus shortens the cooldown, with diminishing returns (attackRateMultiplier). hp, damage, range and
+    // splash radius go up by the bonus as a percentage; the stats in ADDED_STATS get the bonus added as it is. Stats in
+    // STAT_CAPS are then capped.
     function unitStats(owned: OwnedUnit) {
         const base = owned.definition.stats;
         const attackSpeedBonus = unitBonus(owned, 'attackSpeed');
@@ -118,23 +123,12 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return stats;
     }
 
-    function currentBonus(card: Card) {
-        switch (card.kind) {
-            case 'train': {
-                const owned = ownedUnit(card.unit)!;
-                return unitBonus(owned, card.perk);
-            }
-            case 'globalUpgrade':
-                return ownedGlobalUpgrade(card.upgrade)?.bonus ?? 0;
-            case 'heal':
-                return 0;
-        }
-    }
-
     function rollRarity() {
         return rng.pickWeighted(RARITIES, (rarity) => rarity.weight);
     }
 
+    // Picks a random perk of the unit. Its amount is the perk's base amount, scaled up by the rarity's power and the
+    // unit's perkPower.
     function trainCard({ id: unit, definition }: OwnedUnit): Card {
         const perk = rng.pick(definition.perks);
         const rarity = rollRarity();
@@ -144,12 +138,16 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return { kind: 'train', unit, perk, amount, rarity };
     }
 
+    // Its amount is the upgrade's base amount, scaled up by the rarity's power.
     function globalUpgradeCard(upgrade: GlobalUpgradeId): Card {
         const rarity = rollRarity();
 
         return { kind: 'globalUpgrade', upgrade, amount: GLOBAL_UPGRADES[upgrade].amount * rarity.power, rarity };
     }
 
+    // One train card for each unit below level 8, and one card for each global upgrade below level 5. All have weight 1
+    // except mechanic upgrades, which have 0.13. Splash radius upgrades are left out while no unit has splash, and
+    // ranged-only upgrades while no unit is ranged.
     function possibleCards() {
         const list: CardOption[] = [];
         for (const owned of units) {
@@ -175,6 +173,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return list;
     }
 
+    // Draws up to 3 different cards by weight. If there are none left, offers a single heal card.
     function dealCards(): Card[] {
         const remaining = possibleCards();
         const cards: Card[] = [];
@@ -247,6 +246,8 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         }
     }
 
+    // XP gained goes up by the XP bonus. Each time it fills the level's threshold, the rest carries over, the level
+    // goes up and one pick is added.
     function addXp(amount: number) {
         xp += amount * (1 + globalBonus('xp'));
         while (xp >= xpToLevelUp(level)) {
@@ -298,7 +299,6 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         ownedUnit,
         unitStats,
         globalBonus,
-        currentBonus,
         enlist,
         addXp,
         grantPicks,

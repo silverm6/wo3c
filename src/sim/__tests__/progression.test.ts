@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_ATTACK_SPEED_BONUS, attackRateMultiplier } from '../../rulebook/combat';
 import { SQUAD_UNITS } from '../../rulebook/squad';
-import { GLOBAL_UPGRADES, PERKS, RARITIES, UNIT_MAX_LEVEL, xpToLevelUp } from '../../rulebook/upgrades';
+import { GLOBAL_UPGRADES, PERKS, UNIT_MAX_LEVEL, xpToLevelUp } from '../../rulebook/upgrades';
 import { createProgression, type Card } from '../progression';
 import { createRng } from '../rng';
 
@@ -61,24 +61,6 @@ describe('createProgression', () => {
         progression.addXp(2);
 
         expect(progression.xp).toBeCloseTo(3);
-    });
-
-    it('reports the current total bonus a card would add to', () => {
-        const rng = createRng(1);
-        const progression = createProgression(rng, { archers: 2 });
-        const rarity = RARITIES[0];
-        const drums: Card = { kind: 'globalUpgrade', upgrade: 'drums', amount: 0.05, rarity };
-        const archerDamage: Card = { kind: 'train', unit: 'archers', perk: 'damage', amount: 0.15, rarity };
-
-        expect(progression.currentBonus(drums)).toBe(0);
-        expect(progression.currentBonus(archerDamage)).toBe(0);
-
-        progression.globalUpgrades.push({ id: 'drums', definition: GLOBAL_UPGRADES.drums, level: 2, bonus: 0.1 });
-        progression.units[0]!.perkBonus.damage = 0.3;
-
-        expect(progression.currentBonus(drums)).toBeCloseTo(0.1);
-        expect(progression.currentBonus(archerDamage)).toBeCloseTo(0.4);
-        expect(progression.currentBonus({ kind: 'heal' })).toBe(0);
     });
 
     it('never offers the same subject twice in one choice', () => {
