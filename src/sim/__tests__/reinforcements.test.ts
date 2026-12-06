@@ -3,7 +3,6 @@ import {
     REINFORCEMENT_FIRST_AT,
     REINFORCEMENT_INTERVAL,
     REINFORCEMENT_SPEED,
-    MAX_SQUAD_TROOPS,
     reinforcementSize,
 } from '../../rulebook/reinforcements';
 import { SQUAD_UNITS } from '../../rulebook/squad';
@@ -59,7 +58,9 @@ describe('createReinforcements', () => {
         for (const seed of [1, 2, 3, 4, 5]) {
             const rng = createRng(seed);
             const progression = createProgression(rng, { giants: 1 });
-            const reinforcements = createReinforcements(rng, progression, (event) => events.push(event));
+            const reinforcements = createReinforcements(rng, progression, progression.enlist, (event) =>
+                events.push(event),
+            );
             for (let n = 0; n < (60 * 20) / DT; n++) {
                 reinforcements.tick(DT, n % 2 === 0 ? 0 : 1);
             }
@@ -79,13 +80,52 @@ describe('createReinforcements', () => {
         expect(someComeInGroups).toBe(true);
     });
 
-    it('never grows the squad past its troop limit', () => {
+    it('keeps growing the squad with no troop limit', () => {
         const { progression, run } = setup();
 
         run(60 * 20, 1);
 
-        expect(progression.totalTroops).toBeLessThanOrEqual(MAX_SQUAD_TROOPS);
-        expect(progression.totalTroops).toBeGreaterThan(MAX_SQUAD_TROOPS / 2);
+        expect(progression.totalTroops).toBeGreaterThan(40);
+    });
+
+    it('never offers ×2 for a unit type with no troops left', () => {
+        const offers: ReinforcementOffer[] = [];
+        for (const seed of [1, 2, 3, 4, 5]) {
+            const { progression, reinforcements } = setup(seed);
+            progression.enlist('footmen', 2);
+            const footmen = progression.ownedUnit('footmen')!;
+            for (let n = 0; n < (60 * 5) / DT; n++) {
+                footmen.troops = 0;
+                reinforcements.tick(DT, 0);
+                const spawned = reinforcements.reinforcements[0]?.sides ?? [];
+                offers.push(...spawned);
+            }
+        }
+
+        const footmenDoubled = offers.some((offer) => offer.unit === 'footmen' && offer.kind === 'multiply');
+        const footmenAdded = offers.some((offer) => offer.unit === 'footmen' && offer.kind === 'add');
+
+        expect(footmenAdded).toBe(true);
+        expect(footmenDoubled).toBe(false);
+    });
+
+    it('offers ×2 less often than adding troops', () => {
+        const offers: ReinforcementOffer[] = [];
+        for (const seed of [1, 2, 3, 4, 5]) {
+            const { events, run } = setup(seed);
+            run(60 * 10, 0);
+            for (const event of events) {
+                if (event.kind === 'passedReinforcement') {
+                    offers.push(...event.reinforcement.sides);
+                }
+            }
+        }
+
+        const multiplies = offers.filter((offer) => offer.kind === 'multiply').length;
+        const adds = offers.filter((offer) => offer.kind === 'add').length;
+
+        expect(multiplies).toBeGreaterThan(0);
+        expect(multiplies * 2).toBeLessThan(adds);
     });
 });
 
@@ -145,7 +185,7 @@ function setup(seed = 1) {
     const rng = createRng(seed);
     const progression = createProgression(rng, { archers: 3 });
     const events: SimEvent[] = [];
-    const reinforcements = createReinforcements(rng, progression, (event) => events.push(event));
+    const reinforcements = createReinforcements(rng, progression, progression.enlist, (event) => events.push(event));
 
     function run(seconds: number, side: ReinforcementSide) {
         for (let n = 0; n < seconds / DT; n++) {

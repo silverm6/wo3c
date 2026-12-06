@@ -1,16 +1,17 @@
 import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '../rulebook/rules';
-import { SQUAD_UNIT_IDS, type FormationLine } from '../rulebook/squad';
+import { SQUAD_UNIT_IDS, type FormationLine, type SquadUnitId } from '../rulebook/squad';
 import type { Combat } from './combat';
 import {
     groupMaxHp,
-    countLiving,
+    healGroup,
+    isRanged,
     type Emit,
     type ReinforcementSide,
     type SquadGroup,
     type SquadMember,
 } from './entities';
 import { layoutFormation } from './formation';
-import type { Progression } from './progression';
+import type { OwnedUnit, Progression } from './progression';
 
 export function createSquad(progression: Progression, emit: Emit) {
     const members: SquadMember[] = [];
@@ -21,79 +22,66 @@ export function createSquad(progression: Progression, emit: Emit) {
     let halfWidth = 0;
     let depth = 0;
 
-    syncWithProgression();
+    for (const ownedUnit of progression.units) {
+        spawnTroops(ownedUnit, ownedUnit.troops);
+    }
+    arrangeFormation();
 
-    // Gives every troop the latest stats. When HP per troop changes, the group keeps the same health percentage.
-    // Missing troops are added at full HP, then the formation is rebuilt.
-    function syncWithProgression() {
-        for (const ownedUnit of progression.units) {
-            const stats = progression.unitStats(ownedUnit);
-            const group = findOrCreateGroup(ownedUnit, stats.hp);
-
-            group.hp *= stats.hp / group.hpPerTroop;
-            group.hpPerTroop = stats.hp;
-            for (const member of group.members) {
-                member.stats = stats;
-            }
-
-            for (let troops = group.members.length; troops < ownedUnit.troops; troops++) {
-                const member: SquadMember = {
-                    kind: 'squad',
-                    ownedUnit,
-                    group,
-                    stats,
-                    x,
-                    z: SQUAD_Z,
-                    previousX: x,
-                    previousZ: SQUAD_Z,
-                    velocityX: 0,
-                    velocityZ: 0,
-                    alive: true,
-                    cooldownLeft: 0,
-                    pendingStrike: undefined,
-                    slotX: 0,
-                    slotZ: 0,
-                    frontRow: false,
-                };
-                members.push(member);
-                group.members.push(member);
-                group.hp += stats.hp;
-                emit({ kind: 'spawned', unit: member });
-            }
-        }
-
+    function enlist(id: SquadUnitId, count: number) {
+        const ownedUnit = progression.enlist(id, count);
+        spawnTroops(ownedUnit, count);
         arrangeFormation();
     }
 
-    function findOrCreateGroup(ownedUnit: SquadGroup['ownedUnit'], hpPerTroop: number) {
+    // Troops of a group all share its stats object, so updating it in place updates every troop. When HP per troop
+    // changes, the group keeps the same health percentage.
+    function refreshStats() {
+        for (const group of groups) {
+            const stats = progression.unitStats(group.ownedUnit);
+            group.hp *= stats.hp / group.stats.hp;
+            Object.assign(group.stats, stats);
+        }
+    }
+
+    function spawnTroops(ownedUnit: OwnedUnit, count: number) {
+        const group = findOrCreateGroup(ownedUnit);
+
+        for (let spawned = 0; spawned < count; spawned++) {
+            const member: SquadMember = {
+                kind: 'squad',
+                ownedUnit,
+                group,
+                stats: group.stats,
+                x,
+                z: SQUAD_Z,
+                previousX: x,
+                previousZ: SQUAD_Z,
+                velocityX: 0,
+                velocityZ: 0,
+                alive: true,
+                cooldownLeft: 0,
+                pendingStrike: undefined,
+                slotX: 0,
+                slotZ: 0,
+                frontRow: false,
+            };
+
+            members.push(member);
+            group.members.push(member);
+            group.hp += group.stats.hp;
+            emit({ kind: 'spawned', unit: member });
+        }
+    }
+
+    function findOrCreateGroup(ownedUnit: OwnedUnit) {
         let group = groups.find((candidate) => candidate.ownedUnit === ownedUnit);
         if (group === undefined) {
-            group = { ownedUnit, members: [], hpPerTroop, hp: 0 };
+            const stats = progression.unitStats(ownedUnit);
+            group = { ownedUnit, members: [], stats, hp: 0 };
             groups.push(group);
         }
 
         return group;
-    }
-
-    // Troops are sorted front line first, then back line, then rear, and by unit type within each. The front row can be
-    // as wide as the whole field; the rows behind it are narrower.
-    function arrangeFormation() {
-        const membersByRank = members.toSorted((first, second) => formationRank(first) - formationRank(second));
-        const troops = membersByRank.map((member) => ({
-            radius: member.stats.radius,
-            line: member.ownedUnit.definition.formationLine,
-        }));
-        const formation = layoutFormation(troops, FORMATION_WIDTH, FIELD_HALF_WIDTH * 2);
-
-        membersByRank.forEach((member, index) => {
-            const slot = formation.slots[index]!;
-            member.slotX = slot.x;
-            member.slotZ = slot.z;
-            member.frontRow = slot.frontRow;
-        });
-
-        halfWidth = formation.halfWidth;
-        depth = formation.depth;
     }
 
     // The squad moves sideways as steered, without its widest row leaving the field. Each troop walks to its spot in
@@ -119,9 +107,8 @@ export function createSquad(progression: Progression, emit: Emit) {
     // Each group heals a share of its max HP every second, set by its regen rate.
     function regenerate(secondsSinceLastUpdate: number) {
         for (const group of groups) {
-            const regenRate = group.members[0]?.stats.regenRate ?? 0;
             const maxHp = groupMaxHp(group);
-            group.hp = Math.min(maxHp, group.hp + maxHp * regenRate * secondsSinceLastUpdate);
+            healGroup(group, maxHp * group.stats.regenRate * secondsSinceLastUpdate);
         }
     }
 
@@ -159,9 +146,30 @@ export function createSquad(progression: Progression, emit: Emit) {
         }
     }
 
+    // Troops are sorted front line first, then back line, then rear, and by unit type within each. The front row can be
+    // as wide as the whole field; the rows behind it are narrower.
+    function arrangeFormation() {
+        const membersByRank = members.toSorted((first, second) => formationRank(first) - formationRank(second));
+        const troops = membersByRank.map((member) => ({
+            radius: member.stats.radius,
+            line: member.ownedUnit.definition.formationLine,
+        }));
+        const formation = layoutFormation(troops, FORMATION_WIDTH, FIELD_HALF_WIDTH * 2);
+
+        membersByRank.forEach((member, index) => {
+            const slot = formation.slots[index]!;
+            member.slotX = slot.x;
+            member.slotZ = slot.z;
+            member.frontRow = slot.frontRow;
+        });
+
+        halfWidth = formation.halfWidth;
+        depth = formation.depth;
+    }
+
     function healFully() {
         for (const group of groups) {
-            group.hp = countLiving(group) * group.hpPerTroop;
+            group.hp = groupMaxHp(group);
         }
     }
 
@@ -184,7 +192,8 @@ export function createSquad(progression: Progression, emit: Emit) {
                 lastSteerDirection = direction;
             }
         },
-        syncWithProgression,
+        enlist,
+        refreshStats,
         moveTowardFormation,
         regenerate,
         attackNearestEnemies,
@@ -193,11 +202,11 @@ export function createSquad(progression: Progression, emit: Emit) {
     };
 }
 
-// Ranged troops get extra range equal to how far back in the formation they stand. Melee troops don't.
+// Ranged troops get extra range equal to how far back in the formation they stand.
 function attackReach(member: SquadMember) {
     const { range } = member.stats;
 
-    return member.ownedUnit.definition.attack === 'ranged' ? range - member.slotZ : range;
+    return isRanged(member) ? range - member.slotZ : range;
 }
 
 function formationRank(member: SquadMember) {

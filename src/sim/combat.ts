@@ -12,9 +12,10 @@ import { BOUNCE_FALLOFF, BOUNCE_RANGE, RETARGET_RANGE, SLOW_DURATION } from '../
 import { damageAfterArmor } from './damage';
 import {
     isAlive,
+    isRanged,
     MAX_UNIT_RADIUS,
     groupMaxHp,
-    healUnit,
+    healGroup,
     damageUnit,
     type Aim,
     type Emit,
@@ -32,19 +33,16 @@ export type Combat = ReturnType<typeof createCombat>;
 interface Projectile extends MovingEntity {
     source: Unit;
     crit: boolean;
-    straight: boolean;
     speed: number;
     alreadyHit: Unit[];
     aim: Aim;
     damage: number;
     timeToLive: number;
-    piercesLeft: number;
     bouncesLeft: number;
 }
 
 export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], emit: Emit) {
-    const projectileHitRadius = 0.25;
-    const homingProjectileLifetime = 10;
+    const projectileLifetime = 10;
     const maxSlow = 0.6;
 
     const grids = { squad: createSpatialGrid<Unit>(), enemy: createSpatialGrid<Unit>() };
@@ -60,17 +58,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
 
     function findTarget(unit: Unit, reach: number) {
         return closestFoe(unit, unit.x, unit.z, reach + unit.stats.radius);
-    }
-
-    // Keeps aiming at the target while it lives. If it died, units that seek new targets switch to the closest living
-    // foe near where it was.
-    function updateAim(source: Unit, aim: Aim, skip?: Unit[]) {
-        trackTarget(aim);
-
-        if (aim.target === undefined && source.stats.seeksNewTarget) {
-            aim.target = closestFoe(source, aim.x, aim.z, RETARGET_RANGE, skip);
-            trackTarget(aim);
-        }
     }
 
     // A critical hit doubles the damage. Squad units with frenzy deal more damage the more of their group's max HP is
@@ -119,12 +106,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         for (let index = projectiles.length - 1; index >= 0; index--) {
             const projectile = projectiles[index]!;
             projectile.timeToLive -= secondsSinceLastUpdate;
-            if (
-                projectile.timeToLive <= 0 ||
-                !(projectile.straight
-                    ? flyStraight(projectile, secondsSinceLastUpdate)
-                    : flyHoming(projectile, secondsSinceLastUpdate))
-            ) {
+            if (projectile.timeToLive <= 0 || !flyHoming(projectile, secondsSinceLastUpdate)) {
                 projectiles.splice(index, 1);
             }
         }
@@ -135,7 +117,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     function releaseStrike(source: Unit, strike: PendingStrike) {
         const { stats } = source;
         const { aim, damage, crit } = strike;
-        if (stats.projectileSpeed <= 0) {
+        if (!isRanged(source)) {
             hitWithSplash(source, damage, crit, aim.target, aim.x, aim.z);
             return;
         }
@@ -157,11 +139,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // Piercing projectiles fly straight and disappear once they've covered the unit's range. All others home in on the
-    // target.
     function launchProjectile(source: Unit, aim: Aim, damage: number, crit: boolean) {
         const { stats } = source;
-        const straight = stats.pierceCount > 0;
         const speed = stats.projectileSpeed;
 
         const deltaX = aim.x - source.x;
@@ -173,7 +152,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         projectiles.push({
             source,
             crit,
-            straight,
             speed,
             alreadyHit,
             aim,
@@ -184,39 +162,9 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
             velocityX: (deltaX / distance) * speed,
             velocityZ: (deltaZ / distance) * speed,
             damage,
-            timeToLive: straight ? (stats.range + stats.radius + MAX_UNIT_RADIUS) / speed : homingProjectileLifetime,
-            piercesLeft: stats.pierceCount,
+            timeToLive: projectileLifetime,
             bouncesLeft: stats.bounceCount,
         });
-    }
-
-    // Hits every living foe it passes through, each only once, until it has hit one more foe than its pierce count.
-    function flyStraight(projectile: Projectile, secondsSinceLastUpdate: number) {
-        projectile.x += projectile.velocityX * secondsSinceLastUpdate;
-        projectile.z += projectile.velocityZ * secondsSinceLastUpdate;
-
-        for (const candidate of foeGrid(projectile.source).findNear(
-            projectile.x,
-            projectile.z,
-            projectileHitRadius + MAX_UNIT_RADIUS,
-            nearbyScratch,
-        )) {
-            const touching =
-                Math.hypot(candidate.x - projectile.x, candidate.z - projectile.z) <=
-                candidate.stats.radius + projectileHitRadius;
-            if (!touching || !isAlive(candidate) || projectile.alreadyHit.includes(candidate)) {
-                continue;
-            }
-
-            hitWithSplash(projectile.source, projectile.damage, projectile.crit, candidate, candidate.x, candidate.z);
-            projectile.alreadyHit.push(candidate);
-            projectile.piercesLeft--;
-            if (projectile.piercesLeft < 0) {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     // Flies toward the target. If the target dies, it may switch to a new one it hasn't hit yet. On arrival it hits
@@ -251,6 +199,17 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         projectile.bouncesLeft--;
 
         return aim.target !== undefined;
+    }
+
+    // Keeps aiming at the target while it lives. If it died, units that seek new targets switch to the closest living
+    // foe near where it was.
+    function updateAim(source: Unit, aim: Aim, skip?: Unit[]) {
+        trackTarget(aim);
+
+        if (aim.target === undefined && source.stats.seeksNewTarget) {
+            aim.target = closestFoe(source, aim.x, aim.z, RETARGET_RANGE, skip);
+            trackTarget(aim);
+        }
     }
 
     // The main target takes full damage and can set off a lightning arc. With splash, every other foe touching the
@@ -290,26 +249,20 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         stealLife(source, primaryDealt + splashHealed);
     }
 
-    // Projectile block reduces ranged hits, then armor reduces what is left. Then come on-hit effects: execute, slow
-    // (only on enemies, capped, short, and replacing any earlier slow), thorns and death burst.
+    // Armor reduces the hit. Then come on-hit effects: execute, thorns, death burst and slow (only on enemies, capped,
+    // short, and replacing any earlier slow).
     function applyHit(attacker: Unit, target: Unit, rawDamage: number, crit: boolean) {
-        const blockedFraction = attacker.stats.projectileSpeed > 0 ? target.stats.projectileBlock : 0;
         const wasAlive = isAlive(target);
-        const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats) * (1 - blockedFraction);
+        const dealt = damageAfterArmor(rawDamage, attacker.stats, target.stats);
         damageUnit(target, dealt);
         const executed = canExecute(attacker, target) ? target.hp : 0;
         damageUnit(target, executed);
         const amount = dealt + executed;
 
-        const { slowOnHit } = attacker.stats;
-        if (slowOnHit > 0 && target.kind === 'enemy') {
-            target.slowAmount = Math.min(maxSlow, slowOnHit);
-            target.slowTimeLeft = SLOW_DURATION;
-        }
-
         emit({ kind: 'hit', target, attacker, amount, crit });
         reflectThorns(attacker, target, amount);
         blastIfSlain(attacker, target, wasAlive);
+        slowTarget(attacker, target);
 
         return amount;
     }
@@ -338,17 +291,42 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // Only melee attackers get hurt back, for a share of the damage they dealt, ignoring armor.
+    function slowTarget(attacker: Unit, target: Unit) {
+        const { slowOnHit } = attacker.stats;
+        if (slowOnHit > 0 && target.kind === 'enemy') {
+            target.slowAmount = Math.min(maxSlow, slowOnHit);
+            target.slowTimeLeft = SLOW_DURATION;
+        }
+    }
+
     function reflectThorns(attacker: Unit, target: Unit, amount: number) {
         const { thorns } = target.stats;
-        const meleeAttack = attacker.stats.projectileSpeed <= 0;
-        if (thorns > 0 && meleeAttack && isAlive(attacker)) {
+        if (thorns > 0 && !isRanged(attacker) && isAlive(attacker)) {
             dealBonusDamage(target, attacker, amount * thorns);
         }
     }
 
-    // If the killer has death burst, a kill explodes: every other foe nearby takes a share of the dead foe's max HP,
-    // ignoring armor. Kills from the blast can explode too.
+    // Distance counts to the foe's edge, not its center.
+    // `skip` holds foes that must not be picked even when closest: the main target for a multishot extra arrow,
+    // and the units a bouncing projectile has already hit.
+    function closestFoe(source: Unit, x: number, z: number, reach: number, skip?: Unit[]) {
+        let best: Unit | undefined;
+        let bestDistance = Infinity;
+
+        for (const candidate of foeGrid(source).findNear(x, z, reach + MAX_UNIT_RADIUS, nearbyScratch)) {
+            if (!isAlive(candidate) || skip?.includes(candidate) === true) {
+                continue;
+            }
+            const distance = Math.hypot(candidate.x - x, candidate.z - z);
+            if (distance - candidate.stats.radius <= reach && distance < bestDistance) {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
     function blastIfSlain(killer: Unit, target: Unit, wasAlive: boolean) {
         const { deathBurst } = killer.stats;
         if (deathBurst <= 0 || !wasAlive || isAlive(target)) {
@@ -375,27 +353,6 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         damageUnit(target, amount);
         emit({ kind: 'hit', target, attacker: source, amount, crit: false });
         blastIfSlain(source, target, wasAlive);
-    }
-
-    // Distance counts to the foe's edge, not its center.
-    // `skip` holds foes that must not be picked even when closest: the main target for a multishot extra arrow,
-    // and the units a bouncing or homing projectile has already hit.
-    function closestFoe(source: Unit, x: number, z: number, reach: number, skip?: Unit[]) {
-        let best: Unit | undefined;
-        let bestDistance = Infinity;
-
-        for (const candidate of foeGrid(source).findNear(x, z, reach + MAX_UNIT_RADIUS, nearbyScratch)) {
-            if (!isAlive(candidate) || skip?.includes(candidate) === true) {
-                continue;
-            }
-            const distance = Math.hypot(candidate.x - x, candidate.z - z);
-            if (distance - candidate.stats.radius <= reach && distance < bestDistance) {
-                best = candidate;
-                bestDistance = distance;
-            }
-        }
-
-        return best;
     }
 
     function foeGrid(unit: Unit) {
@@ -431,13 +388,12 @@ export function trackTarget(aim: Aim) {
 function missingHealthShare(member: SquadMember) {
     const maxHp = groupMaxHp(member.group);
 
-    return maxHp > 0 ? 1 - member.group.hp / maxHp : 0;
+    return 1 - member.group.hp / maxHp;
 }
 
 function stealLife(attacker: Unit, dealt: number) {
-    const { lifesteal } = attacker.stats;
-    if (lifesteal > 0 && dealt > 0 && isAlive(attacker)) {
-        healUnit(attacker, dealt * lifesteal);
+    if (attacker.kind === 'squad' && attacker.alive) {
+        healGroup(attacker.group, dealt * attacker.stats.lifesteal);
     }
 }
 

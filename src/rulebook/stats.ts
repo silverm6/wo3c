@@ -50,10 +50,7 @@ export const ADDED_STATS = [
 ] as const satisfies readonly UnitStatId[];
 
 export const STAT_CAPS: { [Key in NumericStat]?: number } = {
-    chainChance: 1,
-    multishotChance: 1,
     executeThreshold: 0.25,
-    projectileBlock: 0.8,
 };
 
 export function describeStat(stat: StatId, amount: number) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupMaxHp, countLiving, healUnit, damageUnit } from '../entities';
+import { groupMaxHp, countLiving, healGroup, damageUnit } from '../entities';
 import { createProgression } from '../progression';
 import { createRng } from '../rng';
 import { createSquad } from '../squad';
@@ -57,7 +57,7 @@ describe('pooled squad health', () => {
         const { group, troopHp } = archers();
 
         damageUnit(group.members[0]!, troopHp);
-        healUnit(group.members[1]!, troopHp * 5);
+        healGroup(group, troopHp * 5);
         const living = countLiving(group);
 
         expect(living).toBe(2);
@@ -68,12 +68,27 @@ describe('pooled squad health', () => {
         const { squad, group, troopHp } = archers();
 
         damageUnit(group.members[0]!, troopHp * 0.5);
-        group.ownedUnit.troops += 3;
-        squad.syncWithProgression();
+        squad.enlist('archers', 3);
         const living = countLiving(group);
 
         expect(living).toBe(6);
+        expect(group.ownedUnit.troops).toBe(6);
         expect(group.hp).toBeCloseTo(5.5 * troopHp);
+    });
+
+    it('gives every troop the trained stats and keeps the health percentage', () => {
+        const { squad, group, troopHp } = archers();
+        damageUnit(group.members[0]!, troopHp * 0.5);
+        const fractionBefore = group.hp / groupMaxHp(group);
+
+        group.ownedUnit.perkBonus.hp = 1;
+        squad.refreshStats();
+
+        const allShareStats = group.members.every((member) => member.stats === group.stats);
+
+        expect(group.stats.hp).toBeCloseTo(2 * troopHp);
+        expect(allShareStats).toBe(true);
+        expect(group.hp / groupMaxHp(group)).toBeCloseTo(fractionBefore);
     });
 });
 
@@ -83,5 +98,5 @@ function archers() {
     const squad = createSquad(progression, () => {});
     const group = squad.groups[0]!;
 
-    return { squad, group, troopHp: group.hpPerTroop };
+    return { squad, group, troopHp: group.stats.hp };
 }

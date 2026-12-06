@@ -6,7 +6,6 @@ import {
     effectiveSwingTime,
 } from '../../rulebook/combat';
 import { enemyScaling } from '../../rulebook/difficulty';
-import { MAX_SQUAD_TROOPS } from '../../rulebook/reinforcements';
 import { ENEMIES } from '../../rulebook/enemies';
 import {
     BOUNCE_FALLOFF,
@@ -139,8 +138,7 @@ describe('updateAim', () => {
 describe('createCombat', () => {
     it('lets ranged units in the back rows reach enemies at the line', () => {
         const { progression, squad, horde, combat, march } = setup('archers');
-        progression.enlist('archers', MAX_SQUAD_TROOPS - progression.totalTroops);
-        squad.syncWithProgression();
+        squad.enlist('archers', 40 - progression.totalTroops);
         march(3);
         horde.spawn('abomination', 0, SQUAD_Z + 1, EASY_SCALING, 1);
 
@@ -357,26 +355,6 @@ describe('createCombat', () => {
 
         expect(hits).toHaveLength(0);
         expect(combat.projectiles).toHaveLength(0);
-    });
-
-    it('hits each enemy once with a pass-through projectile', () => {
-        const { member, horde, combat, hits, fly } = setup('archers');
-        member.stats = { ...member.stats, pierceCount: 5 };
-        for (const z of [2, 2.4, 2.8, 3.2]) {
-            horde.spawn('abomination', 0, z, EASY_SCALING, 1);
-        }
-
-        combat.rebuildGrids();
-        combat.startAttack(member, horde.enemies[0]!);
-        fly(1);
-
-        expect(hits).toHaveLength(4);
-
-        const hitUnits = hits.map((event) => event.target);
-        const uniqueHitUnits = new Set(hitUnits);
-        const enemies = new Set(horde.enemies);
-
-        expect(uniqueHitUnits).toEqual(enemies);
     });
 
     it('bounces to fresh targets and weakens with each bounce', () => {

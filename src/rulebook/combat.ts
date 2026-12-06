@@ -13,7 +13,6 @@ export interface CombatStats {
     projectileSpeed: number;
     splashRadius: number;
     splashDamageRatio: number;
-    pierceCount: number;
     bounceCount: number;
     seeksNewTarget: boolean;
     critChance: number;
@@ -21,7 +20,6 @@ export interface CombatStats {
     lifesteal: number;
     slowOnHit: number;
     regenRate: number;
-    projectileBlock: number;
     chainChance: number;
     thorns: number;
     deathBurst: number;
@@ -65,6 +63,31 @@ export const CHAIN_RANGE = 2.5;
 export const DEATH_BURST_RADIUS = 1.6;
 export const MULTISHOT_RANGE = 3;
 
+export const DEFAULT_COMBAT_STATS = {
+    armor: 0,
+    swingTime: 0.8,
+    range: 0.5,
+    radius: 0.4,
+    moveSpeed: 1,
+    flying: false,
+    projectileSpeed: 0,
+    splashRadius: 0,
+    splashDamageRatio: 0,
+    bounceCount: 0,
+    seeksNewTarget: false,
+    critChance: 0,
+    armorPierce: 0,
+    lifesteal: 0,
+    slowOnHit: 0,
+    regenRate: 0,
+    chainChance: 0,
+    thorns: 0,
+    deathBurst: 0,
+    executeThreshold: 0,
+    multishotChance: 0,
+    frenzy: 0,
+} satisfies Partial<CombatStats>;
+
 // Diminishing returns: each bit of extra attack speed adds less than the bit before. +50% attack speed makes a unit
 // attack 1.375 times as often, +150% makes it 1.75 times, and no amount gets it to 2.5 times.
 export function attackRateMultiplier(attackSpeedBonus: number) {
@@ -79,34 +102,7 @@ export function effectiveSwingTime(stats: CombatStats) {
 }
 
 export function withCombatDefaults({ body, weapon: { attack, id, ...weaponStats }, hit }: UnitCombat) {
-    const defaultCombatStats = {
-        armor: 0,
-        swingTime: 0.8,
-        range: 0.5,
-        radius: 0.4,
-        moveSpeed: 1,
-        flying: false,
-        projectileSpeed: 0,
-        splashRadius: 0,
-        splashDamageRatio: 0,
-        pierceCount: 0,
-        bounceCount: 0,
-        seeksNewTarget: false,
-        critChance: 0,
-        armorPierce: 0,
-        lifesteal: 0,
-        slowOnHit: 0,
-        regenRate: 0,
-        projectileBlock: 0,
-        chainChance: 0,
-        thorns: 0,
-        deathBurst: 0,
-        executeThreshold: 0,
-        multishotChance: 0,
-        frenzy: 0,
-    } satisfies Partial<CombatStats>;
-
-    const stats: CombatStats = { ...defaultCombatStats, ...body, ...hit, ...weaponStats };
+    const stats: CombatStats = { ...DEFAULT_COMBAT_STATS, ...body, ...hit, ...weaponStats };
 
     return { attack, weapon: id, stats };
 }

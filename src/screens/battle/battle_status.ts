@@ -22,11 +22,10 @@ function readStatus(game: Game) {
     return {
         score: game.score,
         seconds: Math.floor(game.time),
-        kills: game.kills,
         level: progression.level,
         xp: progression.xp,
         xpNeeded: progression.xpToNextLevel,
-        units: progression.units.map(({ id, level, troops }) => ({ id, level, troops })),
+        troops: progression.totalTroops,
         globalUpgrades: progression.globalUpgrades.map(({ id, level, bonus }) => ({ id, level, bonus })),
     };
 }

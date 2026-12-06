@@ -66,40 +66,6 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         }
     }
 
-    function ownedUnit(id: SquadUnitId) {
-        return units.find((owned) => owned.id === id);
-    }
-
-    function ownedGlobalUpgrade(id: GlobalUpgradeId) {
-        return globalUpgrades.find((owned) => owned.id === id);
-    }
-
-    function globalBonus(stat: StatId) {
-        let total = 0;
-        for (const owned of globalUpgrades) {
-            if (owned.definition.stat === stat) {
-                total += owned.bonus;
-            }
-        }
-
-        return total;
-    }
-
-    // The unit's own perk bonus for the stat plus every global upgrade for it. Ranged-only upgrades don't count for
-    // melee units.
-    function unitBonus(owned: OwnedUnit, stat: StatId) {
-        const isRanged = owned.definition.attack === 'ranged';
-        let total = owned.perkBonus[stat] ?? 0;
-        for (const upgrade of globalUpgrades) {
-            const { definition } = upgrade;
-            if (definition.stat === stat && (isRanged || definition.only !== 'ranged')) {
-                total += upgrade.bonus;
-            }
-        }
-
-        return total;
-    }
-
     // Attack speed shortens the time between attacks, with diminishing returns. Health, damage, range and splash radius
     // go up by their bonus as a percentage; other stats like armor and crit chance get the bonus added directly. Some
     // stats are then capped.
@@ -122,26 +88,111 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return stats;
     }
 
-    function rollRarity() {
-        return rng.pickWeighted(RARITIES, (rarity) => rarity.weight);
+    // The unit's own perk bonus for the stat plus every global upgrade for it. Ranged-only upgrades don't count for
+    // melee units.
+    function unitBonus(owned: OwnedUnit, stat: StatId) {
+        const isRanged = owned.definition.attack === 'ranged';
+        let total = owned.perkBonus[stat] ?? 0;
+        for (const upgrade of globalUpgrades) {
+            const { definition } = upgrade;
+            if (definition.stat === stat && (isRanged || definition.only !== 'ranged')) {
+                total += upgrade.bonus;
+            }
+        }
+
+        return total;
     }
 
-    // Picks a random perk of the unit. Its strength is the perk's base amount, raised by rarity and by how strongly
-    // that unit gains perks.
-    function trainCard({ id: unit, definition }: OwnedUnit): Card {
-        const perk = rng.pick(definition.perks);
-        const rarity = rollRarity();
+    function enlist(id: SquadUnitId, count: number) {
+        const owned = ownedUnit(id);
+        if (owned !== undefined) {
+            owned.troops += count;
+            return owned;
+        }
 
-        const amount = PERKS[perk].amount * rarity.power * definition.perkPower;
+        const recruited: OwnedUnit = {
+            id,
+            definition: SQUAD_UNITS[id],
+            level: 1,
+            troops: count,
+            perkBonus: {},
+        };
+        units.push(recruited);
 
-        return { kind: 'train', unit, perk, amount, rarity };
+        return recruited;
     }
 
-    // Its strength is the upgrade's base amount, raised by rarity.
-    function globalUpgradeCard(upgrade: GlobalUpgradeId): Card {
-        const rarity = rollRarity();
+    function countTroops() {
+        let total = 0;
+        for (const owned of units) {
+            total += owned.troops;
+        }
 
-        return { kind: 'globalUpgrade', upgrade, amount: GLOBAL_UPGRADES[upgrade].amount * rarity.power, rarity };
+        return total;
+    }
+
+    // XP gained goes up by the XP bonus. Each time it fills the level's threshold, the rest carries over, the level
+    // goes up and one pick is added.
+    function addXp(amount: number) {
+        xp += amount * (1 + globalBonus('xp'));
+        while (xp >= xpToLevelUp(level)) {
+            xp -= xpToLevelUp(level);
+            level++;
+            pendingPicks++;
+        }
+
+        offerCardsIfPicksPending();
+    }
+
+    function globalBonus(stat: StatId) {
+        let total = 0;
+        for (const owned of globalUpgrades) {
+            if (owned.definition.stat === stat) {
+                total += owned.bonus;
+            }
+        }
+
+        return total;
+    }
+
+    function grantPicks(count: number) {
+        pendingPicks += count;
+        offerCardsIfPicksPending();
+    }
+
+    function chooseCard(index: number) {
+        const card = offeredCards?.[index];
+        if (card === undefined) {
+            return undefined;
+        }
+
+        applyCard(card);
+        pendingPicks--;
+        offeredCards = undefined;
+        offerCardsIfPicksPending();
+
+        return card;
+    }
+
+    function offerCardsIfPicksPending() {
+        if (offeredCards === undefined && pendingPicks > 0) {
+            offeredCards = dealCards();
+        }
+    }
+
+    // Picks up to 3 different cards, favouring the more likely ones. If none are left, offers a single heal card.
+    function dealCards(): Card[] {
+        const remaining = possibleCards();
+        const cards: Card[] = [];
+        while (cards.length < CARDS_PER_CHOICE && remaining.length > 0) {
+            const option = rng.pickWeighted(remaining, (candidate) => candidate.weight);
+            const optionIndex = remaining.indexOf(option);
+            remaining.splice(optionIndex, 1);
+            const card = option.make();
+            cards.push(card);
+        }
+
+        return cards.length > 0 ? cards : [{ kind: 'heal' }];
     }
 
     // One train card for each unit not at max level, and one card for each global upgrade not at max level. Upgrades
@@ -172,50 +223,26 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return list;
     }
 
-    // Picks up to 3 different cards, favouring the more likely ones. If none are left, offers a single heal card.
-    function dealCards(): Card[] {
-        const remaining = possibleCards();
-        const cards: Card[] = [];
-        while (cards.length < CARDS_PER_CHOICE && remaining.length > 0) {
-            const option = rng.pickWeighted(remaining, (candidate) => candidate.weight);
-            const optionIndex = remaining.indexOf(option);
-            remaining.splice(optionIndex, 1);
-            const card = option.make();
-            cards.push(card);
-        }
+    // Picks a random perk of the unit. Its strength is the perk's base amount, raised by rarity and by how strongly
+    // that unit gains perks.
+    function trainCard({ id: unit, definition }: OwnedUnit): Card {
+        const perk = rng.pick(definition.perks);
+        const rarity = rollRarity();
 
-        return cards.length > 0 ? cards : [{ kind: 'heal' }];
+        const amount = PERKS[perk].amount * rarity.power * definition.perkPower;
+
+        return { kind: 'train', unit, perk, amount, rarity };
     }
 
-    function offerCardsIfPicksPending() {
-        if (offeredCards === undefined && pendingPicks > 0) {
-            offeredCards = dealCards();
-        }
+    // Its strength is the upgrade's base amount, raised by rarity.
+    function globalUpgradeCard(upgrade: GlobalUpgradeId): Card {
+        const rarity = rollRarity();
+
+        return { kind: 'globalUpgrade', upgrade, amount: GLOBAL_UPGRADES[upgrade].amount * rarity.power, rarity };
     }
 
-    function enlist(id: SquadUnitId, count: number) {
-        const owned = ownedUnit(id);
-        if (owned !== undefined) {
-            owned.troops += count;
-            return;
-        }
-
-        units.push({
-            id,
-            definition: SQUAD_UNITS[id],
-            level: 1,
-            troops: count,
-            perkBonus: {},
-        });
-    }
-
-    function countTroops() {
-        let total = 0;
-        for (const owned of units) {
-            total += owned.troops;
-        }
-
-        return total;
+    function rollRarity() {
+        return rng.pickWeighted(RARITIES, (rarity) => rarity.weight);
     }
 
     function applyCard(card: Card) {
@@ -246,36 +273,12 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         }
     }
 
-    // XP gained goes up by the XP bonus. Each time it fills the level's threshold, the rest carries over, the level
-    // goes up and one pick is added.
-    function addXp(amount: number) {
-        xp += amount * (1 + globalBonus('xp'));
-        while (xp >= xpToLevelUp(level)) {
-            xp -= xpToLevelUp(level);
-            level++;
-            pendingPicks++;
-        }
-
-        offerCardsIfPicksPending();
+    function ownedUnit(id: SquadUnitId) {
+        return units.find((owned) => owned.id === id);
     }
 
-    function grantPicks(count: number) {
-        pendingPicks += count;
-        offerCardsIfPicksPending();
-    }
-
-    function chooseCard(index: number) {
-        const card = offeredCards?.[index];
-        if (card === undefined) {
-            return undefined;
-        }
-
-        applyCard(card);
-        pendingPicks--;
-        offeredCards = undefined;
-        offerCardsIfPicksPending();
-
-        return card;
+    function ownedGlobalUpgrade(id: GlobalUpgradeId) {
+        return globalUpgrades.find((owned) => owned.id === id);
     }
 
     return {

@@ -12,7 +12,7 @@ import {
 } from '../rulebook/rules';
 import { PACK_SPACING, type EnemyScaling } from '../rulebook/difficulty';
 import type { Combat } from './combat';
-import { MAX_UNIT_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from './entities';
+import { isRanged, MAX_UNIT_RADIUS, type Emit, type Enemy, type SquadMember, type Unit } from './entities';
 
 export function createHorde(squad: SquadMember[], emit: Emit) {
     const enemies: Enemy[] = [];
@@ -58,7 +58,7 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
     function chaseAndAttack(secondsSinceLastUpdate: number, combat: Combat) {
         for (const enemy of enemies) {
             const { stats } = enemy;
-            const ranged = enemy.definition.attack === 'ranged';
+            const ranged = isRanged(enemy);
 
             enemy.cooldownLeft = Math.max(0, enemy.cooldownLeft - secondsSinceLastUpdate);
             enemy.slowTimeLeft = Math.max(0, enemy.slowTimeLeft - secondsSinceLastUpdate);

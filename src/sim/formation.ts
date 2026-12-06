@@ -30,8 +30,15 @@ export function layoutFormation(members: FormationMember[], maxWidth: number, ma
     const reserve: number[] = [];
     const rear: number[] = [];
 
-    function rowWidthWith(row: Row, index: number) {
-        return row.width + FORMATION_GAP + members[index]!.radius * 2;
+    function fillRows(indexes: number[], group: RowGroup) {
+        for (const index of indexes) {
+            let row = rows.at(-1);
+            if (row === undefined || row.group !== group || rowWidthWith(row, index) > maxWidth) {
+                row = startRow(group);
+            }
+
+            addToRow(row, index);
+        }
     }
 
     function addToRow(row: Row, index: number) {
@@ -40,21 +47,15 @@ export function layoutFormation(members: FormationMember[], maxWidth: number, ma
         row.members.push(index);
     }
 
+    function rowWidthWith(row: Row, index: number) {
+        return row.width + FORMATION_GAP + members[index]!.radius * 2;
+    }
+
     function startRow(group: RowGroup) {
         const row: Row = { group, members: [], width: -FORMATION_GAP, depth: 0 };
         rows.push(row);
 
         return row;
-    }
-
-    function fillRows(indexes: number[], group: RowGroup) {
-        for (const index of indexes) {
-            let row = rows.at(-1);
-            if (row === undefined || row.group !== group || rowWidthWith(row, index) > maxWidth) {
-                row = startRow(group);
-            }
-            addToRow(row, index);
-        }
     }
 
     members.forEach((member, index) => {

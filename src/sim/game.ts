@@ -14,7 +14,7 @@ export type Game = ReturnType<typeof createGame>;
 
 type ProgressionView = Pick<
     Progression,
-    'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards'
+    'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards' | 'totalTroops'
 >;
 
 interface GameOptions {
@@ -28,7 +28,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
     const progression = createProgression(rng, startingSquad);
     const director = createEndlessWaves(rng);
     const squad = createSquad(progression, onEvent);
-    const reinforcements = createReinforcements(rng, progression, onEvent);
+    const reinforcements = createReinforcements(rng, progression, squad.enlist, onEvent);
     const horde = createHorde(squad.members, onEvent);
     const combat = createCombat(rng, squad.members, horde.enemies, onEvent);
     const orbs: Orb[] = [];
@@ -38,10 +38,6 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
     let kills = 0;
     let time = 0;
     let pausedByPlayer = false;
-
-    function isPaused() {
-        return defeated || pausedByPlayer || progression.offeredCards !== undefined;
-    }
 
     function setPausedByPlayer(paused: boolean) {
         pausedByPlayer = paused;
@@ -58,9 +54,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
 
         squad.moveTowardFormation(secondsSinceLastUpdate);
         squad.regenerate(secondsSinceLastUpdate);
-        if (reinforcements.tick(secondsSinceLastUpdate, squad.reinforcementSide)) {
-            squad.syncWithProgression();
-        }
+        reinforcements.tick(secondsSinceLastUpdate, squad.reinforcementSide);
 
         combat.rebuildGrids();
         combat.tickStrikes(secondsSinceLastUpdate);
@@ -80,6 +74,10 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
             defeated = true;
             onEvent({ kind: 'defeated' });
         }
+    }
+
+    function isPaused() {
+        return defeated || pausedByPlayer || progression.offeredCards !== undefined;
     }
 
     function savePositions() {
@@ -161,7 +159,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
             squad.healFully();
         }
         if (card !== undefined) {
-            squad.syncWithProgression();
+            squad.refreshStats();
         }
 
         return card;

@@ -25,7 +25,7 @@ export interface PendingStrike {
 export interface SquadGroup {
     ownedUnit: OwnedUnit;
     members: SquadMember[];
-    hpPerTroop: number;
+    stats: CombatStats;
     hp: number;
 }
 
@@ -100,8 +100,31 @@ const UNIT_RADII = UNIT_DEFINITIONS.map((definition) => definition.stats.radius)
 
 export const MAX_UNIT_RADIUS = Math.max(...UNIT_RADII);
 
-export function isAlive(unit: Unit) {
-    return unit.kind === 'enemy' ? unit.hp > 0 : unit.alive;
+// Enemies have their own HP. Squad troops of one unit type share one HP pool, and whenever it drops to what one troop
+// fewer would have at full health, a troop dies: the one that was hit first, then the others in order.
+export function damageUnit(unit: Unit, amount: number) {
+    if (unit.kind === 'enemy') {
+        unit.hp -= amount;
+        return;
+    }
+
+    const { group } = unit;
+    group.hp = Math.max(0, group.hp - amount);
+    let living = countLiving(group);
+    while (living > 0 && group.hp <= (living - 1) * group.stats.hp) {
+        const victim = unit.alive ? unit : group.members.find((member) => member.alive)!;
+        victim.alive = false;
+        living--;
+    }
+}
+
+export function healGroup(group: SquadGroup, amount: number) {
+    const maxHp = groupMaxHp(group);
+    group.hp = Math.min(maxHp, group.hp + amount);
+}
+
+export function groupMaxHp(group: SquadGroup) {
+    return countLiving(group) * group.stats.hp;
 }
 
 export function countLiving(group: SquadGroup) {
@@ -115,38 +138,14 @@ export function countLiving(group: SquadGroup) {
     return living;
 }
 
-export function groupMaxHp(group: SquadGroup) {
-    return countLiving(group) * group.hpPerTroop;
+export function isAlive(unit: Unit) {
+    return unit.kind === 'enemy' ? unit.hp > 0 : unit.alive;
 }
 
-// Enemies have their own HP. Squad troops of one unit type share one HP pool, and whenever it drops to what one troop
-// fewer would have at full health, a troop dies: the one that was hit first, then the others in order.
-export function damageUnit(unit: Unit, amount: number) {
-    if (unit.kind === 'enemy') {
-        unit.hp -= amount;
-        return;
-    }
+export function isRanged(unit: Unit) {
+    const definition = definitionOf(unit);
 
-    const { group } = unit;
-    group.hp = Math.max(0, group.hp - amount);
-    let living = countLiving(group);
-    while (living > 0 && group.hp <= (living - 1) * group.hpPerTroop) {
-        const victim = unit.alive ? unit : group.members.find((member) => member.alive)!;
-        victim.alive = false;
-        living--;
-    }
-}
-
-// Enemies heal up to their max HP. Squad heals go into the group pool, up to the full HP of its living troops.
-export function healUnit(unit: Unit, amount: number) {
-    if (unit.kind === 'enemy') {
-        unit.hp = Math.min(unit.stats.hp, unit.hp + amount);
-        return;
-    }
-
-    const { group } = unit;
-    const maxHp = groupMaxHp(group);
-    group.hp = Math.min(maxHp, group.hp + amount);
+    return definition.attack === 'ranged';
 }
 
 export function definitionOf(unit: Unit) {

@@ -39,10 +39,27 @@ export function createEndlessWaves(rng: Rng) {
     let nextBossAt = BOSS_INTERVAL;
     let lastPackId = bossPackId;
 
+    // A boss shows up at regular intervals, on top of the regular waves. A new wave starts once the last pack has moved
+    // far enough from the spawn line, or is dead.
+    function tick(secondsSinceLastUpdate: number, spawn: SpawnEnemy, isPackClearOfSpawn: (pack: number) => boolean) {
+        time += secondsSinceLastUpdate;
+        if (time >= nextBossAt) {
+            nextBossAt += BOSS_INTERVAL;
+            const boss = rng.pick(bossEnemies);
+            const scaling = enemyScaling(time);
+            spawn(boss, 0, SPAWN_Z, scaling, bossPackId);
+        }
+
+        if (isPackClearOfSpawn(lastPackId)) {
+            spawnWave(spawn);
+        }
+    }
+
     // The spawn line is split into equal lanes, one per pack, and each pack spawns somewhere in its own lane.
     function spawnWave(spawn: SpawnEnemy) {
         const packs = packsPerWaveAt(time);
         const laneWidth = (2 * SPAWN_MAX_X) / packs;
+
         for (let laneIndex = 0; laneIndex < packs; laneIndex++) {
             const laneLeft = -SPAWN_MAX_X + laneWidth * laneIndex;
             spawnPack(spawn, laneLeft, laneLeft + laneWidth);
@@ -61,22 +78,6 @@ export function createEndlessWaves(rng: Rng) {
 
         lastPackId++;
         placePack(rng, spawn, { enemy, size, laneLeft, laneRight, scaling: enemyScaling(time), id: lastPackId });
-    }
-
-    // A boss shows up at regular intervals, on top of the regular waves. A new wave starts once the last pack has moved
-    // far enough from the spawn line, or is dead.
-    function tick(secondsSinceLastUpdate: number, spawn: SpawnEnemy, isPackClearOfSpawn: (pack: number) => boolean) {
-        time += secondsSinceLastUpdate;
-        if (time >= nextBossAt) {
-            nextBossAt += BOSS_INTERVAL;
-            const boss = rng.pick(bossEnemies);
-            const scaling = enemyScaling(time);
-            spawn(boss, 0, SPAWN_Z, scaling, bossPackId);
-        }
-
-        if (isPackClearOfSpawn(lastPackId)) {
-            spawnWave(spawn);
-        }
     }
 
     return { tick };

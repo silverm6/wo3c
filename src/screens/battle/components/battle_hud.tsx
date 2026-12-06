@@ -14,7 +14,7 @@ export function BattleHud(props: BattleHudProps) {
     let levelLabel: HTMLDivElement;
 
     const flashOnTroopLoss = on(
-        () => props.status.units.reduce((troops, owned) => troops + owned.troops, 0),
+        () => props.status.troops,
         (troops, previousTroops) => {
             if (previousTroops === undefined || troops >= previousTroops) {
                 return;
