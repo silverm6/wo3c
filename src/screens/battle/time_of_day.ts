@@ -4,40 +4,40 @@ import { AFTERNOON, blendDaylight, copyDaylight, type Daylight } from '../../ren
 import { BOSS_INTERVAL } from '../../rulebook/difficulty';
 import { clamp01, smoothstep } from '../../util/math';
 
-const DUSK: Daylight = {
-    sunColor: new Color3(1, 0.5, 0.28),
-    sunIntensity: 2,
-    sunDirection: new Vector3(-0.7, -0.28, 0.55),
-    ambientColor: new Color3(0.6, 0.45, 0.62),
-    ambientGroundColor: new Color3(0.22, 0.1, 0.08),
-    ambientIntensity: 0.5,
-    shadowOpacity: 1,
-};
-
-const NIGHT: Daylight = {
-    sunColor: new Color3(0.5, 0.62, 1),
-    sunIntensity: 1.15,
-    sunDirection: new Vector3(-0.7, -0.6, 0.55),
-    ambientColor: new Color3(0.4, 0.46, 0.75),
-    ambientGroundColor: new Color3(0.1, 0.1, 0.18),
-    ambientIntensity: 0.7,
-    shadowOpacity: 0.55,
-};
-
-const PHASES = [AFTERNOON, DUSK, NIGHT];
-const LAST_PHASE = PHASES.length - 1;
-const TRANSITION_SECONDS = 20;
-
 export function createTimeOfDay() {
+    const dusk: Daylight = {
+        sunColor: new Color3(1, 0.5, 0.28),
+        sunIntensity: 2,
+        sunDirection: new Vector3(-0.7, -0.28, 0.55),
+        ambientColor: new Color3(0.6, 0.45, 0.62),
+        ambientGroundColor: new Color3(0.22, 0.1, 0.08),
+        ambientIntensity: 0.5,
+        shadowOpacity: 1,
+    };
+    const night: Daylight = {
+        sunColor: new Color3(0.5, 0.62, 1),
+        sunIntensity: 1.15,
+        sunDirection: new Vector3(-0.7, -0.6, 0.55),
+        ambientColor: new Color3(0.4, 0.46, 0.75),
+        ambientGroundColor: new Color3(0.1, 0.1, 0.18),
+        ambientIntensity: 0.7,
+        shadowOpacity: 0.55,
+    };
+    const phases = [AFTERNOON, dusk, night];
+    const lastPhase = phases.length - 1;
+    const transitionSeconds = 20;
+
     const daylight = copyDaylight(AFTERNOON);
 
+    // Every 150 seconds (one boss interval) the light moves on one phase: afternoon, dusk, then night, where it stays.
+    // Each change blends smoothly over 20 seconds.
     function daylightAt(runTime: number) {
-        const phase = Math.min(LAST_PHASE, Math.floor(runTime / BOSS_INTERVAL));
-        const from = PHASES[Math.max(0, phase - 1)]!;
-        const to = PHASES[phase]!;
+        const phase = Math.min(lastPhase, Math.floor(runTime / BOSS_INTERVAL));
+        const from = phases[Math.max(0, phase - 1)]!;
+        const to = phases[phase]!;
 
         const sincePhaseStart = runTime - phase * BOSS_INTERVAL;
-        const progress = clamp01(sincePhaseStart / TRANSITION_SECONDS);
+        const progress = clamp01(sincePhaseStart / transitionSeconds);
         const blend = smoothstep(progress);
 
         blendDaylight(from, to, blend, daylight);

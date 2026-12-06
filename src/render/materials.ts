@@ -21,6 +21,7 @@ export function createRadialTexture(name: string, scene: Scene, pixels: number, 
     const context = texture.getContext();
     const half = pixels / 2;
     const gradient = context.createRadialGradient(half, half, 0, half, half, half);
+
     for (const [offset, color] of stops) {
         gradient.addColorStop(offset, color);
     }

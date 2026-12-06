@@ -19,32 +19,30 @@ interface MissileStyle {
     alphaCutout: boolean;
 }
 
-const MISSILE_MESHES = import.meta.glob<MissileMesh>('../../assets/missiles/*.json', {
-    eager: true,
-    import: 'default',
-});
-const MISSILE_TEXTURES = import.meta.glob<string>('../../assets/missiles/*.png', {
-    eager: true,
-    import: 'default',
-    query: '?url',
-});
-
-const MISSILE_STYLES: { [Key in WeaponId]?: MissileStyle } = {
-    arrow: { size: 1.1, spin: 0, alphaCutout: true },
-    glaive: { size: 0.8, spin: 16, alphaCutout: false },
-    hammer: { size: 0.75, spin: 0, alphaCutout: false },
-    boulder: { size: 0.75, spin: 0, alphaCutout: false },
-    frost: { size: 0.8, spin: 0, alphaCutout: false },
-};
-
-const WHITE = Color3.White();
-
 export function createMissiles(root: TransformNode) {
-    const scene = root.getScene();
-    const batches = new Map<WeaponId, InstanceBatch>();
+    const missileMeshes = import.meta.glob<MissileMesh>('../../assets/missiles/*.json', {
+        eager: true,
+        import: 'default',
+    });
+    const missileTextures = import.meta.glob<string>('../../assets/missiles/*.png', {
+        eager: true,
+        import: 'default',
+        query: '?url',
+    });
+    const missileStyles: { [Key in WeaponId]?: MissileStyle } = {
+        arrow: { size: 1.1, spin: 0, alphaCutout: true },
+        glaive: { size: 0.8, spin: 16, alphaCutout: false },
+        hammer: { size: 0.75, spin: 0, alphaCutout: false },
+        boulder: { size: 0.75, spin: 0, alphaCutout: false },
+        frost: { size: 0.8, spin: 0, alphaCutout: false },
+    };
+    const white = Color3.White();
 
-    for (const weapon of Object.keys(MISSILE_STYLES) as WeaponId[]) {
-        const meshData = MISSILE_MESHES[`../../assets/missiles/${weapon}.json`]!;
+    const scene = root.getScene();
+    const batches: { [Weapon in WeaponId]?: InstanceBatch } = {};
+
+    for (const weapon of Object.keys(missileStyles) as WeaponId[]) {
+        const meshData = missileMeshes[`../../assets/missiles/${weapon}.json`]!;
         const mesh = new Mesh(`missile-${weapon}`, scene);
 
         const vertexData = new VertexData();
@@ -53,8 +51,8 @@ export function createMissiles(root: TransformNode) {
         vertexData.indices = meshData.indices;
         vertexData.applyToMesh(mesh);
 
-        const { alphaCutout } = MISSILE_STYLES[weapon]!;
-        const texture = new Texture(MISSILE_TEXTURES[`../../assets/missiles/${weapon}.png`]!, scene, {
+        const { alphaCutout } = missileStyles[weapon]!;
+        const texture = new Texture(missileTextures[`../../assets/missiles/${weapon}.png`]!, scene, {
             samplingMode: alphaCutout ? Texture.NEAREST_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE,
         });
         texture.hasAlpha = alphaCutout;
@@ -63,7 +61,7 @@ export function createMissiles(root: TransformNode) {
         mesh.parent = root;
 
         const batch = createInstanceBatch(mesh);
-        batches.set(weapon, batch);
+        batches[weapon] = batch;
     }
 
     function add(
@@ -76,7 +74,7 @@ export function createMissiles(root: TransformNode) {
         elapsed: number,
         color: Color3,
     ) {
-        const style = MISSILE_STYLES[weapon];
+        const style = missileStyles[weapon];
         if (!style) {
             return;
         }
@@ -84,25 +82,27 @@ export function createMissiles(root: TransformNode) {
         const { size, spin } = style;
         const facingX = spin === 0 ? directionX : Math.cos(elapsed * spin);
         const facingZ = spin === 0 ? directionZ : Math.sin(elapsed * spin);
-        batches.get(weapon)!.add(x, y, z, size, size, size, color, 1, facingX, facingZ);
+        batches[weapon]!.add(x, y, z, size, size, size, color, 1, facingX, facingZ);
     }
 
+    const allBatches = Object.values(batches);
+
     function clear() {
-        for (const batch of batches.values()) {
+        for (const batch of allBatches) {
             batch.clear();
         }
     }
 
     function flush() {
-        for (const batch of batches.values()) {
+        for (const batch of allBatches) {
             batch.flush();
         }
     }
 
     function warmUp(y: number, z: number) {
-        for (const batch of batches.values()) {
+        for (const batch of allBatches) {
             batch.clear();
-            batch.add(0, y, z, 1, 1, 1, WHITE);
+            batch.add(0, y, z, 1, 1, 1, white);
             batch.flush();
         }
     }

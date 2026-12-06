@@ -16,6 +16,9 @@ import type { MovingEntity } from '../sim/entities';
 import { swapRemove } from '../util/swap_remove';
 import { lerp } from '../util/math';
 
+export type UnitPool = ReturnType<typeof createUnitPool>;
+export type UnitViews<T extends MovingEntity> = ReturnType<typeof createUnitViews<T>>;
+
 interface UnitModel {
     texture: RawTexture;
     clips: ClipSet<BakedClip>;
@@ -55,23 +58,23 @@ interface UnitViewOptions {
     travelsFarFromOrigin?: boolean;
 }
 
-export type UnitPool = ReturnType<typeof createUnitPool>;
-
-export type UnitViews<T extends MovingEntity> = ReturnType<typeof createUnitViews<T>>;
-
-const MAX_CORPSE_TIME = 2.5;
 const FLASH_DURATION = 0.14;
 const FLASH_ALPHA = 0.75;
-const SHADOW_SIZE_RATIO = 0.32;
 
 export function createUnitPool(scene: Scene) {
     const models = new Map<AssetContainer, UnitModel>();
 
-    function addModel(container: AssetContainer, instance: InstantiatedEntries, meshes: AbstractMesh[]) {
+    function addModel(
+        container: AssetContainer,
+        instance: InstantiatedEntries,
+        rootNode: TransformNode,
+        meshes: AbstractMesh[],
+    ) {
         const skinned = meshes.find((mesh) => mesh.skeleton)!;
         const animationGroups = findClips(instance);
         const { texture, clips } = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, animationGroups);
-        const model: UnitModel = { texture, clips, shadowSize: measureShadowSize(meshes), freeViews: [] };
+        const shadowSize = measureShadowSize(rootNode);
+        const model: UnitModel = { texture, clips, shadowSize, freeViews: [] };
         models.set(container, model);
 
         return model;
@@ -80,7 +83,7 @@ export function createUnitPool(scene: Scene) {
     function createView(container: AssetContainer): UnitView {
         const rootNode = new TransformNode('unit', scene);
         const { instance, meshes } = instantiateUnit(container, rootNode);
-        const model = models.get(container) ?? addModel(container, instance, meshes);
+        const model = models.get(container) ?? addModel(container, instance, rootNode, meshes);
         const vertexAnimationManager = new BakedVertexAnimationManager(scene);
         vertexAnimationManager.texture = model.texture;
 
@@ -95,9 +98,11 @@ export function createUnitPool(scene: Scene) {
                 bone.linkTransformNode(null);
             }
         }
+
         for (const group of instance.animationGroups) {
             group.dispose();
         }
+
         rootNode.setEnabled(false);
 
         return {
@@ -163,8 +168,10 @@ export function createUnitPool(scene: Scene) {
 export function createUnitViews<T extends MovingEntity>(
     pool: UnitPool,
     shadows: BlobShadows,
-    groundHeightAt: (x: number, z: number) => number = flatGround,
+    groundHeightAt?: (x: number, z: number) => number,
 ) {
+    const maxCorpseTime = 2.5;
+
     const views = new Map<T, UnitView>();
     const corpses: Corpse[] = [];
 
@@ -184,7 +191,8 @@ export function createUnitViews<T extends MovingEntity>(
             mesh.alwaysSelectAsActiveMesh = travelsFarFromOrigin;
         }
 
-        rootNode.position.set(unit.x, groundHeightAt(unit.x, unit.z) + flyHeight, unit.z);
+        const groundY = groundHeightAt?.(unit.x, unit.z) ?? 0;
+        rootNode.position.set(unit.x, groundY + flyHeight, unit.z);
         rootNode.rotation.y = heading;
         rootNode.scaling.setAll(scale);
         rootNode.setEnabled(true);
@@ -199,6 +207,7 @@ export function createUnitViews<T extends MovingEntity>(
         views.set(unit, view);
     }
 
+    // Turns to face the target and plays a random attack clip, sped up or slowed down to last swingTime.
     function playAttack(unit: T, targetX: number, targetZ: number, swingTime: number) {
         const view = views.get(unit);
         if (!view) {
@@ -212,6 +221,7 @@ export function createUnitViews<T extends MovingEntity>(
 
         view.rootNode.rotation.y = headingOf(targetX - unit.x, targetZ - unit.z);
         const clip = attacks[Math.floor(Math.random() * attacks.length)]!;
+
         playClip(view, clip, false, clip.duration / swingTime, false);
         view.attackTimeLeft = swingTime;
     }
@@ -244,7 +254,7 @@ export function createUnitViews<T extends MovingEntity>(
         }
 
         playClip(view, death, false, 1, false);
-        const duration = Math.min(death.duration, MAX_CORPSE_TIME);
+        const duration = Math.min(death.duration, maxCorpseTime);
         corpses.push({ view, timeLeft: duration, duration });
     }
 
@@ -258,12 +268,14 @@ export function createUnitViews<T extends MovingEntity>(
         shadows.add(position.x, groundY, position.z, view.shadowSize, view.flyHeight, opacity);
     }
 
+    // Units face their movement direction unless their heading is locked, and go back to walking or standing once their
+    // attack has played. Corpses stay for their death clip, at most maxCorpseTime, while their shadow fades.
     function update(interpolation: number, deltaTime: number) {
         for (const [unit, view] of views) {
             const { position, rotation } = view.rootNode;
             position.x = lerp(unit.previousX, unit.x, interpolation);
             position.z = lerp(unit.previousZ, unit.z, interpolation);
-            position.y = groundHeightAt(position.x, position.z) + view.flyHeight;
+            position.y = (groundHeightAt?.(position.x, position.z) ?? 0) + view.flyHeight;
             addShadow(view, 1);
             fadeFlash(view, deltaTime);
 
@@ -346,10 +358,6 @@ function returnView(view: UnitView) {
     view.model.freeViews.push(view);
 }
 
-function flatGround() {
-    return 0;
-}
-
 function isMoving(unit: MovingEntity) {
     return unit.velocityX !== 0 || unit.velocityZ !== 0;
 }
@@ -402,6 +410,7 @@ function applyClipPose(view: UnitView) {
     });
 }
 
+// Looping clips wrap around; others stop on their last frame.
 function clipTimeOf(view: UnitView, clip: BakedClip) {
     if (!view.looping) {
         return Math.min(view.clipTime, (clip.frameCount - 0.5) / BAKE_FPS);
@@ -424,22 +433,13 @@ function fadeFlash(view: UnitView, deltaTime: number) {
     }
 }
 
-function measureShadowSize(meshes: AbstractMesh[]) {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minZ = Infinity;
-    let maxZ = -Infinity;
+// The average of the model's width and depth, scaled by shadowSizeRatio.
+function measureShadowSize(rootNode: TransformNode) {
+    const shadowSizeRatio = 0.32;
 
-    for (const mesh of meshes) {
-        mesh.computeWorldMatrix(true);
-        const { minimumWorld, maximumWorld } = mesh.getBoundingInfo().boundingBox;
-        minX = Math.min(minX, minimumWorld.x);
-        maxX = Math.max(maxX, maximumWorld.x);
-        minZ = Math.min(minZ, minimumWorld.z);
-        maxZ = Math.max(maxZ, maximumWorld.z);
-    }
+    const { min, max } = rootNode.getHierarchyBoundingVectors(true, (mesh) => mesh.isEnabled(false));
 
-    return ((maxX - minX + maxZ - minZ) / 2) * SHADOW_SIZE_RATIO;
+    return ((max.x - min.x + max.z - min.z) / 2) * shadowSizeRatio;
 }
 
 function instantiateUnit(container: AssetContainer, parent: TransformNode) {

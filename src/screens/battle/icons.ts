@@ -7,13 +7,9 @@ const ICON_URLS = import.meta.glob<string>('../../../assets/icons/*/*.png', {
     query: '?url',
 });
 
-const preloadedImages = new Map<string, HTMLImageElement>();
+export const preloadedIconImages: { [url: string]: HTMLImageElement } = {};
 
 export const HEAL_ICON = iconUrl('cards', 'heal');
-
-export function preloadedIconImage(url: string) {
-    return preloadedImages.get(url)!;
-}
 
 export function preloadIcons() {
     const urls = Object.values(ICON_URLS);
@@ -41,7 +37,7 @@ function iconUrl(group: string, id: string) {
 function preloadIcon(url: string) {
     const image = new Image();
     image.src = url;
-    preloadedImages.set(url, image);
+    preloadedIconImages[url] = image;
 
     return image.decode();
 }

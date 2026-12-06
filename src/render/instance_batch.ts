@@ -5,9 +5,9 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 export type InstanceBatch = ReturnType<typeof createInstanceBatch>;
 
 export const MATRIX_SIZE = 16;
-const COLOR_SIZE = 4;
-const START_CAPACITY = 64;
 
+// Scales by (scaleX, scaleY, scaleZ), tilts by the tilt angle, turns local +Z toward (facingX, facingZ) and places the
+// result at (x, y, z).
 export function writeInstanceMatrix(
     matrices: Float32Array,
     offset: number,
@@ -40,6 +40,9 @@ export function writeInstanceMatrix(
 }
 
 export function createInstanceBatch(mesh: Mesh, tilt = 0) {
+    const colorSize = 4;
+    const startCapacity = 64;
+
     const tiltCos = Math.cos(tilt);
     const tiltSin = Math.sin(tilt);
     let capacity = 0;
@@ -49,11 +52,11 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
 
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.doNotSyncBoundingInfo = true;
-    growTo(START_CAPACITY);
+    growTo(startCapacity);
 
     function growTo(size: number) {
         const grownMatrices = new Float32Array(size * MATRIX_SIZE);
-        const grownColors = new Float32Array(size * COLOR_SIZE);
+        const grownColors = new Float32Array(size * colorSize);
         grownMatrices.set(matrices);
         grownColors.set(colors);
 
@@ -62,7 +65,7 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         capacity = size;
 
         mesh.thinInstanceSetBuffer('matrix', matrices, MATRIX_SIZE, false);
-        mesh.thinInstanceSetBuffer('color', colors, COLOR_SIZE, false);
+        mesh.thinInstanceSetBuffer('color', colors, colorSize, false);
     }
 
     function clear() {
@@ -101,7 +104,7 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
             tiltSin,
         );
 
-        const colorOffset = instanceCount * COLOR_SIZE;
+        const colorOffset = instanceCount * colorSize;
         colors[colorOffset] = color.r;
         colors[colorOffset + 1] = color.g;
         colors[colorOffset + 2] = color.b;

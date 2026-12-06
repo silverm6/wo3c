@@ -5,8 +5,6 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MATRIX_SIZE, writeInstanceMatrix } from './instance_batch';
 import propsUrl from '../../assets/props/props.glb?url';
 
-export type PropId = (typeof PROP_IDS)[number];
-
 export interface PropPlacement {
     prop: PropId;
     x: number;
@@ -15,6 +13,8 @@ export interface PropPlacement {
     yaw: number;
     scale: number;
 }
+
+export type PropId = (typeof PROP_IDS)[number];
 
 const PROP_IDS = [
     'tree0',
@@ -36,11 +36,12 @@ const PROP_IDS = [
     'grassTuft3',
 ] as const;
 
-export async function createProps(root: TransformNode, placements: PropPlacement[]) {
+export async function createProps(root: TransformNode) {
     const scene = root.getScene();
     const container = await LoadAssetContainerAsync(propsUrl, scene);
     container.addAllToScene();
 
+    const propMeshes: { prop: PropId; mesh: Mesh }[] = [];
     for (const prop of PROP_IDS) {
         const node =
             container.meshes.find((candidate) => candidate.name === prop) ??
@@ -59,17 +60,25 @@ export async function createProps(root: TransformNode, placements: PropPlacement
             sources.push(node);
         }
 
-        const propPlacements = placements.filter((placement) => placement.prop === prop);
-
         const mesh = Mesh.MergeMeshes(sources, true, true, undefined, false, true)!;
         mesh.name = `prop-${prop}`;
         mesh.parent = root;
-        placeInstances(mesh, propPlacements);
+        mesh.freezeWorldMatrix();
+        propMeshes.push({ prop, mesh });
     }
 
     for (const node of container.rootNodes) {
         node.dispose(false, false);
     }
+
+    function place(placements: PropPlacement[]) {
+        for (const { prop, mesh } of propMeshes) {
+            const propPlacements = placements.filter((placement) => placement.prop === prop);
+            placeInstances(mesh, propPlacements);
+        }
+    }
+
+    return { place };
 }
 
 function placeInstances(mesh: Mesh, placements: PropPlacement[]) {
@@ -81,5 +90,4 @@ function placeInstances(mesh: Mesh, placements: PropPlacement[]) {
     mesh.thinInstanceSetBuffer('matrix', matrices, MATRIX_SIZE, true);
     mesh.thinInstanceCount = placements.length;
     mesh.thinInstanceRefreshBoundingInfo();
-    mesh.freezeWorldMatrix();
 }

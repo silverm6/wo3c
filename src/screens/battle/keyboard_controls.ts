@@ -1,39 +1,42 @@
-const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
-const PAUSE_KEY = 'Escape';
+import { swapRemove } from '../../util/swap_remove';
 
 export function createKeyboardControls(onTogglePause: () => void) {
-    const heldKeys = new Set<string>();
+    const leftKeys = ['ArrowLeft', 'KeyA'];
+    const rightKeys = ['ArrowRight', 'KeyD'];
+    const pauseKey = 'Escape';
+
+    const heldKeys: string[] = [];
 
     function onKeyDown(event: KeyboardEvent) {
-        if (event.code === PAUSE_KEY && !event.repeat) {
+        if (event.code === pauseKey && !event.repeat) {
             event.preventDefault();
             onTogglePause();
             return;
         }
 
-        if (LEFT_KEYS.has(event.code) || RIGHT_KEYS.has(event.code)) {
-            heldKeys.add(event.code);
-            event.preventDefault();
+        if (!leftKeys.includes(event.code) && !rightKeys.includes(event.code)) {
+            return;
+        }
+
+        event.preventDefault();
+        if (!heldKeys.includes(event.code)) {
+            heldKeys.push(event.code);
         }
     }
 
     function onKeyUp(event: KeyboardEvent) {
-        heldKeys.delete(event.code);
+        const index = heldKeys.indexOf(event.code);
+        if (index !== -1) {
+            swapRemove(heldKeys, index);
+        }
     }
 
     function releaseAll() {
-        heldKeys.clear();
+        heldKeys.length = 0;
     }
 
-    function isAnyHeld(keys: Set<string>) {
-        for (const key of keys) {
-            if (heldKeys.has(key)) {
-                return true;
-            }
-        }
-
-        return false;
+    function isAnyHeld(keys: string[]) {
+        return keys.some((key) => heldKeys.includes(key));
     }
 
     window.addEventListener('keydown', onKeyDown);
@@ -48,10 +51,10 @@ export function createKeyboardControls(onTogglePause: () => void) {
 
     return {
         get direction() {
-            const right = isAnyHeld(RIGHT_KEYS);
-            const left = isAnyHeld(LEFT_KEYS);
+            const right = isAnyHeld(rightKeys) ? 1 : 0;
+            const left = isAnyHeld(leftKeys) ? 1 : 0;
 
-            return Number(right) - Number(left);
+            return right - left;
         },
         dispose,
     };

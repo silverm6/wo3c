@@ -29,7 +29,6 @@ export function BattleHud(props: BattleHudProps) {
             }).onfinish = () => damageFlash.remove();
         },
     );
-    createEffect(flashOnTroopLoss);
 
     const pulseOnLevelUp = on(
         () => props.status.level,
@@ -41,6 +40,8 @@ export function BattleHud(props: BattleHudProps) {
         },
         { defer: true },
     );
+
+    createEffect(flashOnTroopLoss);
     createEffect(pulseOnLevelUp);
 
     return (
@@ -68,7 +69,7 @@ export function BattleHud(props: BattleHudProps) {
                     <For each={props.status.globalUpgrades}>
                         {(owned) => (
                             <div class="battle-upgrade" aria-label={GLOBAL_UPGRADES[owned.id].name}>
-                                <img src={globalUpgradeIcon(owned.id)} alt="" draggable={false} />
+                                <img src={globalUpgradeIcon(owned.id)} draggable={false} />
                                 <span class="battle-upgrade-level">{owned.level}</span>
                                 <div class="battle-upgrade-tooltip" role="tooltip">
                                     <div class="battle-upgrade-name">{GLOBAL_UPGRADES[owned.id].name}</div>

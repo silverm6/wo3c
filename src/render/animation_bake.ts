@@ -27,9 +27,6 @@ interface AnimationBake {
 
 export const BAKE_FPS = 30;
 
-const FLOATS_PER_MATRIX = 16;
-const FLOATS_PER_PIXEL = 4;
-
 export function morphTargetsOf(meshes: AbstractMesh[]) {
     const targets: MorphTarget[] = [];
     for (const { morphTargetManager } of meshes) {
@@ -53,17 +50,21 @@ export function bakeAnimations(
     meshes: AbstractMesh[],
     animationGroups: ClipSet<AnimationGroup>,
 ): AnimationBake {
-    const clipGroups = [animationGroups.walk, animationGroups.stand];
-    if (animationGroups.death) {
-        clipGroups.push(animationGroups.death);
-    }
-    clipGroups.push(...animationGroups.attacks);
+    const floatsPerMatrix = 16;
+    const floatsPerPixel = 4;
 
-    const uniqueGroups = new Set(clipGroups);
-    const usedGroups = [...uniqueGroups];
+    const usedGroups = [animationGroups.walk];
+    if (animationGroups.stand !== animationGroups.walk) {
+        usedGroups.push(animationGroups.stand);
+    }
+    if (animationGroups.death) {
+        usedGroups.push(animationGroups.death);
+    }
+    usedGroups.push(...animationGroups.attacks);
+
     const targets = morphTargetsOf(meshes);
 
-    const floatsPerFrame = (skeleton.bones.length + 1) * FLOATS_PER_MATRIX;
+    const floatsPerFrame = (skeleton.bones.length + 1) * floatsPerMatrix;
     const frameCounts = usedGroups.map((group) => Math.max(1, Math.round(group.getLength() * BAKE_FPS)) + 1);
     const totalFrames = frameCounts.reduce((total, frames) => total + frames, 0);
     const boneMatrices = new Float32Array(floatsPerFrame * totalFrames);
@@ -95,7 +96,7 @@ export function bakeAnimations(
 
     const texture = RawTexture.CreateRGBATexture(
         boneMatrices,
-        floatsPerFrame / FLOATS_PER_PIXEL,
+        floatsPerFrame / floatsPerPixel,
         totalFrames,
         scene,
         false,

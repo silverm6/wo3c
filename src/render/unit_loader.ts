@@ -6,24 +6,28 @@ import { modelUrl, type ModelId } from '../rulebook/models';
 export type UnitLoader = ReturnType<typeof createUnitLoader>;
 
 export function createUnitLoader(scene: Scene, onProgress: (loaded: number, total: number) => void) {
-    const cache = new Map<ModelId, Promise<AssetContainer>>();
+    const cache: { [Id in ModelId]?: Promise<AssetContainer> } = {};
+    let requested = 0;
     let loaded = 0;
 
     function loadUnitModel(id: ModelId) {
-        let loading = cache.get(id);
-        if (!loading) {
-            const url = modelUrl(id);
-            loading = LoadAssetContainerAsync(url, scene);
-            cache.set(id, loading);
-            onProgress(loaded, cache.size);
-            loading.then(
-                () => {
-                    loaded++;
-                    onProgress(loaded, cache.size);
-                },
-                () => undefined,
-            );
+        const cached = cache[id];
+        if (cached) {
+            return cached;
         }
+
+        const url = modelUrl(id);
+        const loading = LoadAssetContainerAsync(url, scene);
+        cache[id] = loading;
+        requested++;
+        onProgress(loaded, requested);
+        loading.then(
+            () => {
+                loaded++;
+                onProgress(loaded, requested);
+            },
+            () => undefined,
+        );
 
         return loading;
     }

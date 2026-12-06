@@ -8,6 +8,12 @@ import { createInstanceBatch } from './instance_batch';
 import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from './materials';
 import { swapRemove } from '../util/swap_remove';
 
+export interface DamageNumberStyle {
+    size: number;
+    lifetime: number;
+    color: Color3;
+}
+
 interface FloatingNumber {
     x: number;
     y: number;
@@ -20,26 +26,16 @@ interface FloatingNumber {
     color: Color3;
 }
 
-export interface DamageNumberStyle {
-    size: number;
-    lifetime: number;
-    color: Color3;
-}
-
 export type DamageNumbers = ReturnType<typeof createDamageNumbers>;
 
 const DIGIT_COUNT = 10;
-const DIGIT_CELL_PIXELS = 64;
-const FONT = `${DIGIT_CELL_PIXELS * 0.8}px 'Friz Quadrata', 'Marcellus', Georgia, serif`;
-const DIGIT_SPACING = 0.5;
-const RISE_SPEED = 1.3;
-const SPAWN_JITTER = 0.35;
-const POP_END_PROGRESS = 0.15;
-const POP_SCALE = 1.4;
-const FADE_START_PROGRESS = 0.7;
-const MAX_NUMBERS = 150;
 
 export function createDamageNumbers(root: TransformNode, tilt: number) {
+    const digitSpacingRatio = 0.5;
+    const riseSpeed = 1.3;
+    const spawnJitter = 0.35;
+    const maxNumbers = 150;
+
     const scene = root.getScene();
     const texture = createDigitAtlas(scene);
     const material = createUnlitMaterial('damage-numbers', scene, texture);
@@ -62,17 +58,24 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
 
     const numbers: FloatingNumber[] = [];
 
+    // Starts at a random sideways offset of up to ±0.175 and drifts sideways at up to 0.175 per second. When 150
+    // numbers are showing, the one that has been up longest is removed first.
     function add(x: number, y: number, z: number, amount: number, { size, lifetime, color }: DamageNumberStyle) {
-        if (numbers.length >= MAX_NUMBERS) {
-            swapRemove(numbers, 0);
+        if (numbers.length >= maxNumbers) {
+            const oldest = oldestIndex(numbers);
+            swapRemove(numbers, oldest);
         }
 
+        const shownAmount = Math.max(1, Math.round(amount));
+        const characters = shownAmount.toString().split('');
+        const digits = characters.map((character) => parseInt(character, 10));
+
         numbers.push({
-            x: x + (Math.random() - 0.5) * SPAWN_JITTER,
+            x: x + (Math.random() - 0.5) * spawnJitter,
             y,
             z,
-            driftSpeedX: (Math.random() - 0.5) * SPAWN_JITTER,
-            digits: [...String(Math.max(1, Math.round(amount)))].map(Number),
+            driftSpeedX: (Math.random() - 0.5) * spawnJitter,
+            digits,
             size,
             age: 0,
             lifetime,
@@ -93,11 +96,12 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
                 continue;
             }
 
-            const size = number.size * scaleAtProgress(number.age / number.lifetime);
-            const digitSpacing = size * DIGIT_SPACING;
+            const lifeFraction = number.age / number.lifetime;
+            const size = number.size * sizeMultiplierAt(lifeFraction);
+            const digitSpacing = size * digitSpacingRatio;
             const firstDigitX =
                 number.x + number.driftSpeedX * number.age - (digitSpacing * (number.digits.length - 1)) / 2;
-            const y = number.y + RISE_SPEED * number.age;
+            const y = number.y + riseSpeed * number.age;
             number.digits.forEach((digit, digitIndex) => {
                 batches[digit]!.add(firstDigitX + digitIndex * digitSpacing, y, number.z, size, size, 1, number.color);
             });
@@ -115,24 +119,51 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
     return { add, update, clear };
 }
 
-function scaleAtProgress(progress: number) {
-    if (progress < POP_END_PROGRESS) {
-        return (progress / POP_END_PROGRESS) * POP_SCALE;
+function oldestIndex(numbers: FloatingNumber[]) {
+    let oldest = 0;
+    for (let index = 1; index < numbers.length; index++) {
+        if (numbers[index]!.age > numbers[oldest]!.age) {
+            oldest = index;
+        }
     }
-    if (progress < POP_END_PROGRESS * 2) {
-        return POP_SCALE - ((progress - POP_END_PROGRESS) / POP_END_PROGRESS) * (POP_SCALE - 1);
+
+    return oldest;
+}
+
+// Grows from 0 to 1.4 over the first 15% of the lifetime, settles back to 1 by 30%, holds, then shrinks to 0 over the
+// last 30%.
+function sizeMultiplierAt(lifeFraction: number) {
+    const overshootSize = 1.4;
+    const growEndLifeFraction = 0.15;
+    const settleEndLifeFraction = 0.3;
+    const shrinkStartLifeFraction = 0.7;
+
+    if (lifeFraction < growEndLifeFraction) {
+        const grown = lifeFraction / growEndLifeFraction;
+        return overshootSize * grown;
     }
-    if (progress < FADE_START_PROGRESS) {
+    if (lifeFraction < settleEndLifeFraction) {
+        const settled = (lifeFraction - growEndLifeFraction) / (settleEndLifeFraction - growEndLifeFraction);
+        return overshootSize + (1 - overshootSize) * settled;
+    }
+    if (lifeFraction < shrinkStartLifeFraction) {
         return 1;
     }
 
-    return (1 - progress) / (1 - FADE_START_PROGRESS);
+    const shrunk = (lifeFraction - shrinkStartLifeFraction) / (1 - shrinkStartLifeFraction);
+    return 1 - shrunk;
 }
 
+// The GPU can't draw text, only textured triangles, so any text has to become an image first.
+// Drawing 0-9 into one shared image once lets every damage number reuse it instead of
+// rendering and uploading a fresh texture per number.
 function createDigitAtlas(scene: Scene) {
+    const digitCellPixels = 64;
+    const font = `${digitCellPixels * 0.8}px 'Friz Quadrata', 'Marcellus', Georgia, serif`;
+
     const texture = new DynamicTexture(
         'digit-atlas',
-        { width: DIGIT_CELL_PIXELS * DIGIT_COUNT, height: DIGIT_CELL_PIXELS },
+        { width: digitCellPixels * DIGIT_COUNT, height: digitCellPixels },
         scene,
         true,
     );
@@ -140,20 +171,20 @@ function createDigitAtlas(scene: Scene) {
 
     function drawDigits() {
         const context = texture.getContext() as CanvasRenderingContext2D;
-        context.clearRect(0, 0, DIGIT_CELL_PIXELS * DIGIT_COUNT, DIGIT_CELL_PIXELS);
+        context.clearRect(0, 0, digitCellPixels * DIGIT_COUNT, digitCellPixels);
 
-        context.font = FONT;
+        context.font = font;
         context.textAlign = 'center';
         context.textBaseline = 'middle';
         context.lineJoin = 'round';
-        context.lineWidth = DIGIT_CELL_PIXELS * 0.16;
+        context.lineWidth = digitCellPixels * 0.16;
         context.strokeStyle = '#0b0806';
         context.fillStyle = '#ffffff';
 
         for (let digit = 0; digit < DIGIT_COUNT; digit++) {
-            const x = (digit + 0.5) * DIGIT_CELL_PIXELS;
-            const y = DIGIT_CELL_PIXELS * 0.54;
-            const label = String(digit);
+            const x = (digit + 0.5) * digitCellPixels;
+            const y = digitCellPixels * 0.54;
+            const label = digit.toString();
             context.strokeText(label, x, y);
             context.fillText(label, x, y);
         }
@@ -162,7 +193,7 @@ function createDigitAtlas(scene: Scene) {
     }
 
     drawDigits();
-    void document.fonts.load(FONT).then(drawDigits);
+    document.fonts.load(font).then(drawDigits);
 
     return texture;
 }

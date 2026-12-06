@@ -7,6 +7,15 @@ import { createInstanceBatch } from './instance_batch';
 import { createRadialTexture, createUnlitMaterial } from './materials';
 import { swapRemove } from '../util/swap_remove';
 
+export interface BurstStyle {
+    count: number;
+    speed: number;
+    upwardSpeed: number;
+    size: number;
+    lifetime: number;
+    isRing?: boolean;
+}
+
 interface Particle {
     x: number;
     y: number;
@@ -21,25 +30,16 @@ interface Particle {
     color: Color3;
 }
 
-export interface BurstStyle {
-    count: number;
-    speed: number;
-    upwardSpeed: number;
-    size: number;
-    lifetime: number;
-    isRing?: boolean;
-}
-
 export type Particles = ReturnType<typeof createParticles>;
 
-const GRAVITY = 9;
-const DRAG = 2.5;
-const MAX_PARTICLES = 800;
-const GLOW_PIXELS = 64;
-
 export function createParticles(root: TransformNode, tilt: number) {
+    const gravity = 9;
+    const dragPerSecond = 2.5;
+    const maxParticles = 800;
+    const glowPixels = 64;
+
     const scene = root.getScene();
-    const texture = createRadialTexture('particle-glow', scene, GLOW_PIXELS, [
+    const texture = createRadialTexture('particle-glow', scene, glowPixels, [
         [0, '#ffffff'],
         [0.25, '#bbbbbb'],
         [1, '#000000'],
@@ -56,9 +56,11 @@ export function createParticles(root: TransformNode, tilt: number) {
     const batch = createInstanceBatch(mesh, tilt);
     const particles: Particle[] = [];
 
+    // Ring particles are spaced evenly around the circle at full speed with no gravity. Other particles go in random
+    // directions at 30–100% speed with a random share of the upward speed, and get 60–100% of the size and lifetime.
     function burst(style: BurstStyle, color: Color3, x: number, y: number, z: number) {
         const { count, speed, upwardSpeed, size, lifetime, isRing = false } = style;
-        for (let index = 0; index < count && particles.length < MAX_PARTICLES; index++) {
+        for (let index = 0; index < count && particles.length < maxParticles; index++) {
             const angle = (isRing ? index / count : Math.random()) * Math.PI * 2;
             const speedFactor = isRing ? 1 : 0.3 + Math.random() * 0.7;
             particles.push({
@@ -68,7 +70,7 @@ export function createParticles(root: TransformNode, tilt: number) {
                 velocityX: Math.cos(angle) * speed * speedFactor,
                 velocityY: isRing ? upwardSpeed : upwardSpeed * Math.random(),
                 velocityZ: Math.sin(angle) * speed * speedFactor,
-                gravity: isRing ? 0 : GRAVITY,
+                gravity: isRing ? 0 : gravity,
                 size: isRing ? size : size * (0.6 + Math.random() * 0.4),
                 age: 0,
                 lifetime: isRing ? lifetime : lifetime * (0.6 + Math.random() * 0.4),
@@ -77,8 +79,10 @@ export function createParticles(root: TransformNode, tilt: number) {
         }
     }
 
+    // Sideways speed loses 2.5 per second to drag, gravity pulls at 9, and particles stop at the ground. Each shrinks
+    // to nothing over its lifetime.
     function update(deltaTime: number) {
-        const drag = Math.max(0, 1 - DRAG * deltaTime);
+        const drag = Math.max(0, 1 - dragPerSecond * deltaTime);
         batch.clear();
         for (let index = particles.length - 1; index >= 0; index--) {
             const particle = particles[index]!;

@@ -2,78 +2,49 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { createLighting, type Daylight } from '../../render/lighting';
+import { createLighting } from '../../render/lighting';
 import { createProps, type PropId, type PropPlacement } from '../../render/props';
 import { createTerrain, hashNoise, patchNoise, roadTile, tilePatch, wildTile, type TileId } from '../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
 import { clamp01, lerp, smoothstep } from '../../util/math';
 
 export const CAMERA_PITCH = 0.8;
-const CAMERA_FOV = 0.5;
-const NEAR_EDGE_Z = -5;
-const FAR_EDGE_Z = SPAWN_Z;
-const VIEW_MARGIN = 0.8;
-const VIEW_HALF_WIDTH = FIELD_HALF_WIDTH + VIEW_MARGIN;
-const LANE_TILES = 7;
-const TILE_SIZE = (2 * FIELD_HALF_WIDTH) / LANE_TILES;
-const GROUND_TILES = 140;
-const TERRAIN_SEED = 7;
-const BANK_START = FIELD_HALF_WIDTH + 0.7;
-const BANK_WOBBLE = 0.6;
-const BANK_WOBBLE_SIZE = 5;
-const BANK_SIDE_OFFSET = 50;
-const BANK_WIDTH = 3.2;
-const BANK_HEIGHT = 1.3;
-const HILL_SIZE = 8;
-const HILL_HEIGHT = 2.2;
+
 const BANK_FOOT_BELOW = 0.12;
-const BANK_TOP_ABOVE = 0.8;
-const BANK_ROCK_ABOVE = 0.48;
-const PROP_CELL = 1.1;
-const PROP_MIN_Z = -16;
-const PROP_MAX_Z = 36;
-const PROP_MAX_X = 28;
-const FOREST_SIZE = 6;
-const FOREST_ABOVE = 0.42;
-const TREE_RISE_ABOVE = 0.85;
-const TREE_CHANCE = 0.75;
-const ROCK_CHANCE = 0.07;
-const ROCK_CHUNK_CHANCE = 0.11;
-const GRASS_TUFT_CHANCE = 0.32;
-const PROP_CLEARANCE = 1.1;
-const GRASS_TUFT_CLEARANCE = 0.35;
-const TREE_SCALE = { min: 0.85, max: 1.25 };
-const TREE_YAW_JITTER = 0.25;
-const PROP_SCALE = { min: 0.7, max: 1.1 };
-const SINK_DEPTH = 0.05;
 const TREES: PropId[] = ['tree0', 'tree1', 'tree2', 'tree3', 'tree4', 'tree5'];
-const ROCKS: PropId[] = ['rock0', 'rock1', 'rock2', 'rock3'];
-const ROCK_CHUNKS: PropId[] = ['rockChunks0', 'rockChunks1', 'rockChunks2'];
-const GRASS_TUFTS: PropId[] = ['grassTuft0', 'grassTuft1', 'grassTuft2', 'grassTuft3'];
-const LANE_BRIGHTNESS = 0.62;
-const SURROUNDINGS_BRIGHTNESS = 0.55;
-const TILE_BRIGHTNESS = {
-    dirt: LANE_BRIGHTNESS,
-    dirtRough: LANE_BRIGHTNESS,
-    dirtGrass: SURROUNDINGS_BRIGHTNESS,
-    rock: SURROUNDINGS_BRIGHTNESS,
-    grass: SURROUNDINGS_BRIGHTNESS,
-    grassDark: SURROUNDINGS_BRIGHTNESS,
-};
-const SKY_COLOR = new Color3(0.07, 0.06, 0.05);
-const SHAKE_DISTANCE = 0.6;
-const SHAKE_DECAY = 1.8;
-const SHAKE_RATE_X = 71;
-const SHAKE_RATE_Z = 53;
 
 export async function createBattlefield(root: TransformNode) {
+    const cameraFov = 0.5;
+    const nearEdgeZ = -5;
+    const farEdgeZ = SPAWN_Z;
+    const viewMargin = 0.8;
+    const viewHalfWidth = FIELD_HALF_WIDTH + viewMargin;
+    const laneTiles = 7;
+    const tileSize = (2 * FIELD_HALF_WIDTH) / laneTiles;
+    const groundTiles = 140;
+    const laneBrightness = 0.62;
+    const surroundingsBrightness = 0.55;
+    const tileBrightness = {
+        dirt: laneBrightness,
+        dirtRough: laneBrightness,
+        dirtGrass: surroundingsBrightness,
+        rock: surroundingsBrightness,
+        grass: surroundingsBrightness,
+        grassDark: surroundingsBrightness,
+    };
+    const skyColor = new Color3(0.07, 0.06, 0.05);
+    const shakeDistance = 0.6;
+    const shakeDecay = 1.8;
+    const shakeRateX = 71;
+    const shakeRateZ = 53;
+
     const scene = root.getScene();
     const engine = scene.getEngine();
 
     const cameraPosition = Vector3.Zero();
     const camera = new TargetCamera('battle-camera', cameraPosition, scene);
     camera.rotation.x = CAMERA_PITCH;
-    camera.fov = CAMERA_FOV;
+    camera.fov = cameraFov;
     camera.minZ = 1;
     camera.maxZ = 500;
     scene.activeCamera = camera;
@@ -81,16 +52,12 @@ export async function createBattlefield(root: TransformNode) {
     const lighting = createLighting(root);
     const terrain = createTerrain(root, {
         name: 'battle-ground',
-        columns: GROUND_TILES,
-        rows: GROUND_TILES,
-        tileSize: TILE_SIZE,
-        seed: TERRAIN_SEED,
-        brightness: TILE_BRIGHTNESS,
-        tileAt,
-        heightAt: groundHeightAt,
+        columns: groundTiles,
+        rows: groundTiles,
+        tileSize,
+        brightness: tileBrightness,
     });
-    const placements = scatterProps(terrain.surfaceHeightAt);
-    await createProps(root, placements);
+    const props = await createProps(root);
 
     let fittedAspect = 0;
     let cameraRestY = 0;
@@ -98,6 +65,8 @@ export async function createBattlefield(root: TransformNode) {
     let shakeTrauma = 0;
     let shakeTime = 0;
 
+    // Moves the camera back along its fixed pitch until both the lane width plus 0.8 margin and the stretch from z = −5
+    // to the spawn line fit in view.
     function fitCameraToField() {
         const width = engine.getRenderWidth();
         const height = engine.getRenderHeight();
@@ -108,82 +77,110 @@ export async function createBattlefield(root: TransformNode) {
         fittedAspect = width / height;
         const sin = Math.sin(CAMERA_PITCH);
         const cos = Math.cos(CAMERA_PITCH);
-        const tanVertical = Math.tan(CAMERA_FOV / 2);
+        const tanVertical = Math.tan(cameraFov / 2);
         const tanHorizontal = tanVertical * fittedAspect;
-        const depthForWidth = VIEW_HALF_WIDTH / tanHorizontal;
-        const depthForLength = ((FAR_EDGE_Z - NEAR_EDGE_Z) * (sin - tanVertical * cos)) / (2 * tanVertical);
+        const depthForWidth = viewHalfWidth / tanHorizontal;
+        const depthForLength = ((farEdgeZ - nearEdgeZ) * (sin - tanVertical * cos)) / (2 * tanVertical);
         const nearDepth = Math.max(depthForWidth, depthForLength);
 
         cameraRestY = nearDepth * (sin + tanVertical * cos);
-        cameraRestZ = NEAR_EDGE_Z - nearDepth * (cos - tanVertical * sin);
+        cameraRestZ = nearEdgeZ - nearDepth * (cos - tanVertical * sin);
     }
 
+    // Adds to the shake up to the given limit. A shake already above the limit is left as it is.
     function shake(amount: number, limit: number) {
         if (shakeTrauma < limit) {
             shakeTrauma = Math.min(limit, shakeTrauma + amount);
         }
     }
 
+    // Shake fades by 1.8 per second. The camera wobbles along x and z at different rates, up to 0.6 away at full shake;
+    // small shakes move it much less than big ones.
     function update(deltaTime: number) {
         fitCameraToField();
 
-        shakeTrauma = Math.max(0, shakeTrauma - SHAKE_DECAY * deltaTime);
+        shakeTrauma = Math.max(0, shakeTrauma - shakeDecay * deltaTime);
         shakeTime += deltaTime;
 
-        const shakeOffset = shakeTrauma * shakeTrauma * SHAKE_DISTANCE;
+        const shakeOffset = shakeTrauma * shakeTrauma * shakeDistance;
         camera.position.set(
-            shakeOffset * Math.sin(shakeTime * SHAKE_RATE_X),
+            shakeOffset * Math.sin(shakeTime * shakeRateX),
             cameraRestY,
-            cameraRestZ + shakeOffset * Math.sin(shakeTime * SHAKE_RATE_Z),
+            cameraRestZ + shakeOffset * Math.sin(shakeTime * shakeRateZ),
         );
     }
 
-    function setDaylight(daylight: Daylight) {
-        lighting.apply(daylight);
+    function generate(seed: number) {
+        terrain.generate({
+            seed,
+            tileAt: (x, z) => tileAt(x, z, seed),
+            heightAt: (x, z) => groundHeightAt(x, z, seed),
+        });
+        const placements = scatterProps(terrain.surfaceHeightAt, seed);
+        props.place(placements);
     }
 
     function activate() {
         shakeTrauma = 0;
-        scene.clearColor = Color4.FromColor3(SKY_COLOR);
+        scene.clearColor = Color4.FromColor3(skyColor);
         scene.activeCamera = camera;
     }
 
+    generate(0);
     activate();
     update(0);
 
-    return { groundHeightAt: terrain.surfaceHeightAt, shake, update, setDaylight, activate };
+    return { groundHeightAt: terrain.surfaceHeightAt, generate, shake, update, setDaylight: lighting.apply, activate };
 }
 
-function bankRise(x: number, z: number) {
-    const side = x < 0 ? -1 : 1;
-    const wobble = patchNoise(z / BANK_WOBBLE_SIZE, side * BANK_SIDE_OFFSET, TERRAIN_SEED + 1);
-    const distance = Math.abs(x) - BANK_START - wobble * BANK_WOBBLE;
+// Flat until 0.7–1.3 outside the lane edge (the start wobbles along z), then a bank that rises smoothly to full height
+// over 3.2 units. Returns 0 for flat and 1 for the top of the bank.
+function bankRise(x: number, z: number, seed: number) {
+    const bankStart = FIELD_HALF_WIDTH + 0.7;
+    const bankWobble = 0.6;
+    const bankWobbleSize = 5;
+    const bankSideOffset = 50;
+    const bankWidth = 3.2;
 
-    const progress = clamp01(distance / BANK_WIDTH);
+    const side = x < 0 ? -1 : 1;
+    const wobble = patchNoise(z / bankWobbleSize, side * bankSideOffset, seed + 1);
+    const distance = Math.abs(x) - bankStart - wobble * bankWobble;
+
+    const progress = clamp01(distance / bankWidth);
 
     return smoothstep(progress);
 }
 
-function groundHeightAt(x: number, z: number) {
-    const hill = patchNoise(x / HILL_SIZE, z / HILL_SIZE, TERRAIN_SEED + 2);
-    const rise = bankRise(x, z);
+// Banks rise to 1.3 high, and hills of up to 2.2 fade in on top of them with the square of the bank rise.
+function groundHeightAt(x: number, z: number, seed: number) {
+    const bankHeight = 1.3;
+    const hillSize = 8;
+    const hillHeight = 2.2;
 
-    return rise * BANK_HEIGHT + rise * rise * hill * HILL_HEIGHT;
+    const hill = patchNoise(x / hillSize, z / hillSize, seed + 2);
+    const rise = bankRise(x, z, seed);
+
+    return rise * bankHeight + rise * rise * hill * hillHeight;
 }
 
-function tileAt(x: number, z: number): TileId {
-    const patch = tilePatch(x, z, TERRAIN_SEED);
+// Dirt in the lane (rough dirt in some patches), dirt-grass at the foot of the bank, rock or dirt-grass on the slope,
+// and grass, dark grass or rock on top.
+function tileAt(x: number, z: number, seed: number): TileId {
+    const bankTopAbove = 0.8;
+    const bankRockAbove = 0.48;
+
+    const patch = tilePatch(x, z, seed);
     if (Math.abs(x) < FIELD_HALF_WIDTH) {
         return roadTile(patch);
     }
 
-    const rise = bankRise(x, z);
+    const rise = bankRise(x, z, seed);
     if (rise < BANK_FOOT_BELOW) {
         return 'dirtGrass';
     }
 
-    if (rise < BANK_TOP_ABOVE) {
-        return patch > BANK_ROCK_ABOVE ? 'rock' : 'dirtGrass';
+    if (rise < bankTopAbove) {
+        return patch > bankRockAbove ? 'rock' : 'dirtGrass';
     }
 
     return wildTile(patch);
@@ -193,55 +190,82 @@ function pickVariant(variants: PropId[], roll: number) {
     return variants[Math.floor(roll * variants.length)]!;
 }
 
-function pickProp(x: number, z: number, roll: number, variantRoll: number): PropId | undefined {
+// Nothing within 0.35 of the lane. High on the bank (rise above 0.85) inside forest patches, a tree 75% of the time. At
+// least 1.1 from the lane and past the foot of the bank, a rock 7% and rock chunks 4% of the time. Otherwise a grass
+// tuft 32% of the time.
+function pickProp(x: number, z: number, seed: number, roll: number, variantRoll: number): PropId | undefined {
+    const forestSize = 6;
+    const forestAbove = 0.42;
+    const treeRiseAbove = 0.85;
+    const treeChance = 0.75;
+    const rockChance = 0.07;
+    const rockChunkChance = 0.11;
+    const grassTuftChance = 0.32;
+    const propClearance = 1.1;
+    const grassTuftClearance = 0.35;
+    const rocks: PropId[] = ['rock0', 'rock1', 'rock2', 'rock3'];
+    const rockChunks: PropId[] = ['rockChunks0', 'rockChunks1', 'rockChunks2'];
+    const grassTufts: PropId[] = ['grassTuft0', 'grassTuft1', 'grassTuft2', 'grassTuft3'];
+
     const clearance = Math.abs(x) - FIELD_HALF_WIDTH;
-    if (clearance < GRASS_TUFT_CLEARANCE) {
+    if (clearance < grassTuftClearance) {
         return undefined;
     }
 
-    const rise = bankRise(x, z);
-    const forest = patchNoise(x / FOREST_SIZE, z / FOREST_SIZE, TERRAIN_SEED + 3);
-    if (rise > TREE_RISE_ABOVE && forest > FOREST_ABOVE && roll < TREE_CHANCE) {
+    const rise = bankRise(x, z, seed);
+    const forest = patchNoise(x / forestSize, z / forestSize, seed + 3);
+    if (rise > treeRiseAbove && forest > forestAbove && roll < treeChance) {
         return pickVariant(TREES, variantRoll);
     }
 
-    if (clearance >= PROP_CLEARANCE) {
-        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHANCE) {
-            return pickVariant(ROCKS, variantRoll);
+    if (clearance >= propClearance) {
+        if (rise > BANK_FOOT_BELOW && roll < rockChance) {
+            return pickVariant(rocks, variantRoll);
         }
 
-        if (rise > BANK_FOOT_BELOW && roll < ROCK_CHUNK_CHANCE) {
-            return pickVariant(ROCK_CHUNKS, variantRoll);
+        if (rise > BANK_FOOT_BELOW && roll < rockChunkChance) {
+            return pickVariant(rockChunks, variantRoll);
         }
     }
 
-    return roll < GRASS_TUFT_CHANCE ? pickVariant(GRASS_TUFTS, variantRoll) : undefined;
+    return roll < grassTuftChance ? pickVariant(grassTufts, variantRoll) : undefined;
 }
 
-function scatterProps(surfaceHeightAt: (x: number, z: number) => number) {
+// One candidate prop per 1.1-unit square, at a random spot in the square. Trees get a slight random turn, everything
+// else any turn, and a random size within treeScale or propScale. Props sink 0.05 into the ground.
+function scatterProps(surfaceHeightAt: (x: number, z: number) => number, seed: number) {
+    const treeScale = { min: 0.85, max: 1.25 };
+    const propScale = { min: 0.7, max: 1.1 };
+    const propCell = 1.1;
+    const propMinZ = -16;
+    const propMaxZ = 36;
+    const propMaxX = 28;
+    const treeYawJitter = 0.25;
+    const sinkDepth = 0.05;
+
     const placements: PropPlacement[] = [];
-    const lastColumn = Math.ceil(PROP_MAX_X / PROP_CELL);
-    for (let row = Math.floor(PROP_MIN_Z / PROP_CELL); row <= PROP_MAX_Z / PROP_CELL; row++) {
+    const lastColumn = Math.ceil(propMaxX / propCell);
+    for (let row = Math.floor(propMinZ / propCell); row <= propMaxZ / propCell; row++) {
         for (let column = -lastColumn; column < lastColumn; column++) {
-            const x = (column + hashNoise(column, row, TERRAIN_SEED + 10)) * PROP_CELL;
-            const z = (row + hashNoise(column, row, TERRAIN_SEED + 11)) * PROP_CELL;
-            const roll = hashNoise(column, row, TERRAIN_SEED + 12);
-            const variantRoll = hashNoise(column, row, TERRAIN_SEED + 13);
-            const prop = pickProp(x, z, roll, variantRoll);
+            const x = (column + hashNoise(column, row, seed + 10)) * propCell;
+            const z = (row + hashNoise(column, row, seed + 11)) * propCell;
+            const roll = hashNoise(column, row, seed + 12);
+            const variantRoll = hashNoise(column, row, seed + 13);
+            const prop = pickProp(x, z, seed, roll, variantRoll);
             if (!prop) {
                 continue;
             }
 
             const isTree = TREES.includes(prop);
-            const scale = isTree ? TREE_SCALE : PROP_SCALE;
-            const yawRoll = hashNoise(column, row, TERRAIN_SEED + 14);
-            const scaleRoll = hashNoise(column, row, TERRAIN_SEED + 15);
+            const scale = isTree ? treeScale : propScale;
+            const yawRoll = hashNoise(column, row, seed + 14);
+            const scaleRoll = hashNoise(column, row, seed + 15);
             placements.push({
                 prop,
                 x,
-                y: surfaceHeightAt(x, z) - SINK_DEPTH,
+                y: surfaceHeightAt(x, z) - sinkDepth,
                 z,
-                yaw: isTree ? (yawRoll - 0.5) * 2 * TREE_YAW_JITTER : yawRoll * 2 * Math.PI,
+                yaw: isTree ? (yawRoll - 0.5) * 2 * treeYawJitter : yawRoll * 2 * Math.PI,
                 scale: lerp(scale.min, scale.max, scaleRoll),
             });
         }

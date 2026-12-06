@@ -8,7 +8,7 @@ import { createUnlitMaterial } from '../../render/materials';
 import { TERRAIN_ALPHA_INDEX } from '../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../rulebook/rules';
 import { SQUAD_UNITS } from '../../rulebook/squad';
-import { preloadedIconImage, unitIcon } from './icons';
+import { preloadedIconImages, unitIcon } from './icons';
 import type { Reinforcement, ReinforcementOffer, ReinforcementSide } from '../../sim/entities';
 import type { Game } from '../../sim/game';
 import { lerp } from '../../util/math';
@@ -26,22 +26,6 @@ const TEXTURE_HEIGHT = 470;
 const MIDDLE_GAP = 0.2;
 const PANEL_WIDTH = FIELD_HALF_WIDTH - MIDDLE_GAP / 2;
 const PANEL_HEIGHT = (PANEL_WIDTH * TEXTURE_HEIGHT) / TEXTURE_WIDTH;
-const GROUND_LIFT = 0.05;
-const FADE_DISTANCE = 2;
-const CHOSEN_OPACITY = 1;
-const UNCHOSEN_OPACITY = 0.55;
-const PILLAR_WIDTH = 26;
-const PILLAR_INSET = 6;
-const BEAM_HEIGHT = 10;
-const BEAM_TOP = 26;
-const EDGE_GLOW_WIDTH = 150;
-const PORTRAIT_SIZE = 250;
-const PORTRAIT_RING_WIDTH = 10;
-const CONTENT_GAP = 36;
-const AMOUNT_FONT_SIZE = 210;
-const NAME_FONT_SIZE = 84;
-const GLOW_BLUR = 30;
-const FONT_FAMILY = "'Friz Quadrata', 'Marcellus', Georgia, serif";
 
 export const REINFORCEMENT_COLORS: { [Key in ReinforcementOffer['kind']]: Color3 } = {
     add: new Color3(0.25, 0.7, 1),
@@ -54,6 +38,10 @@ export function reinforcementPanelX(side: ReinforcementSide) {
 }
 
 export function createReinforcementViews(root: TransformNode) {
+    const fadeDistance = 2;
+    const chosenOpacity = 1;
+    const unchosenOpacity = 0.55;
+
     const panels = [createPanel(root, 0), createPanel(root, 1)];
     let shownReinforcement: Reinforcement | undefined;
 
@@ -72,9 +60,9 @@ export function createReinforcementViews(root: TransformNode) {
         }
 
         const z = lerp(reinforcement.previousZ, reinforcement.z, interpolation);
-        const fadeIn = Math.min(1, (SPAWN_Z - z) / FADE_DISTANCE);
+        const fadeIn = Math.min(1, (SPAWN_Z - z) / fadeDistance);
         for (const panel of panels) {
-            const opacity = panel.side === game.reinforcementSide ? CHOSEN_OPACITY : UNCHOSEN_OPACITY;
+            const opacity = panel.side === game.reinforcementSide ? chosenOpacity : unchosenOpacity;
             placePanel(panel, z, fadeIn * opacity);
         }
     }
@@ -101,7 +89,9 @@ function reinforcementOfferLabel(offer: ReinforcementOffer) {
 }
 
 function placePanel(panel: Panel, z: number, opacity: number) {
-    panel.mesh.position.set(panel.x, GROUND_LIFT, z + PANEL_HEIGHT / 2);
+    const groundLift = 0.05;
+
+    panel.mesh.position.set(panel.x, groundLift, z + PANEL_HEIGHT / 2);
     panel.material.alpha = opacity;
     panel.mesh.setEnabled(true);
 }
@@ -129,13 +119,28 @@ function createPanel(root: TransformNode, side: ReinforcementSide) {
 }
 
 function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementOffer) {
+    const pillarWidth = 26;
+    const pillarInset = 6;
+    const beamHeight = 10;
+    const beamTop = 26;
+    const edgeGlowWidth = 150;
+    const portraitSize = 250;
+    const portraitRingWidth = 10;
+    const contentGap = 36;
+    const amountFontSize = 210;
+    const nameFontSize = 84;
+    const glowBlur = 30;
+    const fontFamily = "'Friz Quadrata', 'Marcellus', Georgia, serif";
+    const white = Color3.White();
+    const lightBlend = 0.75;
+
     const iconUrl = unitIcon(offer.unit);
-    const icon = preloadedIconImage(iconUrl);
+    const icon = preloadedIconImages[iconUrl]!;
     const context = texture.getContext() as CanvasRenderingContext2D;
 
     const color = REINFORCEMENT_COLORS[offer.kind];
     const glowColor = rgba(color, 1);
-    const light = mixColor(color, 1, 0.75);
+    const light = Color3.Lerp(color, white, lightBlend);
     const lightColor = rgba(light, 1);
     const curtainTop = rgba(color, 0.35);
     const curtainMiddle = rgba(color, 0.12);
@@ -146,97 +151,89 @@ function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementO
     context.clearRect(0, 0, TEXTURE_WIDTH, TEXTURE_HEIGHT);
     context.save();
 
-    const left = PILLAR_INSET + PILLAR_WIDTH / 2;
+    const left = pillarInset + pillarWidth / 2;
     const right = TEXTURE_WIDTH - left;
 
-    const curtain = context.createLinearGradient(0, BEAM_TOP, 0, TEXTURE_HEIGHT);
+    const curtain = context.createLinearGradient(0, beamTop, 0, TEXTURE_HEIGHT);
     curtain.addColorStop(0, curtainTop);
     curtain.addColorStop(0.5, curtainMiddle);
     curtain.addColorStop(1, curtainBottom);
     context.fillStyle = curtain;
-    context.fillRect(left, BEAM_TOP, right - left, TEXTURE_HEIGHT - BEAM_TOP);
+    context.fillRect(left, beamTop, right - left, TEXTURE_HEIGHT - beamTop);
     for (const [from, to] of [
-        [left, left + EDGE_GLOW_WIDTH],
-        [right, right - EDGE_GLOW_WIDTH],
+        [left, left + edgeGlowWidth],
+        [right, right - edgeGlowWidth],
     ] as const) {
         const edge = context.createLinearGradient(from, 0, to, 0);
         edge.addColorStop(0, edgeInner);
         edge.addColorStop(1, edgeOuter);
         context.fillStyle = edge;
-        context.fillRect(Math.min(from, to), BEAM_TOP, EDGE_GLOW_WIDTH, TEXTURE_HEIGHT - BEAM_TOP);
+        context.fillRect(Math.min(from, to), beamTop, edgeGlowWidth, TEXTURE_HEIGHT - beamTop);
     }
 
     context.shadowColor = glowColor;
-    context.shadowBlur = GLOW_BLUR;
+    context.shadowBlur = glowBlur;
     context.fillStyle = lightColor;
     context.beginPath();
-    context.roundRect(PILLAR_INSET, BEAM_TOP - BEAM_HEIGHT, PILLAR_WIDTH, TEXTURE_HEIGHT - BEAM_TOP, PILLAR_WIDTH / 2);
+    context.roundRect(pillarInset, beamTop - beamHeight, pillarWidth, TEXTURE_HEIGHT - beamTop, pillarWidth / 2);
     context.roundRect(
-        TEXTURE_WIDTH - PILLAR_INSET - PILLAR_WIDTH,
-        BEAM_TOP - BEAM_HEIGHT,
-        PILLAR_WIDTH,
-        TEXTURE_HEIGHT - BEAM_TOP,
-        PILLAR_WIDTH / 2,
+        TEXTURE_WIDTH - pillarInset - pillarWidth,
+        beamTop - beamHeight,
+        pillarWidth,
+        TEXTURE_HEIGHT - beamTop,
+        pillarWidth / 2,
     );
-    context.roundRect(left, BEAM_TOP - BEAM_HEIGHT / 2, right - left, BEAM_HEIGHT, BEAM_HEIGHT / 2);
+    context.roundRect(left, beamTop - beamHeight / 2, right - left, beamHeight, beamHeight / 2);
     context.fill();
 
     const amount = reinforcementOfferLabel(offer);
     const name = SQUAD_UNITS[offer.unit].name;
-    const amountFont = `bold ${AMOUNT_FONT_SIZE}px ${FONT_FAMILY}`;
-    const nameFont = `bold ${NAME_FONT_SIZE}px ${FONT_FAMILY}`;
+    const amountFont = `bold ${amountFontSize}px ${fontFamily}`;
+    const nameFont = `bold ${nameFontSize}px ${fontFamily}`;
 
     context.font = amountFont;
     const amountWidth = context.measureText(amount).width;
     context.font = nameFont;
     const nameWidth = context.measureText(name).width;
 
-    const maxTextWidth = right - left - PILLAR_WIDTH * 2 - PORTRAIT_SIZE - CONTENT_GAP;
+    const maxTextWidth = right - left - pillarWidth * 2 - portraitSize - contentGap;
     const textWidth = Math.min(maxTextWidth, Math.max(amountWidth, nameWidth));
-    const contentLeft = (TEXTURE_WIDTH - (PORTRAIT_SIZE + CONTENT_GAP + textWidth)) / 2;
-    const centerY = (BEAM_TOP + TEXTURE_HEIGHT) / 2;
-    const portraitX = contentLeft + PORTRAIT_SIZE / 2;
+    const contentLeft = (TEXTURE_WIDTH - (portraitSize + contentGap + textWidth)) / 2;
+    const centerY = (beamTop + TEXTURE_HEIGHT) / 2;
+    const portraitX = contentLeft + portraitSize / 2;
 
     context.beginPath();
-    context.arc(portraitX, centerY, PORTRAIT_SIZE / 2 + PORTRAIT_RING_WIDTH / 2, 0, Math.PI * 2);
-    context.lineWidth = PORTRAIT_RING_WIDTH;
+    context.arc(portraitX, centerY, portraitSize / 2 + portraitRingWidth / 2, 0, Math.PI * 2);
+    context.lineWidth = portraitRingWidth;
     context.strokeStyle = lightColor;
     context.stroke();
 
     context.shadowBlur = 0;
     context.save();
     context.beginPath();
-    context.arc(portraitX, centerY, PORTRAIT_SIZE / 2, 0, Math.PI * 2);
+    context.arc(portraitX, centerY, portraitSize / 2, 0, Math.PI * 2);
     context.clip();
     context.fillStyle = 'rgba(0, 0, 0, 0.6)';
     context.fill();
-    context.drawImage(icon, contentLeft, centerY - PORTRAIT_SIZE / 2, PORTRAIT_SIZE, PORTRAIT_SIZE);
+    context.drawImage(icon, contentLeft, centerY - portraitSize / 2, portraitSize, portraitSize);
     context.restore();
 
-    const textX = contentLeft + PORTRAIT_SIZE + CONTENT_GAP;
+    const textX = contentLeft + portraitSize + contentGap;
 
     context.textBaseline = 'alphabetic';
     context.shadowColor = glowColor;
-    context.shadowBlur = GLOW_BLUR;
+    context.shadowBlur = glowBlur;
     context.fillStyle = '#ffffff';
     context.font = amountFont;
-    context.fillText(amount, textX, centerY + AMOUNT_FONT_SIZE * 0.28, textWidth);
+    context.fillText(amount, textX, centerY + amountFontSize * 0.28, textWidth);
 
     context.shadowColor = 'rgba(0, 0, 0, 0.9)';
     context.shadowBlur = 10;
     context.font = nameFont;
-    context.fillText(name, textX, centerY + AMOUNT_FONT_SIZE * 0.28 + NAME_FONT_SIZE * 1.1, textWidth);
+    context.fillText(name, textX, centerY + amountFontSize * 0.28 + nameFontSize * 1.1, textWidth);
 
     context.restore();
     texture.update();
-}
-
-function mixColor(color: Color3, target: number, amount: number) {
-    return new Color3(
-        color.r + (target - color.r) * amount,
-        color.g + (target - color.g) * amount,
-        color.b + (target - color.b) * amount,
-    );
 }
 
 function rgba(color: Color3, alpha: number) {

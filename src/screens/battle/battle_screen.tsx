@@ -27,16 +27,25 @@ export function createBattleScreen(
     stage: BattleStage,
     { onRestart, onExit }: BattleScreenOptions,
 ) {
-    const { battlefield, overlays, reinforcementViews, blobShadows, particles, damageNumbers, bolts, modelContainers } =
-        stage;
-    stage.show();
+    const {
+        battlefield,
+        overlays,
+        reinforcementViews,
+        blobShadows,
+        particles,
+        damageNumbers,
+        lightningArcs,
+        modelContainers,
+    } = stage;
+    const seed = Date.now();
+    stage.show(seed);
 
     const unitViews = createUnitViews<Unit>(unitPool, blobShadows);
     const wildlife = createWildlife(unitPool, blobShadows, modelContainers, battlefield.groundHeightAt);
     const eventEffects = createEventEffects({
         particles,
         damageNumbers,
-        bolts,
+        lightningArcs,
         unitViews,
         modelContainers,
         sfx,
@@ -44,7 +53,7 @@ export function createBattleScreen(
         squadX: () => game.squadX,
     });
 
-    const game = createGame({ seed: Date.now(), onEvent: eventEffects.onEvent });
+    const game = createGame({ seed, onEvent: eventEffects.onEvent });
     const { status, refresh: refreshStatus } = createBattleStatus(game);
     const timeOfDay = createTimeOfDay();
 

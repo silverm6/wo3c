@@ -1,12 +1,14 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import '@babylonjs/core/Rendering/outlineRenderer';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScreenContext } from '../../engine/screen';
 import { createBlobShadows } from '../../render/blob_shadows';
-import { createBolts } from '../../render/bolts';
+import { createLightningArcs } from '../../render/lightning_arcs';
 import { createDamageNumbers } from '../../render/damage_numbers';
 import { createParticles } from '../../render/particles';
+import type { ModelId } from '../../rulebook/models';
 import { UNIT_MODELS } from '../../rulebook/roster';
 import { CAMERA_PITCH, createBattlefield } from './battlefield';
 import { createReinforcementViews } from './reinforcement_views';
@@ -17,25 +19,27 @@ import type { LoadPhase } from '../../ui/loading_screen';
 import { waitForPaint } from '../../util/wait_for_paint';
 
 export type BattleStage = Awaited<ReturnType<typeof createBattleStage>>;
-
-const WARMUP_Y = 1;
-const WARMUP_Z = 6;
-const WARMUP_FRAMES = 3;
-const PREBUILT_VIEWS_PER_MODEL = 8;
-const WARMUP_COLOR = Color3.White();
-const STAGE_MODELS = [...UNIT_MODELS, ...WILDLIFE_MODELS];
+export type ModelContainers = { [Id in ModelId]?: AssetContainer };
 
 export async function createBattleStage(
     { scene, loadUnit, unitPool }: ScreenContext,
     onLoadPhase: (phase: LoadPhase) => void,
 ) {
-    const loadingModels = STAGE_MODELS.map(loadUnit);
+    const warmupY = 1;
+    const warmupZ = 6;
+    const prebuiltViewsPerModel = 8;
+    const warmupColor = Color3.White();
+    const stageModels = [...UNIT_MODELS, ...WILDLIFE_MODELS];
+
+    const loadingModels = stageModels.map(loadUnit);
     const loadingIcons = preloadIcons();
     const loadedModels = await Promise.all(loadingModels);
     await loadingIcons;
 
-    const entries = STAGE_MODELS.map((model, index) => [model, loadedModels[index]!] as const);
-    const modelContainers = new Map(entries);
+    const modelContainers: ModelContainers = {};
+    stageModels.forEach((model, index) => {
+        modelContainers[model] = loadedModels[index];
+    });
 
     const root = new TransformNode('battle', scene);
     const battlefield = await createBattlefield(root);
@@ -44,37 +48,38 @@ export async function createBattleStage(
     const blobShadows = createBlobShadows(root);
     const particles = createParticles(root, CAMERA_PITCH);
     const damageNumbers = createDamageNumbers(root, CAMERA_PITCH);
-    const bolts = createBolts(root);
+    const lightningArcs = createLightningArcs(root);
 
     onLoadPhase('animations');
     await waitForPaint();
-    const releaseWarmUpViews = unitPool.warmUp(loadedModels, WARMUP_Z, WARMUP_COLOR);
+    const releaseWarmUpViews = unitPool.warmUp(loadedModels, warmupZ, warmupColor);
     onLoadPhase('shaders');
     await waitForPaint();
 
-    overlays.warmUp(WARMUP_Y, WARMUP_Z);
-    reinforcementViews.warmUp(WARMUP_Z);
+    overlays.warmUp(warmupY, warmupZ);
+    reinforcementViews.warmUp(warmupZ);
 
-    blobShadows.add(0, 0, WARMUP_Z, 1, 0, 1);
+    blobShadows.add(0, 0, warmupZ, 1, 0, 1);
     blobShadows.flush();
 
     particles.update(0);
-    particles.drawGlow(0, WARMUP_Y, WARMUP_Z, 1, WARMUP_COLOR);
+    particles.drawGlow(0, warmupY, warmupZ, 1, warmupColor);
     particles.flush();
 
-    damageNumbers.add(0, WARMUP_Y, WARMUP_Z, 1_234_567_890, { size: 1, lifetime: 1, color: WARMUP_COLOR });
+    damageNumbers.add(0, warmupY, warmupZ, 1_234_567_890, { size: 1, lifetime: 1, color: warmupColor });
     damageNumbers.update(0.5);
 
-    bolts.warmUp(WARMUP_Y, WARMUP_Z);
+    lightningArcs.warmUp(warmupY, warmupZ);
     battlefield.update(0);
 
     await scene.whenReadyAsync();
     renderWarmUpFrames(scene);
-    unitPool.prebuildViews(loadedModels, PREBUILT_VIEWS_PER_MODEL);
+    unitPool.prebuildViews(loadedModels, prebuiltViewsPerModel);
     releaseWarmUpViews();
     hide();
 
-    function show() {
+    function show(seed: number) {
+        battlefield.generate(seed);
         root.setEnabled(true);
         battlefield.activate();
     }
@@ -83,7 +88,7 @@ export async function createBattleStage(
         root.setEnabled(false);
         particles.clear();
         damageNumbers.clear();
-        bolts.clear();
+        lightningArcs.clear();
     }
 
     return {
@@ -94,14 +99,16 @@ export async function createBattleStage(
         blobShadows,
         particles,
         damageNumbers,
-        bolts,
+        lightningArcs,
         show,
         hide,
     };
 }
 
 function renderWarmUpFrames(scene: Scene) {
-    for (let frame = 0; frame < WARMUP_FRAMES; frame++) {
+    const warmupFrames = 3;
+
+    for (let frame = 0; frame < warmupFrames; frame++) {
         scene.render();
     }
 }
