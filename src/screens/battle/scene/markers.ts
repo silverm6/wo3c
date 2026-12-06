@@ -3,6 +3,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Lerp } from '@babylonjs/core/Maths/math.scalar.functions';
 import { CAMERA_PITCH } from './battlefield';
 import { SIM_STEP_SECONDS } from '../../../engine/loop';
 import { createXpGemMesh } from '../../../render/xp_gem';
@@ -12,7 +13,6 @@ import { createMissiles } from '../../../render/missiles';
 import { FLY_HEIGHT, ORB_POP_TIME } from '../../../rulebook/rules';
 import { definitionOf, groupMaxHp, type Enemy, type SquadGroup } from '../../../sim/entities';
 import type { Game } from '../../../sim/game';
-import { linearInterpolation } from '../../../util/math';
 
 export const ORB_COLORS = { xp: new Color3(0.35, 0.85, 1), chest: new Color3(1, 0.8, 0.25) };
 export const ORB_Y = 0.35;
@@ -65,48 +65,6 @@ export function createBattleOverlays(root: TransformNode) {
 
     const fillColor = new Color3();
 
-    function addEnemyBar(enemy: Enemy, interpolation: number) {
-        const { hp, radius, flying } = enemy.stats;
-        const x = linearInterpolation(enemy.previousX, enemy.x, interpolation);
-        const z = linearInterpolation(enemy.previousZ, enemy.z, interpolation);
-        const y = barHeight(radius, flying);
-        addBar(x, y, z, Math.max(barMinWidth, radius * barWidthPerRadius), enemy.hp / hp);
-    }
-
-    // One bar per group at the average position of its living troops, shown only while the group is hurt.
-    function addGroupBar(group: SquadGroup, interpolation: number) {
-        let living = 0;
-        let x = 0;
-        let z = 0;
-        for (const member of group.members) {
-            if (member.alive) {
-                living++;
-                x += linearInterpolation(member.previousX, member.x, interpolation);
-                z += linearInterpolation(member.previousZ, member.z, interpolation);
-            }
-        }
-
-        const maxHp = groupMaxHp(group);
-        if (living === 0 || group.hp >= maxHp) {
-            return;
-        }
-
-        const { radius, flying } = group.members[0]!.stats;
-        const y = barHeight(radius, flying);
-        addBar(x / living, y, z / living, groupBarWidth, group.hp / maxHp);
-    }
-
-    // The fill goes from green at full health through yellow at half to red at empty, and is left-aligned on the
-    // background.
-    function addBar(x: number, y: number, z: number, width: number, healthFraction: number) {
-        const clampedHealth = Math.max(0, healthFraction);
-        const filledWidth = clampedHealth * width;
-        fillColor.set(Math.min(1, 2 - 2 * clampedHealth), Math.min(1, 2 * clampedHealth), 0);
-
-        bars.add(x, y, z, width + barBorderSize * 2, barThickness + barBorderSize * 2, 1, barBackgroundColor);
-        bars.add(x - (width - filledWidth) / 2, y + fillLiftY, z + fillLiftZ, filledWidth, barThickness, 1, fillColor);
-    }
-
     function draw(game: Game, interpolation: number) {
         bars.clear();
         chests.clear();
@@ -114,7 +72,7 @@ export function createBattleOverlays(root: TransformNode) {
         missiles.clear();
 
         for (const enemy of game.enemies) {
-            if (enemy.hp > 0 && enemy.hp < enemy.stats.hp) {
+            if (enemy.hp < enemy.stats.hp) {
                 addEnemyBar(enemy, interpolation);
             }
         }
@@ -127,8 +85,8 @@ export function createBattleOverlays(root: TransformNode) {
             const length = Math.hypot(projectile.velocityX, projectile.velocityZ);
             const speed = length === 0 ? 1 : length;
             const { weapon } = definitionOf(projectile.source);
-            const x = linearInterpolation(projectile.previousX, projectile.x, interpolation);
-            const z = linearInterpolation(projectile.previousZ, projectile.z, interpolation);
+            const x = Lerp(projectile.previousX, projectile.x, interpolation);
+            const z = Lerp(projectile.previousZ, projectile.z, interpolation);
             missiles.add(
                 weapon,
                 x,
@@ -144,9 +102,9 @@ export function createBattleOverlays(root: TransformNode) {
         for (const orb of game.orbs) {
             const popProgress = Math.min(1, orb.age / ORB_POP_TIME);
             const growScale = 0.4 + 0.6 * popProgress;
-            const x = linearInterpolation(orb.previousX, orb.x, interpolation);
+            const x = Lerp(orb.previousX, orb.x, interpolation);
             const y = ORB_Y + Math.sin(popProgress * Math.PI) * orbPopHeight;
-            const z = linearInterpolation(orb.previousZ, orb.z, interpolation);
+            const z = Lerp(orb.previousZ, orb.z, interpolation);
             if (orb.kind === 'chest') {
                 const size = chestSize * growScale;
                 chests.add(x, y, z, size, size, size, ORB_COLORS.chest);
@@ -175,6 +133,47 @@ export function createBattleOverlays(root: TransformNode) {
         chests.flush();
         xpGems.flush();
         missiles.flush();
+    }
+
+    function addEnemyBar(enemy: Enemy, interpolation: number) {
+        const { hp, radius, flying } = enemy.stats;
+        const x = Lerp(enemy.previousX, enemy.x, interpolation);
+        const z = Lerp(enemy.previousZ, enemy.z, interpolation);
+        const y = barHeight(radius, flying);
+        addBar(x, y, z, Math.max(barMinWidth, radius * barWidthPerRadius), enemy.hp / hp);
+    }
+
+    // One bar per group at the average position of its living troops, shown only while the group is hurt.
+    function addGroupBar(group: SquadGroup, interpolation: number) {
+        let living = 0;
+        let x = 0;
+        let z = 0;
+        for (const member of group.members) {
+            if (member.alive) {
+                living++;
+                x += Lerp(member.previousX, member.x, interpolation);
+                z += Lerp(member.previousZ, member.z, interpolation);
+            }
+        }
+
+        const maxHp = groupMaxHp(group);
+        if (living === 0 || group.hp >= maxHp) {
+            return;
+        }
+
+        const { radius, flying } = group.members[0]!.stats;
+        const y = barHeight(radius, flying);
+        addBar(x / living, y, z / living, groupBarWidth, group.hp / maxHp);
+    }
+
+    // The fill goes from green at full health through yellow at half to red at empty, and is left-aligned on the
+    // background.
+    function addBar(x: number, y: number, z: number, width: number, healthFraction: number) {
+        const filledWidth = healthFraction * width;
+        fillColor.set(Math.min(1, 2 - 2 * healthFraction), Math.min(1, 2 * healthFraction), 0);
+
+        bars.add(x, y, z, width + barBorderSize * 2, barThickness + barBorderSize * 2, 1, barBackgroundColor);
+        bars.add(x - (width - filledWidth) / 2, y + fillLiftY, z + fillLiftZ, filledWidth, barThickness, 1, fillColor);
     }
 
     function warmUp(y: number, z: number) {

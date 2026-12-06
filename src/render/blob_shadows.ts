@@ -3,6 +3,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Clamp } from '@babylonjs/core/Maths/math.scalar.functions';
 import { createInstanceBatch } from './instance_batch';
 import { AFTERNOON, type Daylight } from './lighting';
 import { createRadialTexture } from './materials';
@@ -60,7 +61,7 @@ export function createBlobShadows(root: TransformNode) {
         sunZ = sunDirection.z / horizontal;
 
         const slope = shadowSlope(daylight) / afternoonSlope;
-        lengthScale = Math.min(lengthScaleRange.max, Math.max(lengthScaleRange.min, slope));
+        lengthScale = Clamp(slope, lengthScaleRange.min, lengthScaleRange.max);
 
         opacityScale = daylight.shadowOpacity;
     }

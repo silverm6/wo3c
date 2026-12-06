@@ -4,7 +4,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { linearInterpolation, smoothstep } from '../util/math';
+import { Clamp, Lerp, SmoothStep } from '@babylonjs/core/Maths/math.scalar.functions';
 import atlas from '../../assets/terrain/atlas.json';
 import atlasUrl from '../../assets/terrain/atlas.webp?url';
 
@@ -19,27 +19,17 @@ interface TerrainOptions {
     columns: number;
     rows: number;
     tileSize: number;
-    brightness: { [Key in TileId]?: number };
+    brightness: { [Key in TileId]: number };
 }
 
 export type TileId = keyof typeof atlas.tiles;
 
 export const TERRAIN_ALPHA_INDEX = 0;
 
-// Returns a random-looking number in [0, 1) that is always the same for the same (x, z, seed).
-// Unlike Math.random() it is repeatable and can be looked up by position, so a grid cell gets
-// the same roll every time and neighbouring cells get unrelated ones. This is a standard
-// game-dev technique (see Squirrel Eiserloh, "Noise-Based RNG", GDC 2017).
-// The hex constants are well-known mixing numbers from Knuth's multiplicative hashing,
-// xxHash and MurmurHash3: big odd numbers with scrambled bits, picked because they test well.
-// The multiply / shift / xor steps spread every input bit across every output bit.
-// Treat it as a black box: changing any constant reshuffles all terrain and props.
-export function hashNoise(x: number, z: number, seed: number) {
-    let hash = Math.imul(x, 0x27d4eb2d) ^ Math.imul(z, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1);
-    hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
-    hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+export function tilePatch(x: number, z: number, seed: number) {
+    const tilePatchSize = 6;
 
-    return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
+    return patchNoise(x / tilePatchSize, z / tilePatchSize, seed);
 }
 
 // Smooth random values that change gradually across the map, with some finer detail mixed in.
@@ -51,13 +41,7 @@ export function patchNoise(x: number, z: number, seed: number) {
 
     const base = valueNoise(x, z, seed);
 
-    return linearInterpolation(base, detail, detailWeight);
-}
-
-export function tilePatch(x: number, z: number, seed: number) {
-    const tilePatchSize = 6;
-
-    return patchNoise(x / tilePatchSize, z / tilePatchSize, seed);
+    return Lerp(base, detail, detailWeight);
 }
 
 export function roadTile(patch: number): TileId {
@@ -120,17 +104,10 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
     mesh.parent = root;
     mesh.freezeWorldMatrix();
 
-    function cornerHeight(column: number, row: number) {
-        const clampedColumn = Math.min(columns, Math.max(0, column));
-        const clampedRow = Math.min(rows, Math.max(0, row));
-
-        return cornerHeights[clampedRow * cornersPerRow + clampedColumn]!;
-    }
-
     // The ground height at any spot, blended from the heights of the four tile corners around it.
     function surfaceHeightAt(x: number, z: number) {
-        const gridX = Math.min(columns, Math.max(0, (x - minX) / tileSize));
-        const gridZ = Math.min(rows, Math.max(0, (z - minZ) / tileSize));
+        const gridX = Clamp((x - minX) / tileSize, 0, columns);
+        const gridZ = Clamp((z - minZ) / tileSize, 0, rows);
         const column = Math.min(columns - 1, Math.floor(gridX));
         const row = Math.min(rows - 1, Math.floor(gridZ));
         const blendX = gridX - column;
@@ -141,10 +118,10 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         const farLeft = cornerHeight(column, row + 1);
         const farRight = cornerHeight(column + 1, row + 1);
 
-        const near = linearInterpolation(nearLeft, nearRight, blendX);
-        const far = linearInterpolation(farLeft, farRight, blendX);
+        const near = Lerp(nearLeft, nearRight, blendX);
+        const far = Lerp(farLeft, farRight, blendX);
 
-        return linearInterpolation(near, far, blendZ);
+        return Lerp(near, far, blendZ);
     }
 
     // Every tile corner gets a ground type and a height. Each tile is first drawn in the lowest ground type among its
@@ -190,7 +167,7 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
             const vTop = 1 - (sheetRow * atlas.pitch + atlas.gutter) / atlas.height;
             const vBottom = vTop - atlas.cell / atlas.height;
 
-            const tileBrightness = brightness[tile] ?? 1;
+            const tileBrightness = brightness[tile];
             const firstVertex = positions.length / 3;
 
             const corners = [
@@ -264,6 +241,13 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         vertexData.applyToMesh(mesh);
     }
 
+    function cornerHeight(column: number, row: number) {
+        const clampedColumn = Clamp(column, 0, columns);
+        const clampedRow = Clamp(row, 0, rows);
+
+        return cornerHeights[clampedRow * cornersPerRow + clampedColumn]!;
+    }
+
     return { generate, surfaceHeightAt };
 }
 
@@ -271,16 +255,32 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
 function valueNoise(x: number, z: number, seed: number) {
     const cellX = Math.floor(x);
     const cellZ = Math.floor(z);
-    const blendX = smoothstep(x - cellX);
-    const blendZ = smoothstep(z - cellZ);
+    const blendX = SmoothStep(0, 1, x - cellX);
+    const blendZ = SmoothStep(0, 1, z - cellZ);
 
     const nearLeft = hashNoise(cellX, cellZ, seed);
     const nearRight = hashNoise(cellX + 1, cellZ, seed);
     const farLeft = hashNoise(cellX, cellZ + 1, seed);
     const farRight = hashNoise(cellX + 1, cellZ + 1, seed);
 
-    const near = linearInterpolation(nearLeft, nearRight, blendX);
-    const far = linearInterpolation(farLeft, farRight, blendX);
+    const near = Lerp(nearLeft, nearRight, blendX);
+    const far = Lerp(farLeft, farRight, blendX);
 
-    return linearInterpolation(near, far, blendZ);
+    return Lerp(near, far, blendZ);
+}
+
+// Returns a random-looking number in [0, 1) that is always the same for the same (x, z, seed).
+// Unlike Math.random() it is repeatable and can be looked up by position, so a grid cell gets
+// the same roll every time and neighbouring cells get unrelated ones. This is a standard
+// game-dev technique (see Squirrel Eiserloh, "Noise-Based RNG", GDC 2017).
+// The hex constants are well-known mixing numbers from Knuth's multiplicative hashing,
+// xxHash and MurmurHash3: big odd numbers with scrambled bits, picked because they test well.
+// The multiply / shift / xor steps spread every input bit across every output bit.
+// Treat it as a black box: changing any constant reshuffles all terrain and props.
+export function hashNoise(x: number, z: number, seed: number) {
+    let hash = Math.imul(x, 0x27d4eb2d) ^ Math.imul(z, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1);
+    hash = Math.imul(hash ^ (hash >>> 15), 0x85ebca6b);
+    hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+
+    return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
 }

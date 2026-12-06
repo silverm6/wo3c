@@ -1,4 +1,5 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
+import { Clamp } from '@babylonjs/core/Maths/math.scalar.functions';
 
 interface LoopHandlers {
     tick(secondsSinceLastUpdate: number): void;
@@ -30,7 +31,7 @@ export function startFixedStepLoop(engine: Engine, handlers: LoopHandlers) {
             return;
         }
 
-        fpsCapBudgetMs = Math.min(frameMs, Math.max(0, fpsCapBudgetMs - frameMs));
+        fpsCapBudgetMs = Clamp(fpsCapBudgetMs - frameMs, 0, frameMs);
         const frameDeltaTime = Math.min(unrenderedMs / 1000, 0.25);
         unrenderedMs = 0;
         unsimulatedTime += frameDeltaTime;

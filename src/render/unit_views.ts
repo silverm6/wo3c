@@ -10,10 +10,10 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { MorphTarget } from '@babylonjs/core/Morph/morphTarget';
 import type { Node } from '@babylonjs/core/node';
 import type { Scene } from '@babylonjs/core/scene';
+import { Lerp } from '@babylonjs/core/Maths/math.scalar.functions';
 import { BAKE_FPS, bakeAnimations, morphTargetsOf, type BakedClip, type ClipSet } from './animation_bake';
 import type { BlobShadows } from './blob_shadows';
 import type { MovingEntity } from '../sim/entities';
-import { linearInterpolation } from '../util/math';
 
 export type UnitPool = ReturnType<typeof createUnitPool>;
 export type UnitViews<T extends MovingEntity> = ReturnType<typeof createUnitViews<T>>;
@@ -63,20 +63,43 @@ const FLASH_ALPHA = 0.75;
 export function createUnitPool(scene: Scene) {
     const models = new Map<AssetContainer, UnitModel>();
 
-    function addModel(
-        container: AssetContainer,
-        instance: InstantiatedEntries,
-        rootNode: TransformNode,
-        meshes: AbstractMesh[],
-    ) {
-        const skinned = meshes.find((mesh) => mesh.skeleton !== null)!;
-        const animationGroups = findClips(instance);
-        const { texture, clips } = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, animationGroups);
-        const shadowSize = measureShadowSize(rootNode);
-        const model: UnitModel = { texture, clips, shadowSize, freeViews: [] };
-        models.set(container, model);
+    function prebuildViews(containers: AssetContainer[], count: number) {
+        const observer = scene.onBeforeRenderObservable.add(() => {
+            const containerNeedingMore = containers.find(
+                (container) => (models.get(container)?.freeViews.length ?? 0) < count,
+            );
+            if (containerNeedingMore !== undefined) {
+                const view = createView(containerNeedingMore);
+                returnView(view);
+            } else {
+                scene.onBeforeRenderObservable.remove(observer);
+            }
+        });
+    }
 
-        return model;
+    function warmUp(containers: AssetContainer[], z: number, overlayColor: Color3) {
+        const warmUpViews = containers.map((container) => {
+            const view = takeView(container);
+            view.rootNode.position.set(0, 0, z);
+            view.rootNode.setEnabled(true);
+            playClip(view, view.model.clips.walk, true, 1, false);
+            for (const mesh of view.meshes) {
+                mesh.overlayColor = overlayColor;
+                mesh.renderOverlay = true;
+            }
+
+            return view;
+        });
+
+        return () => {
+            for (const view of warmUpViews) {
+                returnView(view);
+            }
+        };
+    }
+
+    function takeView(container: AssetContainer) {
+        return models.get(container)?.freeViews.pop() ?? createView(container);
     }
 
     function createView(container: AssetContainer): UnitView {
@@ -122,43 +145,20 @@ export function createUnitPool(scene: Scene) {
         };
     }
 
-    function takeView(container: AssetContainer) {
-        return models.get(container)?.freeViews.pop() ?? createView(container);
-    }
+    function addModel(
+        container: AssetContainer,
+        instance: InstantiatedEntries,
+        rootNode: TransformNode,
+        meshes: AbstractMesh[],
+    ) {
+        const skinned = meshes.find((mesh) => mesh.skeleton !== null)!;
+        const animationGroups = findClips(instance);
+        const { texture, clips } = bakeAnimations(scene, skinned.skeleton!, skinned, meshes, animationGroups);
+        const shadowSize = measureShadowSize(rootNode);
+        const model: UnitModel = { texture, clips, shadowSize, freeViews: [] };
+        models.set(container, model);
 
-    function prebuildViews(containers: AssetContainer[], count: number) {
-        const observer = scene.onBeforeRenderObservable.add(() => {
-            const containerNeedingMore = containers.find(
-                (container) => (models.get(container)?.freeViews.length ?? 0) < count,
-            );
-            if (containerNeedingMore !== undefined) {
-                const view = createView(containerNeedingMore);
-                returnView(view);
-            } else {
-                scene.onBeforeRenderObservable.remove(observer);
-            }
-        });
-    }
-
-    function warmUp(containers: AssetContainer[], z: number, overlayColor: Color3) {
-        const warmUpViews = containers.map((container) => {
-            const view = takeView(container);
-            view.rootNode.position.set(0, 0, z);
-            view.rootNode.setEnabled(true);
-            playClip(view, view.model.clips.walk, true, 1, false);
-            for (const mesh of view.meshes) {
-                mesh.overlayColor = overlayColor;
-                mesh.renderOverlay = true;
-            }
-
-            return view;
-        });
-
-        return () => {
-            for (const view of warmUpViews) {
-                returnView(view);
-            }
-        };
+        return model;
     }
 
     return { takeView, returnView, prebuildViews, warmUp };
@@ -257,23 +257,13 @@ export function createUnitViews<T extends MovingEntity>(
         corpses.push({ view, timeLeft: duration, duration });
     }
 
-    function addShadow(view: UnitView, opacity: number) {
-        if (view.shadowSize === 0) {
-            return;
-        }
-
-        const { position } = view.rootNode;
-        const groundY = position.y - view.flyHeight;
-        shadows.add(position.x, groundY, position.z, view.shadowSize, view.flyHeight, opacity);
-    }
-
     // Units face the way they move unless their facing is fixed, and go back to walking or standing once their attack
     // animation ends. Dead units stay for their death animation, up to a time limit, while their shadow fades.
     function update(interpolation: number, secondsSinceLastUpdate: number) {
         for (const [unit, view] of views) {
             const { position, rotation } = view.rootNode;
-            position.x = linearInterpolation(unit.previousX, unit.x, interpolation);
-            position.z = linearInterpolation(unit.previousZ, unit.z, interpolation);
+            position.x = Lerp(unit.previousX, unit.x, interpolation);
+            position.z = Lerp(unit.previousZ, unit.z, interpolation);
             position.y = (groundHeightAt?.(position.x, position.z) ?? 0) + view.flyHeight;
             addShadow(view, 1);
             fadeFlash(view, secondsSinceLastUpdate);
@@ -304,6 +294,16 @@ export function createUnitViews<T extends MovingEntity>(
             advanceClip(corpse.view, secondsSinceLastUpdate);
             addShadow(corpse.view, corpse.timeLeft / corpse.duration);
         }
+    }
+
+    function addShadow(view: UnitView, opacity: number) {
+        if (view.shadowSize === 0) {
+            return;
+        }
+
+        const { position } = view.rootNode;
+        const groundY = position.y - view.flyHeight;
+        shadows.add(position.x, groundY, position.z, view.shadowSize, view.flyHeight, opacity);
     }
 
     function dispose() {
@@ -361,6 +361,15 @@ function isMoving(unit: MovingEntity) {
     return unit.velocityX !== 0 || unit.velocityZ !== 0;
 }
 
+function loopIdleOrWalk(view: UnitView, moving: boolean) {
+    const clip = moving ? view.model.clips.walk : view.model.clips.stand;
+    if (view.clip === clip && view.looping) {
+        return;
+    }
+
+    playClip(view, clip, true, 1, true);
+}
+
 function playClip(view: UnitView, clip: BakedClip, looping: boolean, speed: number, randomStart: boolean) {
     view.clip = clip;
     view.clipTime = randomStart ? Math.random() * clip.duration : 0;
@@ -373,15 +382,6 @@ function playClip(view: UnitView, clip: BakedClip, looping: boolean, speed: numb
         BAKE_FPS,
     );
     applyClipPose(view);
-}
-
-function loopIdleOrWalk(view: UnitView, moving: boolean) {
-    const clip = moving ? view.model.clips.walk : view.model.clips.stand;
-    if (view.clip === clip && view.looping) {
-        return;
-    }
-
-    playClip(view, clip, true, 1, true);
 }
 
 function advanceClip(view: UnitView, secondsSinceLastUpdate: number) {

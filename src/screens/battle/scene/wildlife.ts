@@ -1,3 +1,4 @@
+import { Clamp } from '@babylonjs/core/Maths/math.scalar.functions';
 import type { BlobShadows } from '../../../render/blob_shadows';
 import { createUnitViews, type UnitPool } from '../../../render/unit_views';
 import type { ModelId } from '../../../rulebook/models';
@@ -69,9 +70,14 @@ export function createWildlife(
     const ratContainer = containers.rat!;
     views.addUnit(rat, ratContainer, { heading: rng.float(0, 2 * Math.PI) });
 
-    function pickTarget() {
-        rat.targetX = Math.min(ratMaxX, Math.max(ratMinX, rat.x + rng.float(-ratWander, ratWander)));
-        rat.targetZ = Math.min(ratMaxZ, Math.max(ratMinZ, rat.z + rng.float(-ratWander, ratWander)));
+    function tick(secondsSinceLastUpdate: number) {
+        rat.previousX = rat.x;
+        rat.previousZ = rat.z;
+
+        steer(secondsSinceLastUpdate);
+
+        rat.x += rat.velocityX * secondsSinceLastUpdate;
+        rat.z += rat.velocityZ * secondsSinceLastUpdate;
     }
 
     // The rat rests for a few seconds, then walks to a random nearby point inside its area, and repeats.
@@ -100,14 +106,11 @@ export function createWildlife(
         rat.velocityZ = (deltaZ / distance) * ratSpeed;
     }
 
-    function tick(secondsSinceLastUpdate: number) {
-        rat.previousX = rat.x;
-        rat.previousZ = rat.z;
-
-        steer(secondsSinceLastUpdate);
-
-        rat.x += rat.velocityX * secondsSinceLastUpdate;
-        rat.z += rat.velocityZ * secondsSinceLastUpdate;
+    function pickTarget() {
+        const wanderX = rat.x + rng.float(-ratWander, ratWander);
+        const wanderZ = rat.z + rng.float(-ratWander, ratWander);
+        rat.targetX = Clamp(wanderX, ratMinX, ratMaxX);
+        rat.targetZ = Clamp(wanderZ, ratMinZ, ratMaxZ);
     }
 
     return { tick, update: views.update, dispose: views.dispose };

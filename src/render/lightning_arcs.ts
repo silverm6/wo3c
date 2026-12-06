@@ -4,6 +4,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Clamp } from '@babylonjs/core/Maths/math.scalar.functions';
 import { createInstanceBatch } from './instance_batch';
 import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from './materials';
 import lightningUrl from '../../assets/effects/lightning.png?url';
@@ -69,7 +70,7 @@ export function createLightningArcs(root: TransformNode) {
             const deltaX = arc.toX - arc.fromX;
             const deltaZ = arc.toZ - arc.fromZ;
             const length = Math.max(Math.hypot(deltaX, deltaZ), Number.EPSILON);
-            const width = Math.min(maxWidth, Math.max(minWidth, length * widthPerLength));
+            const width = Clamp(length * widthPerLength, minWidth, maxWidth);
             const flip = Math.floor(arc.age * flickersPerSecond) % 2 === 0 ? 1 : -1;
             batch.add(
                 (arc.fromX + arc.toX) / 2,

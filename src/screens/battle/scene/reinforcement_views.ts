@@ -4,6 +4,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Lerp } from '@babylonjs/core/Maths/math.scalar.functions';
 import { createUnlitMaterial } from '../../../render/materials';
 import { TERRAIN_ALPHA_INDEX } from '../../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
@@ -11,7 +12,6 @@ import { SQUAD_UNITS } from '../../../rulebook/squad';
 import { preloadedIconImages, unitIcon } from '../icons';
 import type { Reinforcement, ReinforcementOffer, ReinforcementSide } from '../../../sim/entities';
 import type { Game } from '../../../sim/game';
-import { linearInterpolation } from '../../../util/math';
 
 interface Panel {
     side: ReinforcementSide;
@@ -32,10 +32,6 @@ export const REINFORCEMENT_COLORS: { [Key in ReinforcementOffer['kind']]: Color3
     multiply: new Color3(0.8, 0.45, 1),
     recruit: new Color3(0.25, 0.7, 1),
 };
-
-export function reinforcementPanelX(side: ReinforcementSide) {
-    return ((side === 0 ? -1 : 1) * (MIDDLE_GAP + PANEL_WIDTH)) / 2;
-}
 
 export function createReinforcementViews(root: TransformNode) {
     const fadeDistance = 2;
@@ -59,7 +55,7 @@ export function createReinforcementViews(root: TransformNode) {
             }
         }
 
-        const z = linearInterpolation(reinforcement.previousZ, reinforcement.z, interpolation);
+        const z = Lerp(reinforcement.previousZ, reinforcement.z, interpolation);
         const fadeIn = Math.min(1, (SPAWN_Z - z) / fadeDistance);
         for (const panel of panels) {
             const opacity = panel.side === game.reinforcementSide ? chosenOpacity : unchosenOpacity;
@@ -82,10 +78,6 @@ export function createReinforcementViews(root: TransformNode) {
     }
 
     return { draw, warmUp };
-}
-
-function reinforcementOfferLabel(offer: ReinforcementOffer) {
-    return offer.kind === 'multiply' ? `×${offer.factor}` : `+${offer.amount}`;
 }
 
 function placePanel(panel: Panel, z: number, opacity: number) {
@@ -116,6 +108,10 @@ function createPanel(root: TransformNode, side: ReinforcementSide) {
     const x = reinforcementPanelX(side);
 
     return { side, x, mesh, material, texture };
+}
+
+export function reinforcementPanelX(side: ReinforcementSide) {
+    return ((side === 0 ? -1 : 1) * (MIDDLE_GAP + PANEL_WIDTH)) / 2;
 }
 
 function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementOffer) {
@@ -234,6 +230,10 @@ function drawReinforcementTexture(texture: DynamicTexture, offer: ReinforcementO
 
     context.restore();
     texture.update();
+}
+
+function reinforcementOfferLabel(offer: ReinforcementOffer) {
+    return offer.kind === 'multiply' ? `×${offer.factor}` : `+${offer.amount}`;
 }
 
 function rgba(color: Color3, alpha: number) {

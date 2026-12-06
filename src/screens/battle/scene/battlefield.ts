@@ -2,6 +2,7 @@ import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { Lerp, SmoothStep } from '@babylonjs/core/Maths/math.scalar.functions';
 import { createLighting } from '../../../render/lighting';
 import { createProps, type PropId, type PropPlacement } from '../../../render/props';
 import {
@@ -14,7 +15,6 @@ import {
     type TileId,
 } from '../../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
-import { clampBetweenZeroAndOne, linearInterpolation, smoothstep } from '../../../util/math';
 
 export const CAMERA_PITCH = 0.8;
 
@@ -55,7 +55,6 @@ export async function createBattlefield(root: TransformNode) {
     camera.fov = cameraFov;
     camera.minZ = 1;
     camera.maxZ = 500;
-    scene.activeCamera = camera;
 
     const lighting = createLighting(root);
     const terrain = createTerrain(root, {
@@ -72,6 +71,27 @@ export async function createBattlefield(root: TransformNode) {
     let cameraRestZ = 0;
     let shakeTrauma = 0;
     let shakeTime = 0;
+
+    // Adds to the shake up to the given limit. A shake already above the limit is left as it is.
+    function shake(amount: number, limit: number) {
+        if (shakeTrauma < limit) {
+            shakeTrauma = Math.min(limit, shakeTrauma + amount);
+        }
+    }
+
+    function update(secondsSinceLastUpdate: number) {
+        fitCameraToField();
+
+        shakeTrauma = Math.max(0, shakeTrauma - shakeDecay * secondsSinceLastUpdate);
+        shakeTime += secondsSinceLastUpdate;
+
+        const shakeOffset = shakeTrauma * shakeTrauma * shakeDistance;
+        camera.position.set(
+            shakeOffset * Math.sin(shakeTime * shakeRateX),
+            cameraRestY,
+            cameraRestZ + shakeOffset * Math.sin(shakeTime * shakeRateZ),
+        );
+    }
 
     // Pulls the camera back just far enough that both the full lane width and the whole stretch from just behind the
     // squad to where enemies spawn are on screen.
@@ -95,27 +115,6 @@ export async function createBattlefield(root: TransformNode) {
         cameraRestZ = nearEdgeZ - nearDepth * (cos - tanVertical * sin);
     }
 
-    // Adds to the shake up to the given limit. A shake already above the limit is left as it is.
-    function shake(amount: number, limit: number) {
-        if (shakeTrauma < limit) {
-            shakeTrauma = Math.min(limit, shakeTrauma + amount);
-        }
-    }
-
-    function update(secondsSinceLastUpdate: number) {
-        fitCameraToField();
-
-        shakeTrauma = Math.max(0, shakeTrauma - shakeDecay * secondsSinceLastUpdate);
-        shakeTime += secondsSinceLastUpdate;
-
-        const shakeOffset = shakeTrauma * shakeTrauma * shakeDistance;
-        camera.position.set(
-            shakeOffset * Math.sin(shakeTime * shakeRateX),
-            cameraRestY,
-            cameraRestZ + shakeOffset * Math.sin(shakeTime * shakeRateZ),
-        );
-    }
-
     function generate(seed: number) {
         terrain.generate({
             seed,
@@ -137,24 +136,6 @@ export async function createBattlefield(root: TransformNode) {
     update(0);
 
     return { groundHeightAt: terrain.surfaceHeightAt, generate, shake, update, setDaylight: lighting.apply, activate };
-}
-
-// How far up the side bank a spot is: 0 on flat ground, 1 at the top. The bank starts a little way outside the lane,
-// closer in some places and further in others so its edge isn't a straight line, and rises smoothly.
-function bankRise(x: number, z: number, seed: number) {
-    const bankStart = FIELD_HALF_WIDTH + 0.7;
-    const bankWobble = 0.6;
-    const bankWobbleSize = 5;
-    const bankSideOffset = 50;
-    const bankWidth = 3.2;
-
-    const side = x < 0 ? -1 : 1;
-    const wobble = patchNoise(z / bankWobbleSize, side * bankSideOffset, seed + 1);
-    const distance = Math.abs(x) - bankStart - wobble * bankWobble;
-
-    const progress = clampBetweenZeroAndOne(distance / bankWidth);
-
-    return smoothstep(progress);
 }
 
 function groundHeightAt(x: number, z: number, seed: number) {
@@ -191,8 +172,47 @@ function tileAt(x: number, z: number, seed: number): TileId {
     return wildTile(patch);
 }
 
-function pickVariant(variants: PropId[], roll: number) {
-    return variants[Math.floor(roll * variants.length)]!;
+// Props are spread roughly evenly, each at a random spot. Trees get a slight random turn and everything else any turn,
+// plus a random size. Props sink slightly into the ground.
+function scatterProps(surfaceHeightAt: (x: number, z: number) => number, seed: number) {
+    const treeScale = { min: 0.85, max: 1.25 };
+    const propScale = { min: 0.7, max: 1.1 };
+    const propCell = 1.1;
+    const propMinZ = -16;
+    const propMaxZ = 36;
+    const propMaxX = 28;
+    const treeYawJitter = 0.25;
+    const sinkDepth = 0.05;
+
+    const placements: PropPlacement[] = [];
+    const lastColumn = Math.ceil(propMaxX / propCell);
+    for (let row = Math.floor(propMinZ / propCell); row <= propMaxZ / propCell; row++) {
+        for (let column = -lastColumn; column < lastColumn; column++) {
+            const x = (column + hashNoise(column, row, seed + 10)) * propCell;
+            const z = (row + hashNoise(column, row, seed + 11)) * propCell;
+            const roll = hashNoise(column, row, seed + 12);
+            const variantRoll = hashNoise(column, row, seed + 13);
+            const prop = pickProp(x, z, seed, roll, variantRoll);
+            if (prop === undefined) {
+                continue;
+            }
+
+            const isTree = TREES.includes(prop);
+            const scale = isTree ? treeScale : propScale;
+            const yawRoll = hashNoise(column, row, seed + 14);
+            const scaleRoll = hashNoise(column, row, seed + 15);
+            placements.push({
+                prop,
+                x,
+                y: surfaceHeightAt(x, z) - sinkDepth,
+                z,
+                yaw: isTree ? (yawRoll - 0.5) * 2 * treeYawJitter : yawRoll * 2 * Math.PI,
+                scale: Lerp(scale.min, scale.max, scaleRoll),
+            });
+        }
+    }
+
+    return placements;
 }
 
 // Nothing right next to the lane. Trees grow high up the banks in forest patches. A bit further from the lane, on the
@@ -235,45 +255,22 @@ function pickProp(x: number, z: number, seed: number, roll: number, variantRoll:
     return roll < grassTuftChance ? pickVariant(grassTufts, variantRoll) : undefined;
 }
 
-// Props are spread roughly evenly, each at a random spot. Trees get a slight random turn and everything else any turn,
-// plus a random size. Props sink slightly into the ground.
-function scatterProps(surfaceHeightAt: (x: number, z: number) => number, seed: number) {
-    const treeScale = { min: 0.85, max: 1.25 };
-    const propScale = { min: 0.7, max: 1.1 };
-    const propCell = 1.1;
-    const propMinZ = -16;
-    const propMaxZ = 36;
-    const propMaxX = 28;
-    const treeYawJitter = 0.25;
-    const sinkDepth = 0.05;
+// How far up the side bank a spot is: 0 on flat ground, 1 at the top. The bank starts a little way outside the lane,
+// closer in some places and further in others so its edge isn't a straight line, and rises smoothly.
+function bankRise(x: number, z: number, seed: number) {
+    const bankStart = FIELD_HALF_WIDTH + 0.7;
+    const bankWobble = 0.6;
+    const bankWobbleSize = 5;
+    const bankSideOffset = 50;
+    const bankWidth = 3.2;
 
-    const placements: PropPlacement[] = [];
-    const lastColumn = Math.ceil(propMaxX / propCell);
-    for (let row = Math.floor(propMinZ / propCell); row <= propMaxZ / propCell; row++) {
-        for (let column = -lastColumn; column < lastColumn; column++) {
-            const x = (column + hashNoise(column, row, seed + 10)) * propCell;
-            const z = (row + hashNoise(column, row, seed + 11)) * propCell;
-            const roll = hashNoise(column, row, seed + 12);
-            const variantRoll = hashNoise(column, row, seed + 13);
-            const prop = pickProp(x, z, seed, roll, variantRoll);
-            if (prop === undefined) {
-                continue;
-            }
+    const side = x < 0 ? -1 : 1;
+    const wobble = patchNoise(z / bankWobbleSize, side * bankSideOffset, seed + 1);
+    const distance = Math.abs(x) - bankStart - wobble * bankWobble;
 
-            const isTree = TREES.includes(prop);
-            const scale = isTree ? treeScale : propScale;
-            const yawRoll = hashNoise(column, row, seed + 14);
-            const scaleRoll = hashNoise(column, row, seed + 15);
-            placements.push({
-                prop,
-                x,
-                y: surfaceHeightAt(x, z) - sinkDepth,
-                z,
-                yaw: isTree ? (yawRoll - 0.5) * 2 * treeYawJitter : yawRoll * 2 * Math.PI,
-                scale: linearInterpolation(scale.min, scale.max, scaleRoll),
-            });
-        }
-    }
+    return SmoothStep(0, 1, distance / bankWidth);
+}
 
-    return placements;
+function pickVariant(variants: PropId[], roll: number) {
+    return variants[Math.floor(roll * variants.length)]!;
 }
