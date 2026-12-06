@@ -98,7 +98,7 @@ function createFakeLoop() {
     } as Engine;
 
     startFixedStepLoop(engine, {
-        tick: (deltaTime) => ticks.push(deltaTime),
+        tick: (secondsSinceLastUpdate) => ticks.push(secondsSinceLastUpdate),
         render: (alpha) => alphas.push(alpha),
     });
 

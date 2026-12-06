@@ -81,12 +81,12 @@ export function createParticles(root: TransformNode, tilt: number) {
 
     // Particles slow down sideways over time, fall, and stop when they reach the ground. Each shrinks to nothing by the
     // end of its life.
-    function update(deltaTime: number) {
-        const drag = Math.max(0, 1 - dragPerSecond * deltaTime);
+    function update(secondsSinceLastUpdate: number) {
+        const drag = Math.max(0, 1 - dragPerSecond * secondsSinceLastUpdate);
         batch.clear();
         for (let index = particles.length - 1; index >= 0; index--) {
             const particle = particles[index]!;
-            particle.age += deltaTime;
+            particle.age += secondsSinceLastUpdate;
             if (particle.age >= particle.lifetime) {
                 swapRemove(particles, index);
                 continue;
@@ -94,11 +94,11 @@ export function createParticles(root: TransformNode, tilt: number) {
 
             particle.velocityX *= drag;
             particle.velocityZ *= drag;
-            particle.velocityY -= particle.gravity * deltaTime;
+            particle.velocityY -= particle.gravity * secondsSinceLastUpdate;
 
-            particle.x += particle.velocityX * deltaTime;
-            particle.y += particle.velocityY * deltaTime;
-            particle.z += particle.velocityZ * deltaTime;
+            particle.x += particle.velocityX * secondsSinceLastUpdate;
+            particle.y += particle.velocityY * secondsSinceLastUpdate;
+            particle.z += particle.velocityZ * secondsSinceLastUpdate;
             if (particle.y < 0) {
                 particle.y = 0;
                 particle.velocityY = 0;

@@ -93,9 +93,9 @@ export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: Loa
     const unitViews = createUnitViews<MovingEntity>(unitPool, shadows);
     const marchers = spawnArmies(unitViews, armies);
 
-    function tick(deltaTime: number) {
+    function tick(secondsSinceLastUpdate: number) {
         savePreviousPositions(marchers);
-        moveByVelocity(marchers, deltaTime);
+        moveByVelocity(marchers, secondsSinceLastUpdate);
 
         for (const marcher of marchers) {
             if (Math.abs(marcher.x) > MARCH_HALF_LENGTH) {
@@ -108,10 +108,10 @@ export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: Loa
 
     let time = 0;
 
-    function render(interpolation: number, deltaTime: number) {
-        time += deltaTime;
+    function render(interpolation: number, secondsSinceLastUpdate: number) {
+        time += secondsSinceLastUpdate;
         shadows.clear();
-        unitViews.update(interpolation, deltaTime);
+        unitViews.update(interpolation, secondsSinceLastUpdate);
         shadows.flush();
         scenery.swayCamera(time);
     }

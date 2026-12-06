@@ -160,9 +160,9 @@ export function savePreviousPositions(items: Positioned[]) {
     }
 }
 
-export function moveByVelocity(items: MovingEntity[], deltaTime: number) {
+export function moveByVelocity(items: MovingEntity[], secondsSinceLastUpdate: number) {
     for (const item of items) {
-        item.x += item.velocityX * deltaTime;
-        item.z += item.velocityZ * deltaTime;
+        item.x += item.velocityX * secondsSinceLastUpdate;
+        item.z += item.velocityZ * secondsSinceLastUpdate;
     }
 }

@@ -108,11 +108,11 @@ export function createBattleScreen(
         });
     }
 
-    function tick(deltaTime: number) {
+    function tick(secondsSinceLastUpdate: number) {
         game.steer(keyboard.direction);
-        game.tick(deltaTime);
+        game.tick(secondsSinceLastUpdate);
         if (!game.paused) {
-            wildlife.tick(deltaTime);
+            wildlife.tick(secondsSinceLastUpdate);
         }
 
         setOfferedCards(game.defeated ? undefined : game.progression.offeredCards);
@@ -122,10 +122,10 @@ export function createBattleScreen(
         }
     }
 
-    function render(interpolation: number, deltaTime: number) {
+    function render(interpolation: number, secondsSinceLastUpdate: number) {
         const { paused } = game;
         scene.animationsEnabled = !paused;
-        const frameTime = paused ? 0 : deltaTime;
+        const frameTime = paused ? 0 : secondsSinceLastUpdate;
         battlefield.update(frameTime);
 
         const daylight = timeOfDay.daylightAt(game.time);

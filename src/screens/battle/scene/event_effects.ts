@@ -247,14 +247,20 @@ export function createEventEffects(options: EventEffectsOptions) {
         }
     }
 
-    // Collected orbs leave a glow that quickly flies to the squad, speeding up, rising and growing as it goes.
-    function update(deltaTime: number) {
-        particles.update(deltaTime);
+    function update(secondsSinceLastUpdate: number) {
+        particles.update(secondsSinceLastUpdate);
+        updatePickupGlows(secondsSinceLastUpdate);
+        particles.flush();
+        damageNumbers.update(secondsSinceLastUpdate);
+        lightningArcs.update(secondsSinceLastUpdate);
+    }
 
+    // Collected orbs leave a glow that quickly flies to the squad, speeding up, rising and growing as it goes.
+    function updatePickupGlows(secondsSinceLastUpdate: number) {
         const squadPositionX = squadX();
         for (let index = pickups.length - 1; index >= 0; index--) {
             const pickup = pickups[index]!;
-            pickup.age += deltaTime;
+            pickup.age += secondsSinceLastUpdate;
             const progress = pickup.age / pickupGlowDuration;
             if (progress >= 1) {
                 swapRemove(pickups, index);
@@ -272,10 +278,6 @@ export function createEventEffects(options: EventEffectsOptions) {
                 ORB_COLORS[orb.kind],
             );
         }
-
-        particles.flush();
-        damageNumbers.update(deltaTime);
-        lightningArcs.update(deltaTime);
     }
 
     return { onEvent, update };

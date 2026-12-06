@@ -56,12 +56,12 @@ export function createLightningArcs(root: TransformNode) {
 
     // Longer arcs are drawn wider, within limits. Each arc flickers by flipping back and forth, stays fully visible for
     // the first half of its short life, then fades out.
-    function update(deltaTime: number) {
+    function update(secondsSinceLastUpdate: number) {
         batch.clear();
 
         for (let index = arcs.length - 1; index >= 0; index--) {
             const arc = arcs[index]!;
-            arc.age += deltaTime;
+            arc.age += secondsSinceLastUpdate;
             if (arc.age >= lifetime) {
                 swapRemove(arcs, index);
                 continue;

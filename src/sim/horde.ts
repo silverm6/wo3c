@@ -56,13 +56,13 @@ export function createHorde(squad: SquadMember[], emit: Emit) {
     // Melee enemies go for the closest troop in the front row, ranged ones for the closest troop overall. They stop
     // once close enough: ranged ones a bit inside their range, melee ones right up against the troop. Slowed enemies
     // move slower by the slow amount. They attack once in range and ready.
-    function chaseAndAttack(deltaTime: number, combat: Combat) {
+    function chaseAndAttack(secondsSinceLastUpdate: number, combat: Combat) {
         for (const enemy of enemies) {
             const { stats } = enemy;
             const ranged = enemy.definition.attack === 'ranged';
 
-            enemy.cooldownLeft = Math.max(0, enemy.cooldownLeft - deltaTime);
-            enemy.slowTimeLeft = Math.max(0, enemy.slowTimeLeft - deltaTime);
+            enemy.cooldownLeft = Math.max(0, enemy.cooldownLeft - secondsSinceLastUpdate);
+            enemy.slowTimeLeft = Math.max(0, enemy.slowTimeLeft - secondsSinceLastUpdate);
 
             const target = nearestSquadMember(enemy, !ranged);
             if (!target) {

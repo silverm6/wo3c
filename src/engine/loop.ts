@@ -1,7 +1,7 @@
 import type { Engine } from '@babylonjs/core/Engines/engine';
 
 interface LoopHandlers {
-    tick(deltaTime: number): void;
+    tick(secondsSinceLastUpdate: number): void;
     render(interpolation: number, frameDeltaTime: number): void;
 }
 

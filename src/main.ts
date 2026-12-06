@@ -65,11 +65,11 @@ async function start() {
     createMusic(audioOutput);
 
     startFixedStepLoop(engine, {
-        tick: (deltaTime) => screen.tick(deltaTime),
-        render: (interpolation, deltaTime) => {
-            screen.render(interpolation, deltaTime);
+        tick: (secondsSinceLastUpdate) => screen.tick(secondsSinceLastUpdate),
+        render: (interpolation, secondsSinceLastUpdate) => {
+            screen.render(interpolation, secondsSinceLastUpdate);
             scene.render();
-            updateFps(deltaTime);
+            updateFps(secondsSinceLastUpdate);
         },
     });
 }

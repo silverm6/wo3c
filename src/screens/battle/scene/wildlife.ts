@@ -75,9 +75,9 @@ export function createWildlife(
     }
 
     // The rat rests for a few seconds, then walks to a random nearby point inside its area, and repeats.
-    function steer(deltaTime: number) {
+    function steer(secondsSinceLastUpdate: number) {
         if (rat.restTimeLeft > 0) {
-            rat.restTimeLeft -= deltaTime;
+            rat.restTimeLeft -= secondsSinceLastUpdate;
             if (rat.restTimeLeft <= 0) {
                 pickTarget();
             }
@@ -87,7 +87,7 @@ export function createWildlife(
         const deltaX = rat.targetX - rat.x;
         const deltaZ = rat.targetZ - rat.z;
         const distance = Math.hypot(deltaX, deltaZ);
-        if (distance <= ratSpeed * deltaTime) {
+        if (distance <= ratSpeed * secondsSinceLastUpdate) {
             rat.x = rat.targetX;
             rat.z = rat.targetZ;
             rat.velocityX = 0;
@@ -100,14 +100,14 @@ export function createWildlife(
         rat.velocityZ = (deltaZ / distance) * ratSpeed;
     }
 
-    function tick(deltaTime: number) {
+    function tick(secondsSinceLastUpdate: number) {
         rat.previousX = rat.x;
         rat.previousZ = rat.z;
 
-        steer(deltaTime);
+        steer(secondsSinceLastUpdate);
 
-        rat.x += rat.velocityX * deltaTime;
-        rat.z += rat.velocityZ * deltaTime;
+        rat.x += rat.velocityX * secondsSinceLastUpdate;
+        rat.z += rat.velocityZ * secondsSinceLastUpdate;
     }
 
     return { tick, update: views.update, dispose: views.dispose };

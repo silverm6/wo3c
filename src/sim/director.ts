@@ -65,8 +65,8 @@ export function createEndlessWaves(rng: Rng) {
 
     // A boss shows up at regular intervals, on top of the regular waves. A new wave starts once the last pack has moved
     // far enough from the spawn line, or is dead.
-    function tick(deltaTime: number, spawn: SpawnEnemy, isPackClearOfSpawn: (pack: number) => boolean) {
-        time += deltaTime;
+    function tick(secondsSinceLastUpdate: number, spawn: SpawnEnemy, isPackClearOfSpawn: (pack: number) => boolean) {
+        time += secondsSinceLastUpdate;
         if (time >= nextBossAt) {
             nextBossAt += BOSS_INTERVAL;
             const boss = rng.pick(bossEnemies);

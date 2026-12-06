@@ -4,8 +4,8 @@ import type { UnitLoader } from '../render/unit_loader';
 import type { UnitPool } from '../render/unit_views';
 
 export interface Screen {
-    tick(deltaTime: number): void;
-    render(interpolation: number, deltaTime: number): void;
+    tick(secondsSinceLastUpdate: number): void;
+    render(interpolation: number, secondsSinceLastUpdate: number): void;
     dispose(): void;
 }
 

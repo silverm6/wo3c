@@ -91,8 +91,8 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
 
     // Reinforcements come at regular intervals, starting a few seconds in. Each moves toward the squad and is applied
     // when it reaches it.
-    function tick(deltaTime: number, side: ReinforcementSide) {
-        time += deltaTime;
+    function tick(secondsSinceLastUpdate: number, side: ReinforcementSide) {
+        time += secondsSinceLastUpdate;
         if (time >= nextReinforcementAt) {
             nextReinforcementAt += REINFORCEMENT_INTERVAL;
             spawnReinforcement();
@@ -101,7 +101,7 @@ export function createReinforcements(rng: Rng, progression: Progression, emit: E
         let passed = false;
         for (let index = reinforcements.length - 1; index >= 0; index--) {
             const reinforcement = reinforcements[index]!;
-            reinforcement.z -= REINFORCEMENT_SPEED * deltaTime;
+            reinforcement.z -= REINFORCEMENT_SPEED * secondsSinceLastUpdate;
             if (reinforcement.z <= SQUAD_Z) {
                 swapRemove(reinforcements, index);
                 passReinforcement(reinforcement, side);

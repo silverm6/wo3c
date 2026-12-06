@@ -83,14 +83,14 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
         });
     }
 
-    function update(deltaTime: number) {
+    function update(secondsSinceLastUpdate: number) {
         for (const batch of batches) {
             batch.clear();
         }
 
         for (let index = numbers.length - 1; index >= 0; index--) {
             const number = numbers[index]!;
-            number.age += deltaTime;
+            number.age += secondsSinceLastUpdate;
             if (number.age >= number.lifetime) {
                 swapRemove(numbers, index);
                 continue;

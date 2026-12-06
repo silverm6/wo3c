@@ -48,34 +48,34 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         pausedByPlayer = paused;
     }
 
-    function tick(deltaTime: number) {
+    function tick(secondsSinceLastUpdate: number) {
         if (isPaused()) {
             return;
         }
 
         savePositions();
-        time += deltaTime;
-        director.tick(deltaTime, horde.spawn, horde.isPackClearOfSpawn);
+        time += secondsSinceLastUpdate;
+        director.tick(secondsSinceLastUpdate, horde.spawn, horde.isPackClearOfSpawn);
 
-        squad.moveTowardFormation(deltaTime);
-        squad.regenerate(deltaTime);
-        if (reinforcements.tick(deltaTime, squad.reinforcementSide)) {
+        squad.moveTowardFormation(secondsSinceLastUpdate);
+        squad.regenerate(secondsSinceLastUpdate);
+        if (reinforcements.tick(secondsSinceLastUpdate, squad.reinforcementSide)) {
             squad.syncWithProgression();
         }
 
         combat.rebuildGrids();
-        combat.tickStrikes(deltaTime);
-        squad.attackNearestEnemies(deltaTime, combat);
-        horde.chaseAndAttack(deltaTime, combat);
+        combat.tickStrikes(secondsSinceLastUpdate);
+        squad.attackNearestEnemies(secondsSinceLastUpdate, combat);
+        horde.chaseAndAttack(secondsSinceLastUpdate, combat);
 
-        moveByVelocity(squad.members, deltaTime);
-        moveByVelocity(horde.enemies, deltaTime);
+        moveByVelocity(squad.members, secondsSinceLastUpdate);
+        moveByVelocity(horde.enemies, secondsSinceLastUpdate);
         horde.pushApartOverlaps(combat);
 
-        combat.tickProjectiles(deltaTime);
+        combat.tickProjectiles(secondsSinceLastUpdate);
         squad.removeDead();
         removeDeadEnemies();
-        pullOrbsToSquad(deltaTime);
+        pullOrbsToSquad(secondsSinceLastUpdate);
 
         if (squad.members.length === 0) {
             defeated = true;
@@ -117,12 +117,12 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
     }
 
     // Orbs pop out for a moment, then fly quickly to the middle of the squad and are collected on arrival.
-    function pullOrbsToSquad(deltaTime: number) {
+    function pullOrbsToSquad(secondsSinceLastUpdate: number) {
         const targetZ = SQUAD_Z - squad.depth / 2;
-        const pullDistance = ORB_PULL_SPEED * deltaTime;
+        const pullDistance = ORB_PULL_SPEED * secondsSinceLastUpdate;
         for (let index = orbs.length - 1; index >= 0; index--) {
             const orb = orbs[index]!;
-            orb.age += deltaTime;
+            orb.age += secondsSinceLastUpdate;
             if (orb.age < ORB_POP_TIME) {
                 continue;
             }

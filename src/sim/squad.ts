@@ -99,8 +99,8 @@ export function createSquad(progression: Progression, emit: Emit) {
 
     // The squad moves sideways as steered, without its widest row leaving the field. Each troop walks to its spot in
     // the formation, a bit faster than the squad moves.
-    function moveTowardFormation(deltaTime: number) {
-        const maxStep = SQUAD_SPEED * deltaTime;
+    function moveTowardFormation(secondsSinceLastUpdate: number) {
+        const maxStep = SQUAD_SPEED * secondsSinceLastUpdate;
         const maxX = Math.max(0, FIELD_HALF_WIDTH - halfWidth);
         const targetX = Math.min(maxX, Math.max(-maxX, x + steerDirection * maxStep));
         x += Math.min(maxStep, Math.max(-maxStep, targetX - x));
@@ -110,24 +110,25 @@ export function createSquad(progression: Progression, emit: Emit) {
             const deltaX = x + member.slotX - member.x;
             const deltaZ = SQUAD_Z + member.slotZ - member.z;
             const distance = Math.hypot(deltaX, deltaZ);
-            const speedPerDistance = distance > 0 ? Math.min(followSpeed, distance / deltaTime) / distance : 0;
+            const speedPerDistance =
+                distance > 0 ? Math.min(followSpeed, distance / secondsSinceLastUpdate) / distance : 0;
             member.velocityX = deltaX * speedPerDistance;
             member.velocityZ = deltaZ * speedPerDistance;
         }
     }
 
     // Each group heals a share of its max HP every second, set by its regen rate.
-    function regenerate(deltaTime: number) {
+    function regenerate(secondsSinceLastUpdate: number) {
         for (const group of groups) {
             const regenRate = group.members[0]?.stats.regenRate ?? 0;
             const maxHp = groupMaxHp(group);
-            group.hp = Math.min(maxHp, group.hp + maxHp * regenRate * deltaTime);
+            group.hp = Math.min(maxHp, group.hp + maxHp * regenRate * secondsSinceLastUpdate);
         }
     }
 
-    function attackNearestEnemies(deltaTime: number, combat: Combat) {
+    function attackNearestEnemies(secondsSinceLastUpdate: number, combat: Combat) {
         for (const member of members) {
-            member.cooldownLeft = Math.max(0, member.cooldownLeft - deltaTime);
+            member.cooldownLeft = Math.max(0, member.cooldownLeft - secondsSinceLastUpdate);
             if (!member.alive || member.cooldownLeft > 0) {
                 continue;
             }

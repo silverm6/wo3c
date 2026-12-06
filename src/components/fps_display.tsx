@@ -11,8 +11,8 @@ export function mountFpsDisplay(root: HTMLElement) {
 
     render(() => <div class="hud-fps">{fps() ?? '--'} fps</div>, root);
 
-    return (deltaTime: number) => {
-        elapsed += deltaTime;
+    return (secondsSinceLastUpdate: number) => {
+        elapsed += secondsSinceLastUpdate;
         frames++;
         if (elapsed >= updateIntervalSeconds) {
             setFps(Math.round(frames / elapsed));

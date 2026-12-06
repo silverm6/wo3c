@@ -133,7 +133,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     // A strike is released once its timer runs out. If the attacker dies first, the strike is dropped.
-    function tickStrikes(deltaTime: number) {
+    function tickStrikes(secondsSinceLastUpdate: number) {
         for (const group of [squad, enemies]) {
             for (const unit of group) {
                 const { pendingStrike } = unit;
@@ -141,7 +141,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
                     continue;
                 }
 
-                pendingStrike.timeLeft -= deltaTime;
+                pendingStrike.timeLeft -= secondsSinceLastUpdate;
                 trackTarget(pendingStrike.aim);
                 if (isAlive(unit) && pendingStrike.timeLeft > 0) {
                     continue;
@@ -337,13 +337,15 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         blastIfSlain(source, target, wasAlive);
     }
 
-    function tickProjectiles(deltaTime: number) {
+    function tickProjectiles(secondsSinceLastUpdate: number) {
         for (let index = projectiles.length - 1; index >= 0; index--) {
             const projectile = projectiles[index]!;
-            projectile.timeToLive -= deltaTime;
+            projectile.timeToLive -= secondsSinceLastUpdate;
             if (
                 projectile.timeToLive <= 0 ||
-                !(projectile.straight ? flyStraight(projectile, deltaTime) : flyHoming(projectile, deltaTime))
+                !(projectile.straight
+                    ? flyStraight(projectile, secondsSinceLastUpdate)
+                    : flyHoming(projectile, secondsSinceLastUpdate))
             ) {
                 swapRemove(projectiles, index);
             }
@@ -351,9 +353,9 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     }
 
     // Hits every living foe it passes through, each only once, until it has hit one more foe than its pierce count.
-    function flyStraight(projectile: Projectile, deltaTime: number) {
-        projectile.x += projectile.velocityX * deltaTime;
-        projectile.z += projectile.velocityZ * deltaTime;
+    function flyStraight(projectile: Projectile, secondsSinceLastUpdate: number) {
+        projectile.x += projectile.velocityX * secondsSinceLastUpdate;
+        projectile.z += projectile.velocityZ * secondsSinceLastUpdate;
 
         for (const candidate of foeGrid(projectile.source).findNear(
             projectile.x,
@@ -382,18 +384,18 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
     // Flies toward the target. If the target dies, it may switch to a new one it hasn't hit yet. On arrival it hits
     // that spot with splash, even if the target is gone. If it can bounce, it then jumps to the closest nearby foe it
     // hasn't hit yet, losing 15% damage each bounce.
-    function flyHoming(projectile: Projectile, deltaTime: number) {
+    function flyHoming(projectile: Projectile, secondsSinceLastUpdate: number) {
         const { source, aim } = projectile;
         updateAim(source, aim, projectile.alreadyHit);
 
         const deltaX = aim.x - projectile.x;
         const deltaZ = aim.z - projectile.z;
         const distance = Math.hypot(deltaX, deltaZ);
-        if (distance - (aim.target?.stats.radius ?? 0) > projectile.speed * deltaTime) {
+        if (distance - (aim.target?.stats.radius ?? 0) > projectile.speed * secondsSinceLastUpdate) {
             projectile.velocityX = (deltaX / distance) * projectile.speed;
             projectile.velocityZ = (deltaZ / distance) * projectile.speed;
-            projectile.x += projectile.velocityX * deltaTime;
-            projectile.z += projectile.velocityZ * deltaTime;
+            projectile.x += projectile.velocityX * secondsSinceLastUpdate;
+            projectile.z += projectile.velocityZ * secondsSinceLastUpdate;
             return true;
         }
 

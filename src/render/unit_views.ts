@@ -270,16 +270,16 @@ export function createUnitViews<T extends MovingEntity>(
 
     // Units face the way they move unless their facing is fixed, and go back to walking or standing once their attack
     // animation ends. Dead units stay for their death animation, up to a time limit, while their shadow fades.
-    function update(interpolation: number, deltaTime: number) {
+    function update(interpolation: number, secondsSinceLastUpdate: number) {
         for (const [unit, view] of views) {
             const { position, rotation } = view.rootNode;
             position.x = lerp(unit.previousX, unit.x, interpolation);
             position.z = lerp(unit.previousZ, unit.z, interpolation);
             position.y = (groundHeightAt?.(position.x, position.z) ?? 0) + view.flyHeight;
             addShadow(view, 1);
-            fadeFlash(view, deltaTime);
+            fadeFlash(view, secondsSinceLastUpdate);
 
-            view.attackTimeLeft = Math.max(0, view.attackTimeLeft - deltaTime);
+            view.attackTimeLeft = Math.max(0, view.attackTimeLeft - secondsSinceLastUpdate);
             if (view.attackTimeLeft === 0) {
                 const moving = isMoving(unit);
                 if (view.lockedHeading !== undefined) {
@@ -289,20 +289,20 @@ export function createUnitViews<T extends MovingEntity>(
                 }
                 loopIdleOrWalk(view, moving);
             }
-            advanceClip(view, deltaTime);
+            advanceClip(view, secondsSinceLastUpdate);
         }
 
         for (let index = corpses.length - 1; index >= 0; index--) {
             const corpse = corpses[index]!;
-            fadeFlash(corpse.view, deltaTime);
-            corpse.timeLeft -= deltaTime;
+            fadeFlash(corpse.view, secondsSinceLastUpdate);
+            corpse.timeLeft -= secondsSinceLastUpdate;
             if (corpse.timeLeft <= 0) {
                 pool.returnView(corpse.view);
                 swapRemove(corpses, index);
                 continue;
             }
 
-            advanceClip(corpse.view, deltaTime);
+            advanceClip(corpse.view, secondsSinceLastUpdate);
             addShadow(corpse.view, corpse.timeLeft / corpse.duration);
         }
     }
@@ -385,8 +385,8 @@ function loopIdleOrWalk(view: UnitView, moving: boolean) {
     playClip(view, clip, true, 1, true);
 }
 
-function advanceClip(view: UnitView, deltaTime: number) {
-    view.clipTime += deltaTime * view.clipSpeed;
+function advanceClip(view: UnitView, secondsSinceLastUpdate: number) {
+    view.clipTime += secondsSinceLastUpdate * view.clipSpeed;
     applyClipPose(view);
 }
 
@@ -421,12 +421,12 @@ function clipTimeOf(view: UnitView, clip: BakedClip) {
     return loopDuration > 0 ? view.clipTime % loopDuration : 0;
 }
 
-function fadeFlash(view: UnitView, deltaTime: number) {
+function fadeFlash(view: UnitView, secondsSinceLastUpdate: number) {
     if (view.flashTimeLeft <= 0) {
         return;
     }
 
-    view.flashTimeLeft = Math.max(0, view.flashTimeLeft - deltaTime);
+    view.flashTimeLeft = Math.max(0, view.flashTimeLeft - secondsSinceLastUpdate);
     for (const mesh of view.meshes) {
         mesh.overlayAlpha = (FLASH_ALPHA * view.flashTimeLeft) / FLASH_DURATION;
         mesh.renderOverlay = view.flashTimeLeft > 0;
