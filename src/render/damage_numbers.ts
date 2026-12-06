@@ -58,8 +58,8 @@ export function createDamageNumbers(root: TransformNode, tilt: number) {
 
     const numbers: FloatingNumber[] = [];
 
-    // Starts at a random sideways offset of up to ±0.175 and drifts sideways at up to 0.175 per second. When 150
-    // numbers are showing, the one that has been up longest is removed first.
+    // Each number appears slightly off to the side at random and drifts sideways as it rises. When too many are on
+    // screen, a new one replaces the one that has been up longest.
     function add(x: number, y: number, z: number, amount: number, { size, lifetime, color }: DamageNumberStyle) {
         if (numbers.length >= maxNumbers) {
             const oldest = oldestIndex(numbers);
@@ -130,8 +130,7 @@ function oldestIndex(numbers: FloatingNumber[]) {
     return oldest;
 }
 
-// Grows from 0 to 1.4 over the first 15% of the lifetime, settles back to 1 by 30%, holds, then shrinks to 0 over the
-// last 30%.
+// Pops in a bit bigger than normal, settles to normal size, then shrinks away at the end of its life.
 function sizeMultiplierAt(lifeFraction: number) {
     const overshootSize = 1.4;
     const growEndLifeFraction = 0.15;

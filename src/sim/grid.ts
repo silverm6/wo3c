@@ -10,8 +10,8 @@ const MARGIN = 4;
 const COLS = Math.ceil((2 * FIELD_HALF_WIDTH + 2 * MARGIN) / CELL_SIZE);
 const ROWS = Math.ceil((SPAWN_Z - FIELD_END_Z + 2 * MARGIN) / CELL_SIZE);
 
-// Buckets items into 2-unit square cells covering the field plus a 4-unit margin; anything outside lands in the edge
-// cells.
+// Sorts units into small squares covering the battlefield, to find nearby units quickly. Units off the edge go into the
+// edge squares.
 export function createSpatialGrid<T extends Point>() {
     const cells: T[][] = Array.from({ length: COLS * ROWS }, () => []);
 
@@ -25,7 +25,7 @@ export function createSpatialGrid<T extends Point>() {
         }
     }
 
-    // Returns everything in the cells that overlap the square around the point, so callers still check the real
+    // Returns every unit in the squares around the point. Some may still be too far away, so callers check the actual
     // distance.
     function findNear(x: number, z: number, radius: number, results: T[]) {
         results.length = 0;

@@ -74,7 +74,7 @@ export function createWildlife(
         rat.targetZ = Math.min(ratMaxZ, Math.max(ratMinZ, rat.z + rng.float(-ratWander, ratWander)));
     }
 
-    // The rat rests 1.5–5 seconds, then walks at 1.8 units per second to a random point up to 3 away inside its area.
+    // The rat rests for a few seconds, then walks to a random nearby point inside its area, and repeats.
     function steer(deltaTime: number) {
         if (rat.restTimeLeft > 0) {
             rat.restTimeLeft -= deltaTime;

@@ -56,8 +56,8 @@ export function createParticles(root: TransformNode, tilt: number) {
     const batch = createInstanceBatch(mesh, tilt);
     const particles: Particle[] = [];
 
-    // Ring particles are spaced evenly around the circle at full speed with no gravity. Other particles go in random
-    // directions at 30–100% speed with a random share of the upward speed, and get 60–100% of the size and lifetime.
+    // Ring bursts send particles out evenly in a flat circle, all at the same speed and not falling. Other bursts spray
+    // them in random directions, with random speed, size and lifetime.
     function burst(style: BurstStyle, color: Color3, x: number, y: number, z: number) {
         const { count, speed, upwardSpeed, size, lifetime, isRing = false } = style;
         for (let index = 0; index < count && particles.length < maxParticles; index++) {
@@ -79,8 +79,8 @@ export function createParticles(root: TransformNode, tilt: number) {
         }
     }
 
-    // Sideways speed loses 2.5 per second to drag, gravity pulls at 9, and particles stop at the ground. Each shrinks
-    // to nothing over its lifetime.
+    // Particles slow down sideways over time, fall, and stop when they reach the ground. Each shrinks to nothing by the
+    // end of its life.
     function update(deltaTime: number) {
         const drag = Math.max(0, 1 - dragPerSecond * deltaTime);
         batch.clear();

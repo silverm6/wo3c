@@ -21,10 +21,9 @@ interface Row {
 
 type RowGroup = 'front' | 'back' | 'reserve' | 'rear';
 
-// Front-line members go into one front row while it stays within maxFrontRowWidth; the ones that don't fit become
-// reserve. Then back-line, reserve and rear members fill rows of up to maxWidth, each group starting a new row. Rows
-// are centered on x = 0 and stacked backward from z = 0, each as deep as its biggest member, with FORMATION_GAP between
-// members and between rows. Only the first row counts as the front row.
+// Front-line troops stand in one front row as long as it doesn't get too wide; the rest wait as reserve. Then back-line
+// troops, the reserve and rear troops fill rows behind it, each group starting its own row. Rows are centered, packed
+// front to back with a small gap, and each is as deep as its biggest troop. Only the first row counts as the front row.
 export function layoutFormation(members: FormationMember[], maxWidth: number, maxFrontRowWidth: number) {
     const rows: Row[] = [];
     const back: number[] = [];

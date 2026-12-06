@@ -29,8 +29,8 @@ export function createTimeOfDay() {
 
     const daylight = copyDaylight(AFTERNOON);
 
-    // Every 150 seconds (one boss interval) the light moves on one phase: afternoon, dusk, then night, where it stays.
-    // Each change blends smoothly over 20 seconds.
+    // With each boss the light moves on one phase: afternoon, dusk, then night, where it stays. Each change blends in
+    // smoothly.
     function daylightAt(runTime: number) {
         const phase = Math.min(lastPhase, Math.floor(runTime / BOSS_INTERVAL));
         const from = phases[Math.max(0, phase - 1)]!;

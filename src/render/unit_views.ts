@@ -207,7 +207,7 @@ export function createUnitViews<T extends MovingEntity>(
         views.set(unit, view);
     }
 
-    // Turns to face the target and plays a random attack clip, sped up or slowed down to last swingTime.
+    // Turns to face the target and plays a random attack animation, sped up or slowed down to fit the swing time.
     function playAttack(unit: T, targetX: number, targetZ: number, swingTime: number) {
         const view = views.get(unit);
         if (!view) {
@@ -268,8 +268,8 @@ export function createUnitViews<T extends MovingEntity>(
         shadows.add(position.x, groundY, position.z, view.shadowSize, view.flyHeight, opacity);
     }
 
-    // Units face their movement direction unless their heading is locked, and go back to walking or standing once their
-    // attack has played. Corpses stay for their death clip, at most maxCorpseTime, while their shadow fades.
+    // Units face the way they move unless their facing is fixed, and go back to walking or standing once their attack
+    // animation ends. Dead units stay for their death animation, up to a time limit, while their shadow fades.
     function update(interpolation: number, deltaTime: number) {
         for (const [unit, view] of views) {
             const { position, rotation } = view.rootNode;
@@ -410,7 +410,7 @@ function applyClipPose(view: UnitView) {
     });
 }
 
-// Looping clips wrap around; others stop on their last frame.
+// Looping animations start over at the end; others stop on their last frame.
 function clipTimeOf(view: UnitView, clip: BakedClip) {
     if (!view.looping) {
         return Math.min(view.clipTime, (clip.frameCount - 0.5) / BAKE_FPS);
@@ -433,7 +433,7 @@ function fadeFlash(view: UnitView, deltaTime: number) {
     }
 }
 
-// The average of the model's width and depth, scaled by shadowSizeRatio.
+// Based on the model's average width and depth.
 function measureShadowSize(rootNode: TransformNode) {
     const shadowSizeRatio = 0.32;
 

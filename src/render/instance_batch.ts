@@ -6,8 +6,8 @@ export type InstanceBatch = ReturnType<typeof createInstanceBatch>;
 
 export const MATRIX_SIZE = 16;
 
-// Scales by (scaleX, scaleY, scaleZ), tilts by the tilt angle, turns local +Z toward (facingX, facingZ) and places the
-// result at (x, y, z).
+// Writes where one copy of the mesh is drawn: its size along each axis, how far it leans back toward the camera, which
+// way it faces on the ground, and its position.
 export function writeInstanceMatrix(
     matrices: Float32Array,
     offset: number,

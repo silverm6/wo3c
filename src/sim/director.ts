@@ -49,10 +49,9 @@ export function createEndlessWaves(rng: Rng) {
         }
     }
 
-    // The threat budget is a random 6–11 times the current difficulty. The pack is a single enemy type, picked at
-    // random from those that fit at least 6 copies into the budget, or the cheapest if none do. During the first 60
-    // seconds only the opening enemies can be picked; bosses never are. The pack holds as many as the budget buys,
-    // between 6 and 40.
+    // Each pack gets a random threat budget that grows with difficulty. It is one enemy type, picked at random from
+    // those cheap enough to make a decent-sized pack, or the cheapest if none are. Early on only the opening enemies
+    // appear, and bosses never do here. The pack is as big as the budget allows, within limits.
     function spawnPack(spawn: SpawnEnemy, laneLeft: number, laneRight: number) {
         const threatBudget = rng.float(PACK_THREAT_BUDGET.min, PACK_THREAT_BUDGET.max) * difficultyAt(time);
         const pool = time < OPENING_DURATION ? OPENING_ENEMIES : regularEnemies;
@@ -64,8 +63,8 @@ export function createEndlessWaves(rng: Rng) {
         placePack(rng, spawn, { enemy, size, laneLeft, laneRight, scaling: enemyScaling(time), id: lastPackId });
     }
 
-    // A boss spawns at the center every 150 seconds, on top of the regular waves. A new wave starts once any enemy of
-    // the most recent pack is 7 or more units in front of the spawn line, or that whole pack is dead.
+    // A boss shows up at regular intervals, on top of the regular waves. A new wave starts once the last pack has moved
+    // far enough from the spawn line, or is dead.
     function tick(deltaTime: number, spawn: SpawnEnemy, isPackClearOfSpawn: (pack: number) => boolean) {
         time += deltaTime;
         if (time >= nextBossAt) {
@@ -87,9 +86,8 @@ function cheapestOf(pool: EnemyId[]) {
     return pool.reduce((cheapest, id) => (ENEMIES[id].threat < ENEMIES[cheapest].threat ? id : cheapest));
 }
 
-// The pack is centered at a random spot in its lane. More enemies and bigger enemies spread out further, at least 1.2.
-// Each enemy lands up to that spread to either side, kept 0.5 inside the field edges, and up to twice that spread
-// behind the spawn line.
+// The pack is centered at a random spot in its lane and scattered around it, wider for bigger packs and bigger enemies,
+// staying inside the field.
 function placePack(rng: Rng, spawn: SpawnEnemy, { enemy, size, laneLeft, laneRight, scaling, id }: Pack) {
     const minPackSpread = 1.2;
     const packLooseness = 1.3;

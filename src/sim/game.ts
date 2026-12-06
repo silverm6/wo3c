@@ -92,7 +92,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         }
     }
 
-    // Each dead enemy drops an XP orb worth its xp and adds 10 score per XP. Bosses also drop a chest worth 1–3 picks.
+    // Each dead enemy drops an XP orb and adds score based on its XP. Bosses also drop a chest worth a few picks.
     function removeDeadEnemies() {
         for (let index = horde.enemies.length - 1; index >= 0; index--) {
             const { hp, x, z, definition } = horde.enemies[index]!;
@@ -116,8 +116,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         orbs.push({ kind, amount, age: 0, x, z, previousX: x, previousZ: z });
     }
 
-    // Orbs sit still for 0.25 seconds, then fly at 30 units per second to the middle of the squad and are collected on
-    // arrival.
+    // Orbs pop out for a moment, then fly quickly to the middle of the squad and are collected on arrival.
     function pullOrbsToSquad(deltaTime: number) {
         const targetZ = SQUAD_Z - squad.depth / 2;
         const pullDistance = ORB_PULL_SPEED * deltaTime;
@@ -183,7 +182,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         get paused() {
             return isPaused();
         },
-        // 10 per XP from kills plus 5 per full second survived.
+        // Points from kills plus points for every second survived.
         get score() {
             return score + Math.floor(time) * SCORE_PER_SECOND;
         },

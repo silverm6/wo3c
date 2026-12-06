@@ -13,7 +13,7 @@ export const RAMP_UP_AFTER_MINUTES = 2;
 export const LATE_DIFFICULTY_MULTIPLIER = 1.3;
 export const BOSS_INTERVAL = 150;
 
-// Starts at 0.7 and rises 0.6 per minute. After the first 2 minutes it rises 1.3 times as fast (0.78 per minute).
+// Rises steadily over the run. After the first 2 minutes it rises 30% faster.
 export function difficultyAt(time: number) {
     const minutes = time / 60;
     const earlyMinutes = Math.min(minutes, RAMP_UP_AFTER_MINUTES);

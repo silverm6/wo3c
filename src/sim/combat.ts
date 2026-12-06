@@ -77,7 +77,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return unit.kind === 'squad' ? grids.enemy : grids.squad;
     }
 
-    // Reach is measured to the foe's edge.
+    // Distance counts to the foe's edge, not its center.
     // `skip` holds foes that must not be picked even when closest: the main target for a multishot extra arrow,
     // and the units a bouncing or homing projectile has already hit.
     function closestFoe(source: Unit, x: number, z: number, reach: number, skip?: Unit[]) {
@@ -98,13 +98,13 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return best;
     }
 
-    // Reach counts from the unit's edge to the foe's edge.
+    // Distance counts from the unit's edge to the foe's edge.
     function findTarget(unit: Unit, reach: number) {
         return closestFoe(unit, unit.x, unit.z, reach + unit.stats.radius);
     }
 
-    // Follows the target while it lives. If it died and the unit has seeksNewTarget, switches to the closest live foe
-    // within 2 of where the target was.
+    // Keeps aiming at the target while it lives. If it died, units that seek new targets switch to the closest living
+    // foe near where it was.
     function updateAim(source: Unit, aim: Aim, skip?: Unit[]) {
         trackTarget(aim);
         if (!aim.target && source.stats.seeksNewTarget) {
@@ -113,9 +113,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // A crit roll doubles the damage. Squad units with frenzy deal more damage the more of their group's max HP is
-    // missing: with 20% frenzy and half the HP gone, 10% more. The cooldown starts now, and the hit lands after 45% of
-    // the swing time.
+    // A critical hit doubles the damage. Squad units with frenzy deal more damage the more of their group's max HP is
+    // missing: with 20% frenzy and half the HP gone, 10% more. The hit lands partway into the swing.
     function startAttack(source: Unit, target: Unit) {
         const { stats } = source;
         const crit = rng.next() < stats.critChance;
@@ -156,8 +155,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // Units without projectileSpeed hit right away at the aim point. The others fire a projectile, and multishot can
-    // fire a second one at the closest other foe within 3 of the aim point.
+    // Melee units hit right away. Ranged units fire a projectile, and with multishot can fire a second one at another
+    // foe near the target.
     function releaseStrike(source: Unit, strike: PendingStrike) {
         const { stats } = source;
         const { aim, damage, crit } = strike;
@@ -183,8 +182,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // Units with pierce shoot straight, and the projectile lasts just long enough to cover their range. All others home
-    // in on the target and last up to 10 seconds.
+    // Piercing projectiles fly straight and disappear once they've covered the unit's range. All others home in on the
+    // target.
     function launchProjectile(source: Unit, aim: Aim, damage: number, crit: boolean) {
         const { stats } = source;
         const straight = stats.pierceCount > 0;
@@ -216,9 +215,9 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         });
     }
 
-    // The primary target takes the full damage and can set off a lightning arc. Every other foe whose edge is within
-    // the splash radius of the impact point takes the splash share of the damage (splashDamageRatio). Lifesteal heals
-    // from the primary damage plus 25% of the splash damage, with the splash part never more than the primary damage.
+    // The main target takes full damage and can set off a lightning arc. With splash, every other foe touching the
+    // splash area around the impact takes part of the damage. Lifesteal heals from the main hit plus a quarter of the
+    // splash damage, but the splash part never heals more than the main hit.
     function hitWithSplash(
         source: Unit,
         damage: number,
@@ -253,8 +252,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         stealLife(source, primaryDealt + splashHealed);
     }
 
-    // Projectile hits are reduced by the target's projectileBlock, then armor applies. On-hit effects follow: execute,
-    // slow (enemies only, at most 60%, lasting 2 seconds and replacing any earlier slow), thorns and death burst.
+    // Projectile block reduces ranged hits, then armor reduces what is left. Then come on-hit effects: execute, slow
+    // (only on enemies, capped, short, and replacing any earlier slow), thorns and death burst.
     function applyHit(attacker: Unit, target: Unit, rawDamage: number, crit: boolean) {
         const blockedFraction = attacker.stats.projectileSpeed > 0 ? target.stats.projectileBlock : 0;
         const wasAlive = isAlive(target);
@@ -275,7 +274,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return amount;
     }
 
-    // Only melee attackers are hit back, for the thorns share of the damage they dealt, skipping armor.
+    // Only melee attackers get hurt back, for a share of the damage they dealt, ignoring armor.
     function reflectThorns(attacker: Unit, target: Unit, amount: number) {
         const { thorns } = target.stats;
         const meleeAttack = attacker.stats.projectileSpeed <= 0;
@@ -284,8 +283,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // On a chainChance roll, a bolt jumps from the primary target to the closest other foe within 2.5 of its center,
-    // for 60% of the hit's damage before armor, skipping armor.
+    // Has a chance to send a bolt from the target to the closest other foe nearby, for 60% of the hit's damage,
+    // ignoring armor.
     function arcLightning(source: Unit, primary: Unit, damage: number) {
         const { chainChance } = source.stats;
         if (chainChance <= 0 || rng.next() >= chainChance) {
@@ -308,8 +307,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // When the killer has deathBurst and this hit kills the target, every other foe whose edge is within 1.6 of it
-    // takes the deathBurst share of the target's max HP, skipping armor. Kills from the blast can set off more blasts.
+    // If the killer has death burst, a kill explodes: every other foe nearby takes a share of the dead foe's max HP,
+    // ignoring armor. Kills from the blast can explode too.
     function blastIfSlain(killer: Unit, target: Unit, wasAlive: boolean) {
         const { deathBurst } = killer.stats;
         if (deathBurst <= 0 || !wasAlive || isAlive(target)) {
@@ -329,7 +328,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // Skips armor, projectile block, lifesteal and every on-hit effect except death burst.
+    // Extra damage from thorns, lightning and death burst. It ignores armor and projectile block, doesn't heal through
+    // lifesteal, and sets off no on-hit effects except death burst.
     function dealBonusDamage(source: Unit, target: Unit, amount: number) {
         const wasAlive = isAlive(target);
         damageUnit(target, amount);
@@ -350,7 +350,7 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         }
     }
 
-    // Hits every live foe it touches, each only once. It is used up after pierceCount + 1 hits.
+    // Hits every living foe it passes through, each only once, until it has hit one more foe than its pierce count.
     function flyStraight(projectile: Projectile, deltaTime: number) {
         projectile.x += projectile.velocityX * deltaTime;
         projectile.z += projectile.velocityZ * deltaTime;
@@ -379,9 +379,9 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return true;
     }
 
-    // Moves toward the aim point, retargeting as in updateAim but never onto a foe it already hit. On arrival it hits
-    // there with splash, even if the target is gone. With bounces left it then jumps to the closest unhit foe within
-    // 3.5, at 85% of the previous damage.
+    // Flies toward the target. If the target dies, it may switch to a new one it hasn't hit yet. On arrival it hits
+    // that spot with splash, even if the target is gone. If it can bounce, it then jumps to the closest nearby foe it
+    // hasn't hit yet, losing 15% damage each bounce.
     function flyHoming(projectile: Projectile, deltaTime: number) {
         const { source, aim } = projectile;
         updateAim(source, aim, projectile.alreadyHit);
@@ -438,7 +438,7 @@ function stealLife(attacker: Unit, dealt: number) {
     }
 }
 
-// Non-boss enemies left below the executeThreshold share of their max HP are killed outright. Returns the HP that took.
+// Non-boss enemies that drop below the execute threshold of their max HP die instantly. Returns the HP that removed.
 function executeIfLow(attacker: Unit, target: Unit) {
     const { executeThreshold } = attacker.stats;
     if (executeThreshold <= 0 || target.kind !== 'enemy' || target.definition.isBoss || !isAlive(target)) {

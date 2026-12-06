@@ -9,9 +9,9 @@ const SIM_STEPS_PER_SECOND = 30;
 
 export const SIM_STEP_SECONDS = 1 / SIM_STEPS_PER_SECOND;
 
-// Frames are capped at 60 per second. The time since the last frame (at most 0.25 seconds) is run as fixed 1/30-second
-// sim ticks, at most 5 per frame; if a full tick is still left over after that, it is dropped. render gets how far the
-// sim is into the next tick, from 0 to 1.
+// Draws up to 60 frames a second, while the game itself always moves forward in small fixed steps. Each frame runs as
+// many steps as the time that passed calls for. If the game falls too far behind, it skips the missing time instead of
+// trying to catch up. Drawing blends between the last two steps so movement looks smooth.
 export function startFixedStepLoop(engine: Engine, handlers: LoopHandlers) {
     const maxTicksPerFrame = 5;
     const maxFps = 60;

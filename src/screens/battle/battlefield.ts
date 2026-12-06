@@ -65,8 +65,8 @@ export async function createBattlefield(root: TransformNode) {
     let shakeTrauma = 0;
     let shakeTime = 0;
 
-    // Moves the camera back along its fixed pitch until both the lane width plus 0.8 margin and the stretch from z = −5
-    // to the spawn line fit in view.
+    // Pulls the camera back just far enough that both the full lane width and the whole stretch from just behind the
+    // squad to where enemies spawn are on screen.
     function fitCameraToField() {
         const width = engine.getRenderWidth();
         const height = engine.getRenderHeight();
@@ -94,8 +94,6 @@ export async function createBattlefield(root: TransformNode) {
         }
     }
 
-    // Shake fades by 1.8 per second. The camera wobbles along x and z at different rates, up to 0.6 away at full shake;
-    // small shakes move it much less than big ones.
     function update(deltaTime: number) {
         fitCameraToField();
 
@@ -133,8 +131,8 @@ export async function createBattlefield(root: TransformNode) {
     return { groundHeightAt: terrain.surfaceHeightAt, generate, shake, update, setDaylight: lighting.apply, activate };
 }
 
-// Flat until 0.7–1.3 outside the lane edge (the start wobbles along z), then a bank that rises smoothly to full height
-// over 3.2 units. Returns 0 for flat and 1 for the top of the bank.
+// How far up the side bank a spot is: 0 on flat ground, 1 at the top. The bank starts a little way outside the lane,
+// closer in some places and further in others so its edge isn't a straight line, and rises smoothly.
 function bankRise(x: number, z: number, seed: number) {
     const bankStart = FIELD_HALF_WIDTH + 0.7;
     const bankWobble = 0.6;
@@ -151,7 +149,6 @@ function bankRise(x: number, z: number, seed: number) {
     return smoothstep(progress);
 }
 
-// Banks rise to 1.3 high, and hills of up to 2.2 fade in on top of them with the square of the bank rise.
 function groundHeightAt(x: number, z: number, seed: number) {
     const bankHeight = 1.3;
     const hillSize = 8;
@@ -190,9 +187,8 @@ function pickVariant(variants: PropId[], roll: number) {
     return variants[Math.floor(roll * variants.length)]!;
 }
 
-// Nothing within 0.35 of the lane. High on the bank (rise above 0.85) inside forest patches, a tree 75% of the time. At
-// least 1.1 from the lane and past the foot of the bank, a rock 7% and rock chunks 4% of the time. Otherwise a grass
-// tuft 32% of the time.
+// Nothing right next to the lane. Trees grow high up the banks in forest patches. A bit further from the lane, on the
+// bank, rocks and rock chunks show up now and then. Anywhere else may get a grass tuft.
 function pickProp(x: number, z: number, seed: number, roll: number, variantRoll: number): PropId | undefined {
     const forestSize = 6;
     const forestAbove = 0.42;
@@ -231,8 +227,8 @@ function pickProp(x: number, z: number, seed: number, roll: number, variantRoll:
     return roll < grassTuftChance ? pickVariant(grassTufts, variantRoll) : undefined;
 }
 
-// One candidate prop per 1.1-unit square, at a random spot in the square. Trees get a slight random turn, everything
-// else any turn, and a random size within treeScale or propScale. Props sink 0.05 into the ground.
+// Props are spread roughly evenly, each at a random spot. Trees get a slight random turn and everything else any turn,
+// plus a random size. Props sink slightly into the ground.
 function scatterProps(surfaceHeightAt: (x: number, z: number) => number, seed: number) {
     const treeScale = { min: 0.85, max: 1.25 };
     const propScale = { min: 0.7, max: 1.1 };

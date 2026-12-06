@@ -236,7 +236,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         }
     }
 
-    // Collected orbs leave a glow that flies to the squad over 0.2 seconds, speeding up, rising and growing as it goes.
+    // Collected orbs leave a glow that quickly flies to the squad, speeding up, rising and growing as it goes.
     function update(deltaTime: number) {
         particles.update(deltaTime);
 

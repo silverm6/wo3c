@@ -42,7 +42,7 @@ export function hashNoise(x: number, z: number, seed: number) {
     return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
 }
 
-// Smooth noise with 35% of a finer layer mixed in, whose features are 2.7 times smaller.
+// Smooth random values that change gradually across the map, with some finer detail mixed in.
 export function patchNoise(x: number, z: number, seed: number) {
     const detailScale = 2.7;
     const detailWeight = 0.35;
@@ -127,7 +127,7 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         return cornerHeights[clampedRow * cornersPerRow + clampedColumn]!;
     }
 
-    // Blends the heights of the four grid corners around the point, clamped to the grid.
+    // The ground height at any spot, blended from the heights of the four tile corners around it.
     function surfaceHeightAt(x: number, z: number) {
         const gridX = Math.min(columns, Math.max(0, (x - minX) / tileSize));
         const gridZ = Math.min(rows, Math.max(0, (z - minZ) / tileSize));
@@ -147,8 +147,9 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
         return lerp(near, far, blendZ);
     }
 
-    // Each grid corner gets a tile layer and a height. Every cell draws its lowest corner layer as a full base tile,
-    // then for each higher layer a transition tile picked by which of its corners have that layer.
+    // Every tile corner gets a ground type and a height. Each tile is first drawn in the lowest ground type among its
+    // corners; every other ground type at its corners is then drawn on top as a transition piece, shaped by which
+    // corners have it.
     function generate({ seed, tileAt, heightAt }: TerrainLayout) {
         for (let row = 0; row <= rows; row++) {
             for (let column = 0; column <= columns; column++) {
@@ -219,8 +220,7 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
             }
         }
 
-        // Layers with extended tiles use one of the 16 decorated cells 20% of the time; otherwise one of the 2 plain
-        // cells.
+        // For ground types that have decorated tiles, some tiles get a random decorated one; the rest get a plain one.
         function baseSheetCell(column: number, row: number, layer: number) {
             const roll = hashNoise(column, row, seed);
             const cellRoll = hashNoise(column, row, seed + 1);
@@ -267,7 +267,7 @@ export function createTerrain(root: TransformNode, options: TerrainOptions) {
     return { generate, surfaceHeightAt };
 }
 
-// Smoothly blends the hashNoise values at the four surrounding whole-number grid points.
+// A random value at every whole-number spot on the map, blended smoothly in between.
 function valueNoise(x: number, z: number, seed: number) {
     const cellX = Math.floor(x);
     const cellZ = Math.floor(z);

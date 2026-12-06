@@ -3,7 +3,7 @@ export type Rng = ReturnType<typeof createRng>;
 export function createRng(seed: number) {
     let state = seed >>> 0;
 
-    // Mulberry32: a float in [0, 1) from the seeded state.
+    // The next random number between 0 and 1. The same seed always gives the same sequence.
     function next() {
         state = (state + 0x6d2b79f5) >>> 0;
         let mixed = state;

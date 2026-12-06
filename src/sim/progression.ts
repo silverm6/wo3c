@@ -101,9 +101,9 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return total;
     }
 
-    // Attack speed bonus shortens the cooldown, with diminishing returns (attackRateMultiplier). hp, damage, range and
-    // splash radius go up by the bonus as a percentage; the stats in ADDED_STATS get the bonus added as it is. Stats in
-    // STAT_CAPS are then capped.
+    // Attack speed shortens the time between attacks, with diminishing returns. Health, damage, range and splash radius
+    // go up by their bonus as a percentage; other stats like armor and crit chance get the bonus added directly. Some
+    // stats are then capped.
     function unitStats(owned: OwnedUnit) {
         const base = owned.definition.stats;
         const attackSpeedBonus = unitBonus(owned, 'attackSpeed');
@@ -127,8 +127,8 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return rng.pickWeighted(RARITIES, (rarity) => rarity.weight);
     }
 
-    // Picks a random perk of the unit. Its amount is the perk's base amount, scaled up by the rarity's power and the
-    // unit's perkPower.
+    // Picks a random perk of the unit. Its strength is the perk's base amount, raised by rarity and by how strongly
+    // that unit gains perks.
     function trainCard({ id: unit, definition }: OwnedUnit): Card {
         const perk = rng.pick(definition.perks);
         const rarity = rollRarity();
@@ -138,16 +138,16 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return { kind: 'train', unit, perk, amount, rarity };
     }
 
-    // Its amount is the upgrade's base amount, scaled up by the rarity's power.
+    // Its strength is the upgrade's base amount, raised by rarity.
     function globalUpgradeCard(upgrade: GlobalUpgradeId): Card {
         const rarity = rollRarity();
 
         return { kind: 'globalUpgrade', upgrade, amount: GLOBAL_UPGRADES[upgrade].amount * rarity.power, rarity };
     }
 
-    // One train card for each unit below level 8, and one card for each global upgrade below level 5. All have weight 1
-    // except mechanic upgrades, which have 0.13. Splash radius upgrades are left out while no unit has splash, and
-    // ranged-only upgrades while no unit is ranged.
+    // One train card for each unit not at max level, and one card for each global upgrade not at max level. Upgrades
+    // that add a new mechanic come up much less often than the rest. Splash radius upgrades are left out while no unit
+    // has splash, and ranged-only upgrades while no unit is ranged.
     function possibleCards() {
         const list: CardOption[] = [];
         for (const owned of units) {
@@ -173,7 +173,7 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return list;
     }
 
-    // Draws up to 3 different cards by weight. If there are none left, offers a single heal card.
+    // Picks up to 3 different cards, favouring the more likely ones. If none are left, offers a single heal card.
     function dealCards(): Card[] {
         const remaining = possibleCards();
         const cards: Card[] = [];

@@ -54,8 +54,8 @@ export function createLightningArcs(root: TransformNode) {
         arcs.push({ fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, y, age: 0 });
     }
 
-    // An arc's width grows with its length, between 0.25 and 0.55. It flips sides 24 times a second to flicker, stays
-    // fully visible for the first half of its 0.3-second life, then fades out.
+    // Longer arcs are drawn wider, within limits. Each arc flickers by flipping back and forth, stays fully visible for
+    // the first half of its short life, then fades out.
     function update(deltaTime: number) {
         batch.clear();
 

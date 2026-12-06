@@ -8,7 +8,7 @@ export const REINFORCEMENT_MULTIPLY_FACTOR = 2;
 export const REINFORCEMENT_MULTIPLY_MIN_TROOPS = 3;
 
 // The base count grows by 25% for every minute of the run. Upgrade bonuses then multiply that. The result is always at
-// least 1 and never more than the unit's maxTroops.
+// least 1 and never more than the unit's limit per pick.
 export function reinforcementSize(perPick: number, { maxTroops }: ReinforcementRules, time: number, bonus: number) {
     const reinforcementGrowthPerMinute = 0.25;
 

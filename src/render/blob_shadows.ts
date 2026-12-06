@@ -52,8 +52,7 @@ export function createBlobShadows(root: TransformNode) {
 
     followSun(AFTERNOON);
 
-    // Shadows point along the sun's horizontal direction. Their length scales with how low the sun is compared to the
-    // afternoon sun, between 0.6 and 2.4 times.
+    // Shadows point away from the sun and get longer as the sun gets lower.
     function followSun(daylight: Daylight) {
         const { sunDirection } = daylight;
         const horizontal = Math.max(Math.hypot(sunDirection.x, sunDirection.z), Number.EPSILON);
@@ -66,8 +65,8 @@ export function createBlobShadows(root: TransformNode) {
         opacityScale = daylight.shadowOpacity;
     }
 
-    // Bigger and higher units throw their shadow further in the sun's direction, more so when the sun is low, and the
-    // shadow is stretched up to 1.3 times along that direction. Higher units get a narrower, fainter shadow.
+    // Bigger and higher units throw their shadow further from themselves, more so when the sun is low, and the shadow
+    // is stretched in the sun's direction. Higher units get a narrower, fainter shadow.
     function add(x: number, groundY: number, z: number, radius: number, height: number, opacity: number) {
         const sunOffset = (radius * sunShift + height * heightShift) * lengthScale;
         const width = (2 * radius) / (1 + height * heightShrink);
