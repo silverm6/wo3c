@@ -6,13 +6,18 @@ interface LoopHandlers {
 }
 
 const SIM_STEPS_PER_SECOND = 30;
-export const SIM_STEP_SECONDS = 1 / SIM_STEPS_PER_SECOND;
-const MAX_TICKS_PER_FRAME = 5;
-const MAX_FPS = 60;
-const FRAME_MS = 1000 / MAX_FPS;
-const FRAME_TOLERANCE_MS = 1;
 
+export const SIM_STEP_SECONDS = 1 / SIM_STEPS_PER_SECOND;
+
+// Frames are capped at 60 per second. The time since the last frame (at most 0.25 seconds) is run as fixed 1/30-second
+// sim ticks, at most 5 per frame; if a full tick is still left over after that, it is dropped. render gets how far the
+// sim is into the next tick, from 0 to 1.
 export function startFixedStepLoop(engine: Engine, handlers: LoopHandlers) {
+    const maxTicksPerFrame = 5;
+    const maxFps = 60;
+    const frameMs = 1000 / maxFps;
+    const frameToleranceMs = 1;
+
     let unsimulatedTime = 0;
     let fpsCapBudgetMs = 0;
     let unrenderedMs = 0;
@@ -21,17 +26,17 @@ export function startFixedStepLoop(engine: Engine, handlers: LoopHandlers) {
         const deltaMs = engine.getDeltaTime();
         fpsCapBudgetMs += deltaMs;
         unrenderedMs += deltaMs;
-        if (fpsCapBudgetMs < FRAME_MS - FRAME_TOLERANCE_MS) {
+        if (fpsCapBudgetMs < frameMs - frameToleranceMs) {
             return;
         }
 
-        fpsCapBudgetMs = Math.min(FRAME_MS, Math.max(0, fpsCapBudgetMs - FRAME_MS));
+        fpsCapBudgetMs = Math.min(frameMs, Math.max(0, fpsCapBudgetMs - frameMs));
         const frameDeltaTime = Math.min(unrenderedMs / 1000, 0.25);
         unrenderedMs = 0;
         unsimulatedTime += frameDeltaTime;
 
         let ticks = 0;
-        while (unsimulatedTime >= SIM_STEP_SECONDS && ticks < MAX_TICKS_PER_FRAME) {
+        while (unsimulatedTime >= SIM_STEP_SECONDS && ticks < maxTicksPerFrame) {
             handlers.tick(SIM_STEP_SECONDS);
             unsimulatedTime -= SIM_STEP_SECONDS;
             ticks++;

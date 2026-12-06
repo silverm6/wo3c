@@ -4,10 +4,10 @@ import { localStorageSignal } from '../util/local_storage_signal';
 
 export type AudioSettings = ReturnType<typeof createAudioSettings>;
 
-const DEFAULT_VOLUME = 1;
-
 export function createAudioSettings(output: AudioOutput) {
-    const [savedVolume, setSavedVolume] = localStorageSignal('three-crowns.volume', DEFAULT_VOLUME);
+    const defaultVolume = 1;
+
+    const [savedVolume, setSavedVolume] = localStorageSignal('three-crowns.volume', defaultVolume);
     const [muted, setMuted] = createSignal(true);
 
     function audibleVolume() {
@@ -28,7 +28,7 @@ export function createAudioSettings(output: AudioOutput) {
             return;
         }
 
-        setVolume(savedVolume() === 0 ? DEFAULT_VOLUME : savedVolume());
+        setVolume(savedVolume() === 0 ? defaultVolume : savedVolume());
     }
 
     const initialVolume = audibleVolume();

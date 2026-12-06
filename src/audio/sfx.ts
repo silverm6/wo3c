@@ -1,13 +1,13 @@
 import type { AudioOutput } from './audio_output';
 
+export type SoundId = keyof typeof sounds;
+export type Sfx = ReturnType<typeof createSfx>;
+
 interface Sound {
     volume: number;
     minGap: number;
     pitchSpread: number;
 }
-
-export type SoundId = keyof typeof sounds;
-export type Sfx = ReturnType<typeof createSfx>;
 
 const sounds = {
     bladeHit: { volume: 0.35, minGap: 0.06, pitchSpread: 0.12 },
@@ -66,24 +66,23 @@ const sounds = {
 
 const SOUND_KEYS = Object.keys(sounds);
 const SOUND_IDS = SOUND_KEYS.filter(isSoundId);
-const SOUND_FILES = import.meta.glob<string>('../../assets/sfx/*/*.wav', {
-    eager: true,
-    import: 'default',
-    query: '?url',
-});
-const SOUND_FILE_URLS = soundFileUrlsById(SOUND_FILES);
-
-const SFX_GAIN = 0.49;
-const XP_PICKUP_STREAK_WINDOW = 0.5;
-const XP_PICKUP_STREAK_MAX = 12;
 
 export function createSfx(output: AudioOutput) {
+    const soundFiles = import.meta.glob<string>('../../assets/sfx/*/*.wav', {
+        eager: true,
+        import: 'default',
+        query: '?url',
+    });
+    const soundFileUrls = soundFileUrlsById(soundFiles);
+    const xpPickupStreakWindow = 0.5;
+    const xpPickupStreakMax = 12;
+
     const { context } = output;
-    const bus = new GainNode(context, { gain: SFX_GAIN });
+    const bus = new GainNode(context, { gain: 0.49 });
     bus.connect(output.master);
 
-    const soundBuffers = new Map<SoundId, AudioBuffer[]>();
-    const lastPlayed = new Map<SoundId, number>();
+    const soundBuffers: { [Id in SoundId]?: AudioBuffer[] } = {};
+    const lastPlayed: { [Id in SoundId]?: number } = {};
     let xpPickupStreak = 0;
 
     async function decode(url: string) {
@@ -96,19 +95,19 @@ export function createSfx(output: AudioOutput) {
     async function loadSound(id: SoundId, urls: string[]) {
         const decoding = urls.map(decode);
         const buffers = await Promise.all(decoding);
-        soundBuffers.set(id, buffers);
+        soundBuffers[id] = buffers;
     }
 
     async function load() {
-        const loading = [...SOUND_FILE_URLS].map(([id, urls]) => loadSound(id, urls));
+        const loading = SOUND_IDS.map((id) => loadSound(id, soundFileUrls[id]!));
         await Promise.all(loading);
     }
 
     // XP pickups in quick succession each play one semitone higher, up to an octave, so collecting
     // a trail of orbs plays a rising scale. A pause longer than the window resets it to normal pitch.
     function advanceXpPickupPitch(sinceLastXpPickup: number) {
-        const continuesStreak = sinceLastXpPickup < XP_PICKUP_STREAK_WINDOW;
-        xpPickupStreak = continuesStreak ? Math.min(XP_PICKUP_STREAK_MAX, xpPickupStreak + 1) : 0;
+        const continuesStreak = sinceLastXpPickup < xpPickupStreakWindow;
+        xpPickupStreak = continuesStreak ? Math.min(xpPickupStreakMax, xpPickupStreak + 1) : 0;
 
         return 2 ** (xpPickupStreak / 12);
     }
@@ -120,11 +119,12 @@ export function createSfx(output: AudioOutput) {
         return 1 + offset * sounds[id].pitchSpread;
     }
 
+    // Skipped if the same sound played less than its minGap ago. Plays one of the sound's files at random.
     function play(id: SoundId) {
         const { volume, minGap } = sounds[id];
-        const buffers = soundBuffers.get(id);
+        const buffers = soundBuffers[id];
         const now = context.currentTime;
-        const sinceLast = now - (lastPlayed.get(id) ?? -Infinity);
+        const sinceLast = now - (lastPlayed[id] ?? -Infinity);
         if (!buffers || sinceLast < minGap) {
             return;
         }
@@ -136,7 +136,7 @@ export function createSfx(output: AudioOutput) {
 
         source.connect(gain).connect(bus);
         source.start();
-        lastPlayed.set(id, now);
+        lastPlayed[id] = now;
     }
 
     return { load, play };
@@ -147,18 +147,18 @@ function isSoundId(name: string): name is SoundId {
 }
 
 function soundFileUrlsById(files: { [path: string]: string }) {
-    const emptyEntries = SOUND_IDS.map((id): [SoundId, string[]] => [id, []]);
-    const urls = new Map(emptyEntries);
+    const urls: { [Id in SoundId]?: string[] } = {};
     for (const [path, url] of Object.entries(files)) {
         const folder = path.split('/').at(-2)!;
         if (!isSoundId(folder)) {
             throw new Error(`Sound file ${path} is in folder ${folder}, which isn't the name of any sound`);
         }
 
-        urls.get(folder)!.push(url);
+        urls[folder] ??= [];
+        urls[folder].push(url);
     }
 
-    const missing = SOUND_IDS.filter((id) => urls.get(id)!.length === 0);
+    const missing = SOUND_IDS.filter((id) => !urls[id]);
     if (missing.length > 0) {
         throw new Error(`No sound files for ${missing.join(', ')}`);
     }

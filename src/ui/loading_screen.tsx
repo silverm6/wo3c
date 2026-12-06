@@ -4,12 +4,12 @@ import { mountUi } from './mount_ui';
 
 export type LoadPhase = 'models' | 'animations' | 'shaders';
 
-const PHASE_LABELS: { [Key in Exclude<LoadPhase, 'models'>]: string } = {
-    animations: 'Baking animations',
-    shaders: 'Compiling shaders',
-};
-
 export function mountLoadingScreen(root: HTMLElement) {
+    const phaseLabels: { [Key in Exclude<LoadPhase, 'models'>]: string } = {
+        animations: 'Baking animations',
+        shaders: 'Compiling shaders',
+    };
+
     const [phase, setPhase] = createSignal<LoadPhase>('models');
     const [loaded, setLoaded] = createSignal(0);
     const [total, setTotal] = createSignal(0);
@@ -25,7 +25,7 @@ export function mountLoadingScreen(root: HTMLElement) {
     function label() {
         const current = phase();
 
-        return current === 'models' ? `Loading models ${loaded()} / ${total()}` : PHASE_LABELS[current];
+        return current === 'models' ? `Loading models ${loaded()} / ${total()}` : phaseLabels[current];
     }
 
     function onFillEnd(event: TransitionEvent) {

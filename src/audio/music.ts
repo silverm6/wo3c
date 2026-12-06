@@ -1,27 +1,26 @@
 import type { AudioOutput } from './audio_output';
 
-const MUSIC_GAIN = 0.5;
-const TRACK_FILES = import.meta.glob<string>('../../assets/music/*.mp3', {
-    eager: true,
-    import: 'default',
-    query: '?url',
-});
-const TRACK_URLS = Object.values(TRACK_FILES);
-
 export function createMusic(output: AudioOutput) {
+    const trackFiles = import.meta.glob<string>('../../assets/music/*.mp3', {
+        eager: true,
+        import: 'default',
+        query: '?url',
+    });
+    const trackUrls = Object.values(trackFiles);
+
     const { context } = output;
 
     const element = new Audio();
     const source = new MediaElementAudioSourceNode(context, { mediaElement: element });
-    const bus = new GainNode(context, { gain: MUSIC_GAIN });
+    const bus = new GainNode(context, { gain: 0.5 });
     source.connect(bus).connect(output.master);
 
-    let trackIndex = Math.floor(Math.random() * TRACK_URLS.length);
+    let trackIndex = Math.floor(Math.random() * trackUrls.length);
 
     function playNext() {
-        trackIndex = (trackIndex + 1) % TRACK_URLS.length;
-        element.src = TRACK_URLS[trackIndex]!;
-        void element.play();
+        trackIndex = (trackIndex + 1) % trackUrls.length;
+        element.src = trackUrls[trackIndex]!;
+        element.play();
     }
 
     function startOnceRunning() {
