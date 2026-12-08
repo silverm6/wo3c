@@ -31,6 +31,7 @@ export function createBattleScreen(
         battlefield,
         overlays,
         reinforcementViews,
+        controlHint,
         blobShadows,
         particles,
         damageNumbers,
@@ -140,6 +141,7 @@ export function createBattleScreen(
 
         overlays.draw(game, shownInterpolation);
         reinforcementViews.draw(game, shownInterpolation);
+        controlHint.draw(game.time);
         eventEffects.update(frameTime);
     }
 

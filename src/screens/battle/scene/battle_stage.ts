@@ -12,6 +12,7 @@ import type { ModelId } from '../../../rulebook/models';
 import { UNIT_MODELS } from '../../../rulebook/roster';
 import { CAMERA_PITCH, createBattlefield } from './battlefield';
 import { createReinforcementViews } from './reinforcement_views';
+import { createControlHint } from './control_hint';
 import { preloadIcons } from '../icons';
 import { createBattleOverlays } from './markers';
 import { WILDLIFE_MODELS } from './wildlife';
@@ -44,6 +45,7 @@ export async function createBattleStage(
     const battlefield = await createBattlefield(root);
     const overlays = createBattleOverlays(root);
     const reinforcementViews = createReinforcementViews(root);
+    const controlHint = createControlHint(root);
     const blobShadows = createBlobShadows(root);
     const particles = createParticles(root, CAMERA_PITCH);
     const damageNumbers = createDamageNumbers(root, CAMERA_PITCH);
@@ -58,6 +60,7 @@ export async function createBattleStage(
 
     overlays.warmUp(warmupY, warmupZ);
     reinforcementViews.warmUp(warmupZ);
+    controlHint.warmUp(warmupZ);
 
     blobShadows.add(0, 0, warmupZ, 1, 0, 1);
     blobShadows.flush();
@@ -95,6 +98,7 @@ export async function createBattleStage(
         battlefield,
         overlays,
         reinforcementViews,
+        controlHint,
         blobShadows,
         particles,
         damageNumbers,
