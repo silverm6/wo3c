@@ -42,7 +42,6 @@ async function start() {
     };
 
     const menuArmiesLoading = loadMenuArmies(loadUnit);
-    const sfxLoading = sfx.load();
     const battleStage = await createBattleStage(screenContext, loading.setPhase);
     const menuArmies = await menuArmiesLoading;
 
@@ -58,13 +57,13 @@ async function start() {
         screen = createBattleScreen(screenContext, battleStage, { onRestart: startBattle, onExit: showMenu });
     }
 
-    await sfxLoading;
     await scene.whenReadyAsync();
     screen.render(0, 0);
     scene.render();
     await waitForGpu(engine);
     loading.finish();
 
+    sfx.load();
     createMusic(audioOutput);
 
     startFixedStepLoop(engine, {
