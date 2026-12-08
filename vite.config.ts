@@ -4,6 +4,7 @@ import solid from 'vite-plugin-solid';
 const CLAUDE_MODE = 'claude';
 
 export default defineConfig(({ mode }) => ({
+    base: './',
     plugins: [solid()],
     cacheDir: mode === CLAUDE_MODE ? 'node_modules/.vite-claude' : 'node_modules/.vite',
     build: {
