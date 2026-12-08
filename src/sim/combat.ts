@@ -123,7 +123,8 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
             return;
         }
 
-        updateAim(source, aim);
+        const seeksOnRelease = stats.retargets !== 'never';
+        updateAim(source, aim, seeksOnRelease);
         emit({ kind: 'fired', unit: source });
         launchProjectile(source, aim, damage, crit);
         if (stats.multishotChance > 0 && rng.next() < stats.multishotChance) {
@@ -168,12 +169,13 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         });
     }
 
-    // Flies toward the target. If the target dies, it may switch to a new one it hasn't hit yet. On arrival it hits
-    // that spot with splash, even if the target is gone. If it can bounce, it then jumps to the closest nearby foe it
-    // hasn't hit yet, losing 15% damage each bounce.
+    // Flies toward the target. If the target dies, units that retarget in flight switch to a new one it hasn't hit yet.
+    // On arrival it hits that spot with splash, even if the target is gone. If it can bounce, it then jumps to the
+    // closest nearby foe it hasn't hit yet, losing 15% damage each bounce.
     function flyHoming(projectile: Projectile, secondsSinceLastUpdate: number) {
         const { source, aim } = projectile;
-        updateAim(source, aim, projectile.alreadyHit);
+        const seeksInFlight = source.stats.retargets === 'inFlight';
+        updateAim(source, aim, seeksInFlight, projectile.alreadyHit);
 
         const deltaX = aim.x - projectile.x;
         const deltaZ = aim.z - projectile.z;
@@ -202,12 +204,12 @@ export function createCombat(rng: Rng, squad: SquadMember[], enemies: Enemy[], e
         return aim.target !== undefined;
     }
 
-    // Keeps aiming at the target while it lives. If it died, units that seek new targets switch to the closest living
-    // foe near where it was.
-    function updateAim(source: Unit, aim: Aim, skip?: Unit[]) {
+    // Keeps aiming at the target while it lives. If it died and a new one is sought, switches to the closest living foe
+    // near where it was.
+    function updateAim(source: Unit, aim: Aim, seeksNewTarget: boolean, skip?: Unit[]) {
         trackTarget(aim);
 
-        if (aim.target === undefined && source.stats.seeksNewTarget) {
+        if (aim.target === undefined && seeksNewTarget) {
             aim.target = closestFoe(source, aim.x, aim.z, RETARGET_RANGE, skip);
             trackTarget(aim);
         }

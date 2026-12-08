@@ -14,7 +14,7 @@ export interface CombatStats {
     splashRadius: number;
     splashDamageRatio: number;
     bounceCount: number;
-    seeksNewTarget: boolean;
+    retargets: Retargeting;
     critChance: number;
     armorPierce: number;
     lifesteal: number;
@@ -43,7 +43,8 @@ export type NumericStat = {
 export type AttackKind = 'melee' | 'ranged';
 export type WeaponId = 'blade' | 'axe' | 'club' | 'claw' | 'arrow' | 'glaive' | 'hammer' | 'boulder' | 'frost';
 
-type DamageType = 'normal' | 'pierce' | 'siege' | 'magic';
+type Retargeting = 'never' | 'onRelease' | 'inFlight';
+type DamageType ='normal' | 'pierce' | 'siege' | 'magic';
 type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified';
 
 export const DAMAGE_TABLE: { [Damage in DamageType]: { [Armor in ArmorType]: number } } = {
@@ -74,7 +75,7 @@ export const DEFAULT_COMBAT_STATS = {
     splashRadius: 0,
     splashDamageRatio: 0,
     bounceCount: 0,
-    seeksNewTarget: false,
+    retargets: 'never',
     critChance: 0,
     armorPierce: 0,
     lifesteal: 0,

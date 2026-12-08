@@ -70,7 +70,7 @@ describe('updateAim', () => {
         const aim: Aim = { target, x: 0, z: 5 };
         combat.rebuildGrids();
 
-        combat.updateAim(member, aim);
+        combat.updateAim(member, aim, true);
 
         expect(aim).toEqual({ target, x: 3, z: 5 });
     });
@@ -85,7 +85,7 @@ describe('updateAim', () => {
         target.hp = 0;
         combat.rebuildGrids();
 
-        combat.updateAim(member, aim);
+        combat.updateAim(member, aim, true);
 
         expect(aim).toEqual({ target: closest, x: 1, z: 5 });
     });
@@ -101,7 +101,7 @@ describe('updateAim', () => {
         target.hp = 0;
         combat.rebuildGrids();
 
-        combat.updateAim(member, aim, skip);
+        combat.updateAim(member, aim, true, skip);
 
         expect(aim).toEqual({ target: farther, x: -1.5, z: 5 });
     });
@@ -115,13 +115,13 @@ describe('updateAim', () => {
         target.hp = 0;
         combat.rebuildGrids();
 
-        combat.updateAim(member, aim);
+        combat.updateAim(member, aim, true);
 
         expect(aim).toEqual({ target: undefined, x: 0, z: 5 });
     });
 
-    it('never replaces a dead target for a unit that does not seek new ones', () => {
-        const { member, horde, combat } = setup('griffins');
+    it('never replaces a dead target when no new one is sought', () => {
+        const { member, horde, combat } = setup('huntresses');
         horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
         const target = horde.enemies[0]!;
@@ -129,7 +129,7 @@ describe('updateAim', () => {
         target.hp = 0;
         combat.rebuildGrids();
 
-        combat.updateAim(member, aim);
+        combat.updateAim(member, aim, false);
 
         expect(aim).toEqual({ target: undefined, x: 0, z: 5 });
     });
@@ -341,7 +341,7 @@ describe('createCombat', () => {
         expect(combat.projectiles).toHaveLength(0);
     });
 
-    it('redirects an arrow in flight to an enemy near its fallen target', () => {
+    it('aims an arrow at an enemy near its target when the target falls during the draw', () => {
         const { member, horde, combat, hits, fly } = setup('archers');
         horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
@@ -349,7 +349,6 @@ describe('createCombat', () => {
 
         combat.rebuildGrids();
         combat.startAttack(member, horde.enemies[0]!);
-        fly(effectiveSwingTime(member.stats) * STRIKE_SWING_FRACTION + 2 * DT);
         horde.enemies[0]!.hp = 0;
         horde.removeDeadAt(0);
         fly(1);
@@ -360,14 +359,29 @@ describe('createCombat', () => {
         expect(combat.projectiles).toHaveLength(0);
     });
 
-    it('lets a hammer fall where its target died instead of switching to a neighbor', () => {
-        const { member, horde, combat, hits, fly } = setup('griffins');
+    it('lets an arrow in flight fall where its target died instead of switching to a neighbor', () => {
+        const { member, horde, combat, hits, fly } = setup('archers');
         horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
         horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
 
         combat.rebuildGrids();
         combat.startAttack(member, horde.enemies[0]!);
         fly(effectiveSwingTime(member.stats) * STRIKE_SWING_FRACTION + 2 * DT);
+        horde.enemies[0]!.hp = 0;
+        horde.removeDeadAt(0);
+        fly(1);
+
+        expect(hits).toHaveLength(0);
+        expect(combat.projectiles).toHaveLength(0);
+    });
+
+    it('drops a hammer whose target falls during the windup', () => {
+        const { member, horde, combat, hits, fly } = setup('griffins');
+        horde.spawn('grunt', 0, 5, EASY_SCALING, 1);
+        horde.spawn('grunt', 1, 5, EASY_SCALING, 1);
+
+        combat.rebuildGrids();
+        combat.startAttack(member, horde.enemies[0]!);
         horde.enemies[0]!.hp = 0;
         horde.removeDeadAt(0);
         fly(1);

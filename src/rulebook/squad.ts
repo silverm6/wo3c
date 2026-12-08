@@ -88,7 +88,7 @@ const squadUnits = {
         unit: { name: 'Archers', model: 'elf_archer', formationLine: 'back', troopsPerPick: 3 },
         body: { hp: 135, armorType: 'light', radius: 0.33 },
         weapon: { attack: 'ranged', id: 'arrow', range: 7, projectileSpeed: 16 },
-        hit: { damageType: 'pierce', damage: 13, attackCooldown: 1, seeksNewTarget: true },
+        hit: { damageType: 'pierce', damage: 13, attackCooldown: 1, retargets: 'onRelease' },
         perkItemNames: {
             damage: 'Strength of the Moon',
             attackSpeed: 'Slippers of Agility',
@@ -99,7 +99,7 @@ const squadUnits = {
         unit: { name: 'Huntresses', model: 'panther_rider', formationLine: 'back', troopsPerPick: 2 },
         body: { hp: 240, armorType: 'medium', armor: 1, radius: 0.45 },
         weapon: { attack: 'ranged', id: 'glaive', range: 5, projectileSpeed: 12 },
-        hit: { damageType: 'normal', damage: 15, attackCooldown: 1.3, bounceCount: 2, seeksNewTarget: true },
+        hit: { damageType: 'normal', damage: 15, attackCooldown: 1.3, bounceCount: 2, retargets: 'inFlight' },
         perkItemNames: {
             damage: 'Improved Strength of the Moon',
             attackSpeed: "Boots of Quel'Thalas",
