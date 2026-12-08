@@ -88,7 +88,7 @@ const squadUnits = {
         unit: { name: 'Archers', model: 'elf_archer', formationLine: 'back', troopsPerPick: 3 },
         body: { hp: 135, armorType: 'light', radius: 0.33 },
         weapon: { attack: 'ranged', id: 'arrow', range: 7, projectileSpeed: 16 },
-        hit: { damageType: 'pierce', damage: 13, attackCooldown: 1 },
+        hit: { damageType: 'pierce', damage: 13, attackCooldown: 1, seeksNewTarget: true },
         perkItemNames: {
             damage: 'Strength of the Moon',
             attackSpeed: 'Slippers of Agility',
