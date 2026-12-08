@@ -64,17 +64,12 @@ export function createUnitPool(scene: Scene) {
     const models = new Map<AssetContainer, UnitModel>();
 
     function prebuildViews(containers: AssetContainer[], count: number) {
-        const observer = scene.onBeforeRenderObservable.add(() => {
-            const containerNeedingMore = containers.find(
-                (container) => (models.get(container)?.freeViews.length ?? 0) < count,
-            );
-            if (containerNeedingMore !== undefined) {
-                const view = createView(containerNeedingMore);
+        for (const container of containers) {
+            while ((models.get(container)?.freeViews.length ?? 0) < count) {
+                const view = createView(container);
                 returnView(view);
-            } else {
-                scene.onBeforeRenderObservable.remove(observer);
             }
-        });
+        }
     }
 
     function warmUp(containers: AssetContainer[], z: number, overlayColor: Color3) {

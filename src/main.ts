@@ -60,6 +60,8 @@ async function start() {
 
     await sfxLoading;
     await scene.whenReadyAsync();
+    screen.render(0, 0);
+    scene.render();
     loading.finish();
 
     createMusic(audioOutput);

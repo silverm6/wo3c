@@ -51,6 +51,7 @@ export async function createBattleStage(
 
     onLoadPhase('animations');
     await waitForPaint();
+    unitPool.prebuildViews(loadedModels, prebuiltViewsPerModel);
     const releaseWarmUpViews = unitPool.warmUp(loadedModels, warmupZ, warmupColor);
     onLoadPhase('shaders');
     await waitForPaint();
@@ -73,7 +74,6 @@ export async function createBattleStage(
 
     await scene.whenReadyAsync();
     renderWarmUpFrames(scene);
-    unitPool.prebuildViews(loadedModels, prebuiltViewsPerModel);
     releaseWarmUpViews();
     hide();
 
