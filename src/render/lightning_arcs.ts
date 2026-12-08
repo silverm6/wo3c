@@ -7,7 +7,7 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Clamp } from '@babylonjs/core/Maths/math.scalar.functions';
 import { createInstanceBatch } from './instance_batch';
 import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from './materials';
-import lightningUrl from '../../assets/effects/lightning.png?url';
+import lightningUrl from '../../assets/effects/lightning.webp?url';
 
 export type LightningArcs = ReturnType<typeof createLightningArcs>;
 

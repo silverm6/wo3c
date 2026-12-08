@@ -24,7 +24,7 @@ export function createMissiles(root: TransformNode) {
         eager: true,
         import: 'default',
     });
-    const missileTextures = import.meta.glob<string>('../../assets/missiles/*.png', {
+    const missileTextures = import.meta.glob<string>('../../assets/missiles/*.webp', {
         eager: true,
         import: 'default',
         query: '?url',
@@ -52,7 +52,7 @@ export function createMissiles(root: TransformNode) {
         vertexData.applyToMesh(mesh);
 
         const { alphaCutout } = missileStyles[weapon]!;
-        const texture = new Texture(missileTextures[`../../assets/missiles/${weapon}.png`]!, scene, {
+        const texture = new Texture(missileTextures[`../../assets/missiles/${weapon}.webp`]!, scene, {
             samplingMode: alphaCutout ? Texture.NEAREST_SAMPLINGMODE : Texture.TRILINEAR_SAMPLINGMODE,
         });
         texture.hasAlpha = alphaCutout;

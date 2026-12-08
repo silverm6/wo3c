@@ -1,7 +1,7 @@
 import { For } from 'solid-js';
-import letterW from '../../../../assets/ui/title/letters/W.png';
-import letterA from '../../../../assets/ui/title/letters/A.png';
-import letterR from '../../../../assets/ui/title/letters/R.png';
+import letterW from '../../../../assets/ui/title/letters/W.webp';
+import letterA from '../../../../assets/ui/title/letters/A.webp';
+import letterR from '../../../../assets/ui/title/letters/R.webp';
 
 export function WarLettering() {
     const letteringWidth = 403;
