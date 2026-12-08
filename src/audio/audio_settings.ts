@@ -8,7 +8,7 @@ export function createAudioSettings(output: AudioOutput) {
     const defaultVolume = 1;
 
     const [savedVolume, setSavedVolume] = localStorageSignal('three-crowns.volume', defaultVolume);
-    const [muted, setMuted] = createSignal(true);
+    const [muted, setMuted] = createSignal(false);
 
     function toggleMuted() {
         if (audibleVolume() > 0) {
