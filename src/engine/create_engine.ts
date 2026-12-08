@@ -17,3 +17,7 @@ export function createEngine(canvas: HTMLCanvasElement) {
 
     return engine;
 }
+
+export async function waitForGpu(engine: Engine) {
+    await engine.readPixels(0, 0, 1, 1);
+}

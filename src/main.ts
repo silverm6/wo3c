@@ -5,7 +5,7 @@ import { createBattleScreen } from './screens/battle/battle_screen';
 import { createBattleStage } from './screens/battle/scene/battle_stage';
 import { createUnitLoader } from './render/unit_loader';
 import { createUnitPool } from './render/unit_views';
-import { createEngine } from './engine/create_engine';
+import { createEngine, waitForGpu } from './engine/create_engine';
 import { startFixedStepLoop } from './engine/loop';
 import type { Screen, ScreenContext } from './engine/screen';
 import { loadMenuArmies } from './screens/menu/backdrop';
@@ -62,6 +62,7 @@ async function start() {
     await scene.whenReadyAsync();
     screen.render(0, 0);
     scene.render();
+    await waitForGpu(engine);
     loading.finish();
 
     createMusic(audioOutput);

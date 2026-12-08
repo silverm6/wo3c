@@ -22,8 +22,14 @@ export function startFixedStepLoop(engine: Engine, handlers: LoopHandlers) {
     let unsimulatedTime = 0;
     let fpsCapBudgetMs = 0;
     let unrenderedMs = 0;
+    let clockStarted = false;
 
     engine.runRenderLoop(() => {
+        if (!clockStarted) {
+            clockStarted = true;
+            return;
+        }
+
         const deltaMs = engine.getDeltaTime();
         fpsCapBudgetMs += deltaMs;
         unrenderedMs += deltaMs;

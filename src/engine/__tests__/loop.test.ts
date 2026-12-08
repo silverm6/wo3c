@@ -3,8 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { SIM_STEP_SECONDS, startFixedStepLoop } from '../loop';
 
 const STEP_MS = SIM_STEP_SECONDS * 1000;
+const PAUSE_BEFORE_START_MS = 5000;
 
 describe('startLoop', () => {
+    it('ignores the time that passed before its first frame', () => {
+        const step = createFakeLoop();
+        const first = step(1000 / 60);
+
+        expect(first.renders).toBe(1);
+        expect(first.ticks).toHaveLength(0);
+        expect(first.alpha).toBeCloseTo(0.5, 5);
+    });
+
     it('renders at most 60 frames a second on a faster display', () => {
         const step = createFakeLoop();
         let renders = 0;
@@ -108,6 +118,8 @@ function createFakeLoop() {
 
         return { ticks: ticks.splice(0), alpha: alphas.at(-1), renders: alphas.length };
     }
+
+    step(PAUSE_BEFORE_START_MS);
 
     return step;
 }
