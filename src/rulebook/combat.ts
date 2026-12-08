@@ -44,7 +44,7 @@ export type AttackKind = 'melee' | 'ranged';
 export type WeaponId = 'blade' | 'axe' | 'club' | 'claw' | 'arrow' | 'glaive' | 'hammer' | 'boulder' | 'frost';
 
 type Retargeting = 'never' | 'onRelease' | 'inFlight';
-type DamageType ='normal' | 'pierce' | 'siege' | 'magic';
+type DamageType = 'normal' | 'pierce' | 'siege' | 'magic';
 type ArmorType = 'light' | 'medium' | 'heavy' | 'fortified';
 
 export const DAMAGE_TABLE: { [Damage in DamageType]: { [Armor in ArmorType]: number } } = {
