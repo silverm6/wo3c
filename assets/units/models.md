@@ -13,14 +13,14 @@ geosets.
 
 - Scale: a swordsman is about 1 unit tall. Y is up.
 - Models face +X in glTF. After Babylon's glTF import they face -X, so a unit moving along (vx, vz)
-needs `rotation.y = Math.atan2(vz, -vx)`.
+  needs `rotation.y = Math.atan2(vz, -vx)`.
 - Team colour is baked in as red.
 - Clip names are inconsistent between models (`Walk` / `walk`, `Attack - 1` / `Attack -1`,
-`Stand -1` / `Stand - 1`). Match them case-insensitively.
+  `Stand -1` / `Stand - 1`). Match them case-insensitively.
 - Attachment points are named nodes: `Hand Right Ref`, `Weapon Ref`, `OverHead Ref`, `Origin Ref`,
-`Chest Ref`. Use them for health bars, projectiles and effects.
+  `Chest Ref`. Use them for health bars, projectiles and effects.
 - Parts that only show in some clips (death gore, alternate weapons, demon-form parts) are hidden by a
-morph target the clips drive. If no clip is playing, those parts show.
+  morph target the clips drive. If no clip is playing, those parts show.
 - Hero glow meshes are named `HeroGlow` (possibly with a suffix). `render/unit_views.ts` disables them.
 - Flying units (griffin rider, bone dragon) have no built-in altitude; place them above the ground.
 - Not included: particle effects, swing trails, scrolling textures, sounds.

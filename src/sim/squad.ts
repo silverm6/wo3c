@@ -1,14 +1,7 @@
 import { FIELD_HALF_WIDTH, FOLLOW_SPEED_RATIO, FORMATION_WIDTH, SQUAD_SPEED, SQUAD_Z } from '../rulebook/rules';
 import { SQUAD_UNIT_IDS, type FormationLine, type SquadUnitId } from '../rulebook/squad';
 import type { Combat } from './combat';
-import {
-    groupMaxHp,
-    isRanged,
-    type Emit,
-    type ReinforcementSide,
-    type SquadGroup,
-    type SquadMember,
-} from './entities';
+import { groupMaxHp, isRanged, type Emit, type ReinforcementSide, type SquadGroup, type SquadMember } from './entities';
 import { layoutFormation } from './formation';
 import type { OwnedUnit, Progression } from './progression';
 
