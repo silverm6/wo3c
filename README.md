@@ -20,5 +20,5 @@ pnpm dev        # http://localhost:5173
   spawns, deaths and removals through `onEvent`.
 - `rulebook/` holds the tunable tables: unit and enemy stats, upgrades, difficulty and general rules.
 - UI overlays (menu, HUD) are Solid components.
-- Each build writes its ID to `version.json`. On start and on every return to the menu, `util/update_check.ts` compares
-  it with the running build and reloads once if the page is an outdated cached copy. It never reloads during a battle.
+- GitHub Pages lets browsers reuse `index.html` for 10 minutes. `vite-plugin-pwa` adds a service worker whose only job is
+  to fetch a fresh one on every visit. It caches nothing.
