@@ -60,6 +60,11 @@
     opacity: 0.8;
 }
 
+.battle-troops {
+    font-size: 18px;
+    line-height: 1;
+}
+
 .battle-upgrades {
     display: grid;
     grid-auto-flow: column;

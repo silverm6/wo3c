@@ -65,6 +65,9 @@ export function BattleHud(props: BattleHudProps) {
             <div class="battle-panel">
                 <div class="battle-score">{formatScore(props.status.score)}</div>
                 <div class="battle-time">{formatTime(props.status.seconds)}</div>
+                <div class="battle-troops">
+                    {formatScore(props.status.troops)} {props.status.troops === 1 ? 'troop' : 'troops'}
+                </div>
                 <div class="battle-upgrades">
                     <For each={props.status.globalUpgrades}>
                         {(owned) => {
