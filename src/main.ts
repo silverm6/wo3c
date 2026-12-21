@@ -5,6 +5,7 @@ import { createBattleScreen } from './screens/battle/battle_screen';
 import { createBattleView } from './screens/battle/scene/battle_view';
 import { createUnitLoader } from './render/unit_loader';
 import { createUnitCrowd } from './render/unit_crowd';
+import { createContextRecovery } from './engine/context_recovery';
 import { createEngine, waitForGpu } from './engine/create_engine';
 import { startFixedStepLoop } from './engine/loop';
 import type { Screen, ScreenContext } from './engine/screen';
@@ -32,7 +33,7 @@ async function start() {
     const audioSettings = createAudioSettings(audioOutput);
 
     const hudRoot = document.getElementById('hud')!;
-    const loading = mountLoadingScreen(hudRoot);
+    let loading = mountLoadingScreen(hudRoot);
     const updateFps = mountFpsDisplay(hudRoot);
     mountSoundControl(hudRoot, audioSettings);
 
@@ -72,10 +73,21 @@ async function start() {
     sfx.load();
     createMusic(audioOutput);
 
+    const recovery = createContextRecovery(scene, {
+        onLost() {
+            loading = mountLoadingScreen(hudRoot, 'graphicsReset');
+        },
+        onRecovered: () => loading.finish(),
+    });
+
     startFixedStepLoop(engine, {
-        tick: (secondsSinceLastUpdate) => screen.tick(secondsSinceLastUpdate),
-        render: (interpolation, secondsSinceLastUpdate) => {
-            screen.render(interpolation, secondsSinceLastUpdate);
+        tick(secondsSinceLastUpdate) {
+            if (!recovery.recovering) {
+                screen.tick(secondsSinceLastUpdate);
+            }
+        },
+        render(interpolation, secondsSinceLastUpdate) {
+            screen.render(interpolation, recovery.recovering ? 0 : secondsSinceLastUpdate);
             scene.render();
             updateFps(secondsSinceLastUpdate);
         },

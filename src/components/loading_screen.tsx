@@ -2,18 +2,19 @@ import './loading_screen.css';
 import { createSignal } from 'solid-js';
 import { mountUi } from './mount_ui';
 
-export type LoadPhase = 'models' | 'animations' | 'shaders';
+export type LoadPhase = 'models' | 'animations' | 'shaders' | 'graphicsReset';
 
-export function mountLoadingScreen(root: HTMLElement) {
+export function mountLoadingScreen(root: HTMLElement, startPhase: LoadPhase = 'models') {
     const phaseLabels: { [Key in Exclude<LoadPhase, 'models'>]: string } = {
         animations: 'Baking animations',
         shaders: 'Compiling shaders',
+        graphicsReset: 'Restoring graphics',
     };
 
-    const [phase, setPhase] = createSignal<LoadPhase>('models');
+    const [phase, setPhase] = createSignal(startPhase);
     const [loaded, setLoaded] = createSignal(0);
     const [total, setTotal] = createSignal(0);
-    const [filled, setFilled] = createSignal(false);
+    const [filled, setFilled] = createSignal(startPhase !== 'models');
     const [finished, setFinished] = createSignal(false);
 
     function onFadeEnd(event: TransitionEvent) {
@@ -35,6 +36,10 @@ export function mountLoadingScreen(root: HTMLElement) {
     }
 
     function progress() {
+        if (phase() !== 'models') {
+            return 1;
+        }
+
         return total() > 0 ? loaded() / total() : 0;
     }
 
