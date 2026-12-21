@@ -67,11 +67,24 @@ export const UNIT_MAX_LEVEL = 8;
 export const GLOBAL_UPGRADE_MAX_LEVEL = 5;
 export const CARDS_PER_CHOICE = 3;
 export const CHEST_PICKS = { min: 1, max: 3 };
+export const SLOW_LEVELING_FROM_LEVEL = 29;
+export const SLOW_LEVELING_WAIT_MULTIPLIER = 2;
 
 // Level 1 needs 5 XP, and each level after needs more than the one before, with the step growing as levels go up. Level
 // 2 needs 11, level 5 needs 35, level 10 needs 99.
 export function xpToLevelUp(level: number) {
+    if (level < SLOW_LEVELING_FROM_LEVEL) {
+        return Math.round(xpOnBaseCurve(level));
+    }
+
+    const slowLevelsGained = level - SLOW_LEVELING_FROM_LEVEL;
+    const equivalentLevel = SLOW_LEVELING_FROM_LEVEL + slowLevelsGained * SLOW_LEVELING_WAIT_MULTIPLIER;
+
+    return Math.round(xpOnBaseCurve(equivalentLevel) * SLOW_LEVELING_WAIT_MULTIPLIER);
+}
+
+function xpOnBaseCurve(level: number) {
     const levelsGained = level - 1;
 
-    return Math.round(5 + 5 * levelsGained + 0.6 * levelsGained * levelsGained);
+    return 5 + 5 * levelsGained + 0.6 * levelsGained * levelsGained;
 }
