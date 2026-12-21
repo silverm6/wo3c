@@ -4,7 +4,7 @@ import { SQUAD_UNITS } from '../../../rulebook/squad';
 import { describeStat, type StatId } from '../../../rulebook/stats';
 import { GLOBAL_UPGRADES, type Rarity } from '../../../rulebook/upgrades';
 import { describeGlobalUpgrade } from './format';
-import { globalUpgradeIcon, HEAL_ICON, perkIcon } from '../icons';
+import { globalUpgradeIcon, HEAL_ICON, perkIcon, unitIcon } from '../icons';
 import { StatIcon } from './stat_icon';
 import type { Card } from '../../../sim/progression';
 
@@ -19,6 +19,7 @@ interface CardFace {
     effect: string;
     rarity: Rarity['id'];
     icon: string;
+    unitPortrait: string | undefined;
     statGlyph: StatId | undefined;
 }
 
@@ -47,9 +48,14 @@ export function CardPicker(props: CardPickerProps) {
                                 <span class="card-kind">{face.category}</span>
                                 <span class="card-art">
                                     <img class="card-icon" src={face.icon} draggable={false} />
+                                    <Show when={face.unitPortrait}>
+                                        {(portrait) => (
+                                            <img class="card-badge card-unit" src={portrait()} draggable={false} />
+                                        )}
+                                    </Show>
                                     <Show when={face.statGlyph}>
                                         {(glyph) => (
-                                            <span class="card-badge">
+                                            <span class="card-badge card-stat">
                                                 <StatIcon glyph={glyph()} />
                                             </span>
                                         )}
@@ -78,7 +84,8 @@ function cardFace(card: Card): CardFace {
                 effect: describeStat(card.perk, card.amount),
                 rarity: card.rarity.id,
                 icon: perkIcon(card.unit, card.perk),
-                statGlyph: card.perk,
+                unitPortrait: unitIcon(card.unit),
+                statGlyph: undefined,
             };
         }
         case 'globalUpgrade': {
@@ -90,6 +97,7 @@ function cardFace(card: Card): CardFace {
                 effect: describeGlobalUpgrade(card.upgrade, card.amount),
                 rarity: card.rarity.id,
                 icon: globalUpgradeIcon(card.upgrade),
+                unitPortrait: undefined,
                 statGlyph: stat,
             };
         }
@@ -100,6 +108,7 @@ function cardFace(card: Card): CardFace {
                 effect: 'Restores the squad',
                 rarity: 'common',
                 icon: HEAL_ICON,
+                unitPortrait: undefined,
                 statGlyph: undefined,
             };
     }

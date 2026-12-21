@@ -124,16 +124,26 @@
 
 .card-badge {
     position: absolute;
-    right: -18px;
-    bottom: -18px;
     box-sizing: border-box;
-    width: 32px;
-    height: 32px;
-    padding: 6px;
     border: 2px solid var(--rarity);
     border-radius: 50%;
     background: #17110b;
     box-shadow: 0 2px 8px #000c;
+}
+
+.card-unit {
+    right: -22px;
+    bottom: -22px;
+    width: 40px;
+    height: 40px;
+}
+
+.card-stat {
+    right: -18px;
+    bottom: -18px;
+    width: 32px;
+    height: 32px;
+    padding: 6px;
     color: var(--rarity);
 }
 
@@ -178,7 +188,14 @@
         margin: 16px 0;
     }
 
-    .card-badge {
+    .card-unit {
+        right: -15px;
+        bottom: -15px;
+        width: 32px;
+        height: 32px;
+    }
+
+    .card-stat {
         right: -12px;
         bottom: -12px;
         width: 26px;
