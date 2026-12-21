@@ -218,7 +218,10 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
 
             const ownedLevel = ownedGlobalUpgrade(upgrade)?.level ?? 0;
             if (ownedLevel < GLOBAL_UPGRADE_MAX_LEVEL) {
-                list.push({ weight: mechanic ? MECHANIC_OFFER_WEIGHT : 1, make: () => globalUpgradeCard(upgrade) });
+                list.push({
+                    weight: mechanic === true ? MECHANIC_OFFER_WEIGHT : 1,
+                    make: () => globalUpgradeCard(upgrade),
+                });
             }
         }
 
