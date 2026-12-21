@@ -1,6 +1,7 @@
 import { Clamp } from '@babylonjs/core/Maths/math.scalar.functions';
 import type { BlobShadows } from '../../../render/blob_shadows';
-import { createUnitViews, type UnitPool } from '../../../render/unit_views';
+import type { UnitCrowd } from '../../../render/unit_crowd';
+import { createUnitViews } from '../../../render/unit_views';
 import type { ModelId } from '../../../rulebook/models';
 import type { MovingEntity } from '../../../sim/entities';
 import type { ModelContainers } from './battle_stage';
@@ -15,7 +16,7 @@ interface Rat extends MovingEntity {
 export const WILDLIFE_MODELS: ModelId[] = ['rat', 'bird_flock'];
 
 export function createWildlife(
-    pool: UnitPool,
+    crowd: UnitCrowd,
     shadows: BlobShadows,
     containers: ModelContainers,
     groundHeightAt: (x: number, z: number) => number,
@@ -36,7 +37,7 @@ export function createWildlife(
 
     const seed = Date.now();
     const rng = createRng(seed);
-    const views = createUnitViews<MovingEntity>(pool, shadows, groundHeightAt);
+    const views = createUnitViews<MovingEntity>(crowd, shadows, groundHeightAt);
 
     const flock: MovingEntity = {
         x: flockX,

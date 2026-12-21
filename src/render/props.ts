@@ -2,7 +2,8 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { MATRIX_SIZE, writeInstanceMatrix } from './instance_batch';
+import { writeInstanceMatrix } from './instance_batch';
+import { MATRIX_SIZE } from './instance_buffers';
 import propsUrl from '../../assets/props/props.glb?url';
 
 export interface PropPlacement {

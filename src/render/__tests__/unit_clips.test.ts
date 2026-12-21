@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MODEL_IDS, type ModelId } from '../../rulebook/models';
 import { UNIT_MODELS } from '../../rulebook/roster';
-import { findClips } from '../unit_views';
+import { findClips } from '../unit_crowd';
 import { loadModelFile } from './model_file';
 
 describe('unit models', () => {

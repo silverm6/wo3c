@@ -23,7 +23,7 @@ interface BattleScreenOptions {
 }
 
 export function createBattleScreen(
-    { scene, uiRoot, sfx, unitPool }: ScreenContext,
+    { scene, uiRoot, sfx, unitCrowd }: ScreenContext,
     stage: BattleStage,
     { onRestart, onExit }: BattleScreenOptions,
 ) {
@@ -41,8 +41,8 @@ export function createBattleScreen(
     const seed = Date.now();
     stage.show(seed);
 
-    const unitViews = createUnitViews<Unit>(unitPool, blobShadows);
-    const wildlife = createWildlife(unitPool, blobShadows, modelContainers, battlefield.groundHeightAt);
+    const unitViews = createUnitViews<Unit>(unitCrowd, blobShadows);
+    const wildlife = createWildlife(unitCrowd, blobShadows, modelContainers, battlefield.groundHeightAt);
     const eventEffects = createEventEffects({
         particles,
         damageNumbers,
@@ -135,8 +135,10 @@ export function createBattleScreen(
         blobShadows.followSun(daylight);
 
         blobShadows.clear();
+        unitCrowd.beginFrame();
         unitViews.update(shownInterpolation, frameTime);
         wildlife.update(shownInterpolation, frameTime);
+        unitCrowd.endFrame();
         blobShadows.flush();
 
         overlays.draw(game, shownInterpolation);

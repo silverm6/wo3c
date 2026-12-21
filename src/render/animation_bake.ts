@@ -3,7 +3,6 @@ import type { Skeleton } from '@babylonjs/core/Bones/skeleton';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import type { MorphTarget } from '@babylonjs/core/Morph/morphTarget';
 import type { Scene } from '@babylonjs/core/scene';
 
 export interface ClipSet<T> {
@@ -17,7 +16,7 @@ export interface BakedClip {
     startFrame: number;
     frameCount: number;
     duration: number;
-    morphWeights: Float32Array;
+    shownParts: number[][];
 }
 
 interface AnimationBake {
@@ -46,8 +45,6 @@ export function bakeAnimations(
     }
     usedGroups.push(...animationGroups.attacks);
 
-    const targets = morphTargetsOf(meshes);
-
     const floatsPerFrame = (skeleton.bones.length + 1) * floatsPerMatrix;
     const durations = usedGroups.map((group) => group.getLength());
     const frameCounts = durations.map((duration) => Math.max(1, Math.round(duration * BAKE_FPS)) + 1);
@@ -59,7 +56,7 @@ export function bakeAnimations(
     usedGroups.forEach((group, index) => {
         const frameCount = frameCounts[index]!;
         const keysPerSecond = group.targetedAnimations[0]?.animation.framePerSecond ?? BAKE_FPS;
-        const morphWeights = new Float32Array(frameCount * targets.length);
+        const shownParts: number[][] = [];
 
         group.start(false, 1, group.from, group.to);
         group.pause();
@@ -69,13 +66,13 @@ export function bakeAnimations(
 
             const frameMatrices = skeleton.getTransformMatrices(skinnedMesh);
             boneMatrices.set(frameMatrices, (startFrame + frame) * floatsPerFrame);
-            targets.forEach((target, targetIndex) => {
-                morphWeights[frame * targets.length + targetIndex] = target.influence;
-            });
+
+            const shown = shownPartsOf(meshes);
+            shownParts.push(shown);
         }
 
         group.stop();
-        bakedClips.set(group, { startFrame, frameCount, duration: durations[index]!, morphWeights });
+        bakedClips.set(group, { startFrame, frameCount, duration: durations[index]!, shownParts });
         startFrame += frameCount;
     });
 
@@ -101,18 +98,16 @@ export function bakeAnimations(
     };
 }
 
-export function morphTargetsOf(meshes: AbstractMesh[]) {
-    const targets: MorphTarget[] = [];
-    for (const { morphTargetManager } of meshes) {
-        if (morphTargetManager === null) {
-            continue;
-        }
+function shownPartsOf(meshes: AbstractMesh[]) {
+    const hiddenAbove = 0.5;
 
-        for (let index = 0; index < morphTargetManager.numTargets; index++) {
-            const target = morphTargetManager.getTarget(index);
-            targets.push(target);
+    const shown: number[] = [];
+    meshes.forEach(({ morphTargetManager }, index) => {
+        const collapsedAmount = morphTargetManager?.getTarget(0).influence ?? 0;
+        if (collapsedAmount < hiddenAbove) {
+            shown.push(index);
         }
-    }
+    });
 
-    return targets;
+    return shown;
 }

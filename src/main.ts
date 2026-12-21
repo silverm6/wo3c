@@ -4,7 +4,7 @@ import { mountLoadingScreen } from './components/loading_screen';
 import { createBattleScreen } from './screens/battle/battle_screen';
 import { createBattleStage } from './screens/battle/scene/battle_stage';
 import { createUnitLoader } from './render/unit_loader';
-import { createUnitPool } from './render/unit_views';
+import { createUnitCrowd } from './render/unit_crowd';
 import { createEngine, waitForGpu } from './engine/create_engine';
 import { startFixedStepLoop } from './engine/loop';
 import type { Screen, ScreenContext } from './engine/screen';
@@ -37,7 +37,7 @@ async function start() {
         scene,
         uiRoot: document.getElementById('ui')!,
         loadUnit,
-        unitPool: createUnitPool(scene),
+        unitCrowd: createUnitCrowd(scene),
         sfx,
     };
 

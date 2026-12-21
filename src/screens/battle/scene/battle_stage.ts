@@ -1,6 +1,5 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import '@babylonjs/core/Rendering/outlineRenderer';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { ScreenContext } from '../../../engine/screen';
@@ -22,12 +21,11 @@ export type BattleStage = Awaited<ReturnType<typeof createBattleStage>>;
 export type ModelContainers = { [Id in ModelId]?: AssetContainer };
 
 export async function createBattleStage(
-    { scene, loadUnit, unitPool }: ScreenContext,
+    { scene, loadUnit, unitCrowd }: ScreenContext,
     onLoadPhase: (phase: LoadPhase) => void,
 ) {
     const warmupY = 1;
     const warmupZ = 6;
-    const prebuiltViewsPerModel = 8;
     const warmupColor = Color3.White();
     const stageModels = [...UNIT_MODELS, ...WILDLIFE_MODELS];
 
@@ -53,11 +51,11 @@ export async function createBattleStage(
 
     onLoadPhase('animations');
     await waitForPaint();
-    unitPool.prebuildViews(loadedModels, prebuiltViewsPerModel);
-    const releaseWarmUpViews = unitPool.warmUp(loadedModels, warmupZ, warmupColor);
+    unitCrowd.prepare(loadedModels);
     onLoadPhase('shaders');
     await waitForPaint();
 
+    unitCrowd.warmUp(loadedModels, warmupZ, warmupColor);
     overlays.warmUp(warmupY, warmupZ);
     reinforcementViews.warmUp(warmupZ);
     controlHint.warmUp(warmupZ);
@@ -77,7 +75,6 @@ export async function createBattleStage(
 
     await scene.whenReadyAsync();
     renderWarmUpFrames(scene);
-    releaseWarmUpViews();
     hide();
 
     function show(seed: number) {

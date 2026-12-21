@@ -1,29 +1,13 @@
 import type { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { createInstanceBuffers, MATRIX_SIZE, VECTOR_SIZE } from './instance_buffers';
 
 export type InstanceBatch = ReturnType<typeof createInstanceBatch>;
 
-export const MATRIX_SIZE = 16;
-
 export function createInstanceBatch(mesh: Mesh, tilt = 0) {
-    const colorSize = 4;
-    const startCapacity = 64;
-
     const tiltCos = Math.cos(tilt);
     const tiltSin = Math.sin(tilt);
-    let capacity = 0;
-    let matrices = new Float32Array(0);
-    let colors = new Float32Array(0);
-    let instanceCount = 0;
-
-    mesh.alwaysSelectAsActiveMesh = true;
-    mesh.doNotSyncBoundingInfo = true;
-    growTo(startCapacity);
-
-    function clear() {
-        instanceCount = 0;
-    }
+    const buffers = createInstanceBuffers(mesh, ['color']);
 
     function add(
         x: number,
@@ -37,14 +21,10 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
         facingX = 0,
         facingZ = 1,
     ) {
-        if (instanceCount === capacity) {
-            growTo(capacity * 2);
-        }
-
-        const matrixOffset = instanceCount * MATRIX_SIZE;
+        const instance = buffers.addInstance();
         writeInstanceMatrix(
-            matrices,
-            matrixOffset,
+            buffers.matrices,
+            instance * MATRIX_SIZE,
             x,
             y,
             z,
@@ -57,40 +37,22 @@ export function createInstanceBatch(mesh: Mesh, tilt = 0) {
             tiltSin,
         );
 
-        const colorOffset = instanceCount * colorSize;
+        const colors = buffers.vectors[0]!;
+        const colorOffset = instance * VECTOR_SIZE;
         colors[colorOffset] = color.r;
         colors[colorOffset + 1] = color.g;
         colors[colorOffset + 2] = color.b;
         colors[colorOffset + 3] = opacity;
-
-        instanceCount++;
-    }
-
-    function growTo(size: number) {
-        const grownMatrices = new Float32Array(size * MATRIX_SIZE);
-        const grownColors = new Float32Array(size * colorSize);
-        grownMatrices.set(matrices);
-        grownColors.set(colors);
-
-        matrices = grownMatrices;
-        colors = grownColors;
-        capacity = size;
-
-        mesh.thinInstanceSetBuffer('matrix', matrices, MATRIX_SIZE, false);
-        mesh.thinInstanceSetBuffer('color', colors, colorSize, false);
     }
 
     function flush() {
-        mesh.setEnabled(instanceCount > 0);
-        mesh.thinInstanceCount = instanceCount;
-        mesh.thinInstanceBufferUpdated('matrix');
-        mesh.thinInstanceBufferUpdated('color');
-        if (instanceCount > 0) {
+        buffers.flush();
+        if (buffers.count > 0) {
             mesh.thinInstanceRefreshBoundingInfo();
         }
     }
 
-    return { clear, add, flush };
+    return { clear: buffers.clear, add, flush };
 }
 
 // Writes where one copy of the mesh is drawn: its size along each axis, how far it leans back toward the camera, which

@@ -70,7 +70,7 @@ describe('bakeAnimations', () => {
         expect(captured[attackClip.startFrame]).not.toEqual(captured[attackClip.startFrame + 5]);
     });
 
-    it('records the geoset visibility weights of every frame', async () => {
+    it('records which parts show in every frame', async () => {
         const { scene, skeleton, skinned, meshes, clip } = await loadModel('elf_archer');
         const walkGroup = clip('walk');
         const bake = bakeAnimations(scene, skeleton, skinned, meshes, {
@@ -81,15 +81,11 @@ describe('bakeAnimations', () => {
         });
 
         const { walk } = bake.clips;
-        const targets = meshes.reduce((total, mesh) => total + (mesh.morphTargetManager?.numTargets ?? 0), 0);
+        const shownCounts = walk.shownParts.map((parts) => parts.length);
 
-        expect(targets).toBeGreaterThan(0);
-        expect(walk.morphWeights).toHaveLength(walk.frameCount * targets);
-
-        const weights = [...walk.morphWeights];
-        const hidesSomething = weights.some((weight) => weight === 1);
-
-        expect(hidesSomething).toBe(true);
+        expect(shownCounts).toHaveLength(walk.frameCount);
+        expect(Math.min(...shownCounts)).toBeGreaterThan(0);
+        expect(Math.max(...shownCounts)).toBeLessThan(meshes.length);
     });
 });
 

@@ -12,7 +12,8 @@ import { createLighting } from '../../render/lighting';
 import { createRadialTexture } from '../../render/materials';
 import type { UnitLoader } from '../../render/unit_loader';
 import { createTerrain, roadTile, tilePatch, wildTile, type TerrainCorner } from '../../render/terrain';
-import { createUnitViews, headingOf, type UnitPool, type UnitViews } from '../../render/unit_views';
+import type { UnitCrowd } from '../../render/unit_crowd';
+import { createUnitViews, headingOf, type UnitViews } from '../../render/unit_views';
 import { moveByVelocity, savePreviousPositions, type MovingEntity } from '../../sim/entities';
 import { createRng } from '../../sim/rng';
 
@@ -85,12 +86,12 @@ export function loadMenuArmies(loadUnit: UnitLoader) {
     return Promise.all(loading);
 }
 
-export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: LoadedArmy[]) {
+export function createMenuBackdrop(scene: Scene, unitCrowd: UnitCrowd, armies: LoadedArmy[]) {
     const root = new TransformNode('menu', scene);
     const scenery = createScenery(root);
     const embers = createEmbers(scene);
     const shadows = createBlobShadows(root);
-    const unitViews = createUnitViews<MovingEntity>(unitPool, shadows);
+    const unitViews = createUnitViews<MovingEntity>(unitCrowd, shadows);
     const marchers = spawnArmies(unitViews, armies);
 
     function tick(secondsSinceLastUpdate: number) {
@@ -110,10 +111,12 @@ export function createMenuBackdrop(scene: Scene, unitPool: UnitPool, armies: Loa
 
     function render(interpolation: number, secondsSinceLastUpdate: number) {
         time += secondsSinceLastUpdate;
-        shadows.clear();
-        unitViews.update(interpolation, secondsSinceLastUpdate);
-        shadows.flush();
         scenery.swayCamera(time);
+        shadows.clear();
+        unitCrowd.beginFrame();
+        unitViews.update(interpolation, secondsSinceLastUpdate);
+        unitCrowd.endFrame();
+        shadows.flush();
     }
 
     function dispose() {

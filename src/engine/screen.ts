@@ -1,7 +1,7 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { Sfx } from '../audio/sfx';
 import type { UnitLoader } from '../render/unit_loader';
-import type { UnitPool } from '../render/unit_views';
+import type { UnitCrowd } from '../render/unit_crowd';
 
 export interface Screen {
     tick(secondsSinceLastUpdate: number): void;
@@ -13,6 +13,6 @@ export interface ScreenContext {
     scene: Scene;
     uiRoot: HTMLElement;
     loadUnit: UnitLoader;
-    unitPool: UnitPool;
+    unitCrowd: UnitCrowd;
     sfx: Sfx;
 }

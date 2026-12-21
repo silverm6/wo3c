@@ -21,7 +21,7 @@ geosets.
   `Chest Ref`. Use them for health bars, projectiles and effects.
 - Parts that only show in some clips (death gore, alternate weapons, demon-form parts) are hidden by a
   morph target the clips drive. If no clip is playing, those parts show.
-- Hero glow meshes are named `HeroGlow` (possibly with a suffix). `render/unit_views.ts` disables them.
+- Hero glow meshes are named `HeroGlow` (possibly with a suffix). `render/unit_crowd.ts` leaves them out.
 - Flying units (griffin rider, bone dragon) have no built-in altitude; place them above the ground.
 - Not included: particle effects, swing trails, scrolling textures, sounds.
 
