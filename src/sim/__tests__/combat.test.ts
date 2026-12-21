@@ -137,8 +137,8 @@ describe('updateAim', () => {
 
 describe('createCombat', () => {
     it('lets ranged units in the back rows reach enemies at the line', () => {
-        const { progression, squad, horde, combat, march } = setup('archers');
-        squad.enlist('archers', 40 - progression.totalTroops);
+        const { squad, horde, combat, march } = setup('archers');
+        squad.enlist('archers', 40 - squad.members.length);
         march(3);
         horde.spawn('abomination', 0, SQUAD_Z + 1, EASY_SCALING, 1);
 
@@ -609,8 +609,8 @@ function setup(unit: SquadUnitId) {
     }
 
     const rng = createRng(1);
-    const progression = createProgression(rng, { [unit]: SQUAD_UNITS[unit].troopsPerPick });
-    const squad = createSquad(progression, emit);
+    const progression = createProgression(rng);
+    const squad = createSquad(progression, { [unit]: SQUAD_UNITS[unit].troopsPerPick }, emit);
     const horde = createHorde(squad.members, emit);
     const combat = createCombat(rng, squad.members, horde.enemies, emit);
 

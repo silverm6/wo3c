@@ -25,7 +25,7 @@ function readStatus(game: Game) {
         level: progression.level,
         xp: progression.xp,
         xpNeeded: progression.xpToNextLevel,
-        troops: progression.totalTroops,
+        troops: game.squadMembers.length,
         globalUpgrades: progression.globalUpgrades.map(({ id, level, bonus }) => ({ id, level, bonus })),
     };
 }

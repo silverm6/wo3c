@@ -14,7 +14,7 @@ export type Game = ReturnType<typeof createGame>;
 
 type ProgressionView = Pick<
     Progression,
-    'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards' | 'totalTroops'
+    'units' | 'globalUpgrades' | 'level' | 'xp' | 'xpToNextLevel' | 'offeredCards'
 >;
 
 interface GameOptions {
@@ -25,10 +25,10 @@ interface GameOptions {
 
 export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () => {} }: GameOptions) {
     const rng = createRng(seed);
-    const progression = createProgression(rng, startingSquad);
+    const progression = createProgression(rng);
     const director = createEndlessWaves(rng);
-    const squad = createSquad(progression, onEvent);
-    const reinforcements = createReinforcements(rng, progression, squad.enlist, onEvent);
+    const squad = createSquad(progression, startingSquad, onEvent);
+    const reinforcements = createReinforcements(rng, progression, squad, onEvent);
     const horde = createHorde(squad.members, onEvent);
     const combat = createCombat(rng, squad.members, horde.enemies, onEvent);
     const orbs: Orb[] = [];

@@ -8,7 +8,8 @@ import { createRng } from '../rng';
 describe('createProgression', () => {
     it('offers one choice per level gained', () => {
         const rng = createRng(1);
-        const progression = createProgression(rng, { footmen: 2 });
+        const progression = createProgression(rng);
+        progression.recruit('footmen');
 
         progression.addXp(xpToLevelUp(1) + xpToLevelUp(2));
 
@@ -26,7 +27,8 @@ describe('createProgression', () => {
 
     it('banks xp below the level threshold without offering a choice', () => {
         const rng = createRng(1);
-        const progression = createProgression(rng, { footmen: 2 });
+        const progression = createProgression(rng);
+        progression.recruit('footmen');
         const almostLevel = xpToLevelUp(1) - 1;
 
         progression.addXp(almostLevel);
@@ -44,7 +46,8 @@ describe('createProgression', () => {
 
     it('carries leftover xp into the next level', () => {
         const rng = createRng(1);
-        const progression = createProgression(rng, { footmen: 2 });
+        const progression = createProgression(rng);
+        progression.recruit('footmen');
 
         progression.addXp(xpToLevelUp(1) + 3);
 
@@ -55,7 +58,8 @@ describe('createProgression', () => {
 
     it('scales xp gain by the Tome of Experience bonus', () => {
         const rng = createRng(1);
-        const progression = createProgression(rng, { footmen: 2 });
+        const progression = createProgression(rng);
+        progression.recruit('footmen');
         progression.globalUpgrades.push({ id: 'tome', definition: GLOBAL_UPGRADES.tome, level: 1, bonus: 0.5 });
 
         progression.addXp(2);
@@ -65,7 +69,8 @@ describe('createProgression', () => {
 
     it('never offers the same subject twice in one choice', () => {
         const rng = createRng(3);
-        const progression = createProgression(rng, { footmen: 2 });
+        const progression = createProgression(rng);
+        progression.recruit('footmen');
         for (let n = 0; n < 40; n++) {
             progression.grantPicks(1);
             const subjects = progression.offeredCards!.map(subject);
@@ -81,7 +86,8 @@ describe('createProgression', () => {
         const offers = { mechanic: 0, plain: 0 };
         for (let seed = 0; seed < 1000; seed++) {
             const rng = createRng(seed);
-            const progression = createProgression(rng, { footmen: 2 });
+            const progression = createProgression(rng);
+            progression.recruit('footmen');
             progression.grantPicks(1);
             for (const card of progression.offeredCards!) {
                 if (card.kind === 'globalUpgrade') {
@@ -97,7 +103,8 @@ describe('createProgression', () => {
         const offers = { lightning: 0, drums: 0 };
         for (let seed = 0; seed < 1000; seed++) {
             const rng = createRng(seed);
-            const progression = createProgression(rng, { footmen: 2 });
+            const progression = createProgression(rng);
+            progression.recruit('footmen');
             for (const id of ['lightning', 'drums'] as const) {
                 progression.globalUpgrades.push({ id, definition: GLOBAL_UPGRADES[id], level: 1, bonus: 0 });
             }
@@ -115,7 +122,8 @@ describe('createProgression', () => {
 
     it('applies training to the unit stats and caps the unit level', () => {
         const rng = createRng(2);
-        const progression = createProgression(rng, { archers: 3 });
+        const progression = createProgression(rng);
+        progression.recruit('archers');
         const owned = progression.units[0]!;
         const base = progression.unitStats(owned);
 
@@ -130,7 +138,7 @@ describe('createProgression', () => {
         const trained = progression.unitStats(owned);
 
         expect(owned.level).toBe(UNIT_MAX_LEVEL);
-        expect(trained.damage * owned.troops).toBeGreaterThan(base.damage * 3);
+        expect(trained.damage).toBeGreaterThan(base.damage);
     });
 
     it('gives less for each extra point of attack speed', () => {
@@ -148,7 +156,8 @@ describe('createProgression', () => {
 
     it('scales the item cards of a unit type by its perk power', () => {
         const rng = createRng(4);
-        const progression = createProgression(rng, { giants: 1 });
+        const progression = createProgression(rng);
+        progression.recruit('giants');
         let found: Extract<Card, { kind: 'train' }> | undefined;
         for (let pick = 0; pick < 40 && found === undefined; pick++) {
             progression.grantPicks(1);

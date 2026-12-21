@@ -7,14 +7,13 @@ import {
     REINFORCEMENT_MULTIPLY_WEIGHT,
 } from '../rulebook/reinforcements';
 import { SPAWN_Z, SQUAD_Z } from '../rulebook/rules';
-import { SQUAD_UNIT_IDS, SQUAD_UNITS, type SquadUnitId } from '../rulebook/squad';
+import { SQUAD_UNIT_IDS, SQUAD_UNITS } from '../rulebook/squad';
 import type { Emit, Reinforcement, ReinforcementOffer, ReinforcementSide } from './entities';
 import type { Progression } from './progression';
 import type { Rng } from './rng';
+import type { Squad } from './squad';
 
-type Enlist = (id: SquadUnitId, count: number) => void;
-
-export function createReinforcements(rng: Rng, progression: Progression, enlist: Enlist, emit: Emit) {
+export function createReinforcements(rng: Rng, progression: Progression, squad: Squad, emit: Emit) {
     const reinforcements: Reinforcement[] = [];
     let time = 0;
     let nextReinforcementAt = REINFORCEMENT_FIRST_AT;
@@ -55,16 +54,15 @@ export function createReinforcements(rng: Rng, progression: Progression, enlist:
         const bonus = progression.globalBonus('reinforcements');
 
         for (const unit of SQUAD_UNIT_IDS) {
-            const owned = progression.ownedUnit(unit);
             const { troopsPerPick, reinforcement } = SQUAD_UNITS[unit];
             const amount = reinforcementSize(troopsPerPick, reinforcement, time, bonus);
-            if (owned === undefined) {
+            if (progression.ownedUnit(unit) === undefined) {
                 list.push({ kind: 'recruit', unit, amount });
                 continue;
             }
 
             list.push({ kind: 'add', unit, amount });
-            if (reinforcement.canMultiply && owned.troops > 0) {
+            if (reinforcement.canMultiply && squad.troopCount(unit) > 0) {
                 list.push({ kind: 'multiply', unit, factor: REINFORCEMENT_MULTIPLY_FACTOR });
             }
         }
@@ -77,7 +75,7 @@ export function createReinforcements(rng: Rng, progression: Progression, enlist:
         const troopsAdded = troopsOffered(offer);
 
         if (troopsAdded > 0) {
-            enlist(offer.unit, troopsAdded);
+            squad.enlist(offer.unit, troopsAdded);
         }
 
         emit({ kind: 'passedReinforcement', reinforcement, side, troopsAdded });
@@ -85,10 +83,8 @@ export function createReinforcements(rng: Rng, progression: Progression, enlist:
 
     function troopsOffered(offer: ReinforcementOffer) {
         switch (offer.kind) {
-            case 'multiply': {
-                const owned = progression.ownedUnit(offer.unit)!;
-                return owned.troops * (offer.factor - 1);
-            }
+            case 'multiply':
+                return squad.troopCount(offer.unit) * (offer.factor - 1);
             case 'recruit':
             case 'add':
                 return offer.amount;

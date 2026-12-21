@@ -1,11 +1,5 @@
 import { attackRateMultiplier, type CombatStats, type NumericStat } from '../rulebook/combat';
-import {
-    SQUAD_UNIT_IDS,
-    SQUAD_UNITS,
-    type SquadUnitDefinition,
-    type SquadUnitId,
-    type StartingSquad,
-} from '../rulebook/squad';
+import { SQUAD_UNITS, type SquadUnitDefinition, type SquadUnitId } from '../rulebook/squad';
 import { ADDED_STATS, SCALED_STATS, STAT_CAPS, type StatId } from '../rulebook/stats';
 import {
     CARDS_PER_CHOICE,
@@ -28,7 +22,6 @@ export interface OwnedUnit {
     id: SquadUnitId;
     definition: SquadUnitDefinition;
     level: number;
-    troops: number;
     perkBonus: { [Key in StatId]?: number };
 }
 
@@ -51,20 +44,13 @@ export type Card =
 
 export type Progression = ReturnType<typeof createProgression>;
 
-export function createProgression(rng: Rng, startingSquad: StartingSquad) {
+export function createProgression(rng: Rng) {
     const units: OwnedUnit[] = [];
     const globalUpgrades: OwnedGlobalUpgrade[] = [];
     let level = 1;
     let xp = 0;
     let pendingPicks = 0;
     let offeredCards: Card[] | undefined;
-
-    for (const id of SQUAD_UNIT_IDS) {
-        const troops = startingSquad[id] ?? 0;
-        if (troops > 0) {
-            enlist(id, troops);
-        }
-    }
 
     // Attack speed shortens the time between attacks, with diminishing returns. Health, damage, range and splash radius
     // go up by their bonus as a percentage; other stats like armor and crit chance get the bonus added directly. Some
@@ -103,32 +89,16 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         return total;
     }
 
-    function enlist(id: SquadUnitId, count: number) {
+    function recruit(id: SquadUnitId) {
         const owned = ownedUnit(id);
         if (owned !== undefined) {
-            owned.troops += count;
             return owned;
         }
 
-        const recruited: OwnedUnit = {
-            id,
-            definition: SQUAD_UNITS[id],
-            level: 1,
-            troops: count,
-            perkBonus: {},
-        };
+        const recruited: OwnedUnit = { id, definition: SQUAD_UNITS[id], level: 1, perkBonus: {} };
         units.push(recruited);
 
         return recruited;
-    }
-
-    function countTroops() {
-        let total = 0;
-        for (const owned of units) {
-            total += owned.troops;
-        }
-
-        return total;
     }
 
     // XP gained goes up by the XP bonus. Each time it fills the level's threshold, the rest carries over, the level
@@ -301,13 +271,10 @@ export function createProgression(rng: Rng, startingSquad: StartingSquad) {
         get offeredCards() {
             return offeredCards;
         },
-        get totalTroops() {
-            return countTroops();
-        },
         ownedUnit,
         unitStats,
         globalBonus,
-        enlist,
+        recruit,
         addXp,
         grantPicks,
         chooseCard,

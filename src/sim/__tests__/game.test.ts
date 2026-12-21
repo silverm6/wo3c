@@ -91,7 +91,7 @@ describe('createGame', () => {
             expect(game.defeated).toBe(true);
             expect(game.squadMembers).toHaveLength(0);
 
-            const allTroopsLost = game.progression.units.every((owned) => owned.troops === 0);
+            const allTroopsLost = game.squadGroups.every((group) => group.members.length === 0);
 
             expect(allTroopsLost).toBe(true);
 

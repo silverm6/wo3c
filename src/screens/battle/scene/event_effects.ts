@@ -183,7 +183,7 @@ export function createEventEffects(options: EventEffectsOptions) {
         if (unit.kind === 'squad') {
             particles.burst(squadDeathBurst, squadBurstColor, unit.x, y, unit.z);
             shake(shakeSquadDeath, shakeLimitSquadDeath);
-            sfx.play(SQUAD_DEATH_SOUNDS[unit.ownedUnit.id]);
+            sfx.play(SQUAD_DEATH_SOUNDS[unit.group.ownedUnit.id]);
             return;
         }
 

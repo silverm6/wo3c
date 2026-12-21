@@ -31,7 +31,6 @@ export interface SquadGroup {
 
 export interface SquadMember extends MovingEntity {
     kind: 'squad';
-    ownedUnit: OwnedUnit;
     group: SquadGroup;
     stats: CombatStats;
     alive: boolean;
@@ -149,7 +148,7 @@ export function isRanged(unit: Unit) {
 }
 
 export function definitionOf(unit: Unit) {
-    return unit.kind === 'enemy' ? unit.definition : unit.ownedUnit.definition;
+    return unit.kind === 'enemy' ? unit.definition : unit.group.ownedUnit.definition;
 }
 
 export function savePreviousPositions(items: Positioned[]) {
