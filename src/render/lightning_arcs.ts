@@ -9,8 +9,6 @@ import { createInstanceBatch } from './instance_batch';
 import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from './materials';
 import lightningUrl from '../../assets/effects/lightning.webp?url';
 
-export type LightningArcs = ReturnType<typeof createLightningArcs>;
-
 interface Point {
     x: number;
     z: number;

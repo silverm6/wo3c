@@ -89,8 +89,14 @@ export type SimEvent =
     | { kind: 'arced'; from: Unit; to: Unit }
     | { kind: 'blasted'; x: number; z: number; radius: number }
     | { kind: 'collected'; orb: Orb }
-    | { kind: 'leveled'; level: number }
-    | { kind: 'passedReinforcement'; reinforcement: Reinforcement; side: ReinforcementSide; troopsAdded: number }
+    | { kind: 'leveled'; level: number; squadX: number }
+    | {
+          kind: 'passedReinforcement';
+          reinforcement: Reinforcement;
+          side: ReinforcementSide;
+          troopsAdded: number;
+          squadX: number;
+      }
     | { kind: 'defeated' };
 
 export type Emit = (event: SimEvent) => void;

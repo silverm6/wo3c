@@ -25,8 +25,6 @@ interface FloatingNumber {
     color: Color3;
 }
 
-export type DamageNumbers = ReturnType<typeof createDamageNumbers>;
-
 const DIGIT_COUNT = 10;
 
 export function createDamageNumbers(root: TransformNode, tilt: number) {

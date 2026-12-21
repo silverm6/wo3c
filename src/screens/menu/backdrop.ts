@@ -120,7 +120,7 @@ export function createMenuBackdrop(scene: Scene, unitCrowd: UnitCrowd, armies: L
     }
 
     function dispose() {
-        unitViews.dispose();
+        unitViews.clear();
         embers.dispose();
         root.dispose(false, true);
         scene.fogMode = Scene.FOGMODE_NONE;

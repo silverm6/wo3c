@@ -6,6 +6,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { createUnlitMaterial, OVERLAY_RENDERING_GROUP } from '../../../render/materials';
 import { FIELD_HALF_WIDTH } from '../../../rulebook/rules';
+import type { BattleFrame, WarmUpSpot } from './battle_visual';
 import { CAMERA_PITCH } from './battlefield';
 
 type Direction = -1 | 1;
@@ -41,10 +42,11 @@ const SHADOW = 'rgba(0, 0, 0, 0.5)';
 export function createControlHint(root: TransformNode) {
     const panels = [createHintPanel(root, -1), createHintPanel(root, 1)];
 
-    function draw(time: number) {
+    function draw({ game }: BattleFrame) {
+        const { time } = game;
         const opacity = hintOpacity(time);
         if (opacity === 0) {
-            hide();
+            clear();
             return;
         }
 
@@ -54,19 +56,19 @@ export function createControlHint(root: TransformNode) {
         }
     }
 
-    function warmUp(z: number) {
+    function warmUp({ z }: WarmUpSpot) {
         for (const panel of panels) {
             placePanel(panel, 0, z, 1);
         }
     }
 
-    function hide() {
+    function clear() {
         for (const panel of panels) {
             panel.mesh.setEnabled(false);
         }
     }
 
-    return { draw, warmUp };
+    return { draw, warmUp, clear };
 }
 
 function hintOpacity(time: number) {

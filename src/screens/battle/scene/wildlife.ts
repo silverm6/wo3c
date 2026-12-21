@@ -1,10 +1,10 @@
 import { Clamp } from '@babylonjs/core/Maths/math.scalar.functions';
 import type { BlobShadows } from '../../../render/blob_shadows';
 import type { UnitCrowd } from '../../../render/unit_crowd';
+import type { ModelContainers } from '../../../render/unit_loader';
 import { createUnitViews } from '../../../render/unit_views';
 import type { ModelId } from '../../../rulebook/models';
 import type { MovingEntity } from '../../../sim/entities';
-import type { ModelContainers } from './battle_stage';
 import { createRng } from '../../../sim/rng';
 
 interface Rat extends MovingEntity {
@@ -47,29 +47,37 @@ export function createWildlife(
         velocityX: 0,
         velocityZ: 0,
     };
-    const flockContainer = containers.bird_flock!;
-    views.addUnit(flock, flockContainer, {
-        scale: flockScale,
-        flyHeight: flockAltitude - groundHeightAt(flockX, flockZ),
-        castsShadow: false,
-        travelsFarFromOrigin: true,
-    });
-
-    const ratX = rng.float(ratMinX, ratMaxX);
-    const ratZ = rng.float(ratMinZ, ratMaxZ);
     const rat: Rat = {
-        x: ratX,
-        z: ratZ,
-        previousX: ratX,
-        previousZ: ratZ,
+        x: 0,
+        z: 0,
+        previousX: 0,
+        previousZ: 0,
         velocityX: 0,
         velocityZ: 0,
-        targetX: ratX,
-        targetZ: ratZ,
-        restTimeLeft: rng.float(0, ratRest.max),
+        targetX: 0,
+        targetZ: 0,
+        restTimeLeft: 0,
     };
-    const ratContainer = containers.rat!;
-    views.addUnit(rat, ratContainer, { heading: rng.float(0, 2 * Math.PI) });
+
+    function spawn() {
+        const flockContainer = containers.bird_flock!;
+        views.addUnit(flock, flockContainer, {
+            scale: flockScale,
+            flyHeight: flockAltitude - groundHeightAt(flockX, flockZ),
+            castsShadow: false,
+            travelsFarFromOrigin: true,
+        });
+
+        rat.x = rng.float(ratMinX, ratMaxX);
+        rat.z = rng.float(ratMinZ, ratMaxZ);
+        rat.previousX = rat.x;
+        rat.previousZ = rat.z;
+        rat.velocityX = 0;
+        rat.velocityZ = 0;
+        rat.restTimeLeft = rng.float(0, ratRest.max);
+        const ratContainer = containers.rat!;
+        views.addUnit(rat, ratContainer, { heading: rng.float(0, 2 * Math.PI) });
+    }
 
     function tick(secondsSinceLastUpdate: number) {
         rat.previousX = rat.x;
@@ -114,5 +122,5 @@ export function createWildlife(
         rat.targetZ = Clamp(wanderZ, ratMinZ, ratMaxZ);
     }
 
-    return { tick, update: views.update, dispose: views.dispose };
+    return { spawn, tick, update: views.update, clear: views.clear };
 }

@@ -4,6 +4,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { modelUrl, type ModelId } from '../rulebook/models';
 
 export type UnitLoader = ReturnType<typeof createUnitLoader>;
+export type ModelContainers = { [Id in ModelId]?: AssetContainer };
 
 export function createUnitLoader(scene: Scene, onProgress: (loaded: number, total: number) => void) {
     const cache: { [Id in ModelId]?: Promise<AssetContainer> } = {};
@@ -16,8 +17,7 @@ export function createUnitLoader(scene: Scene, onProgress: (loaded: number, tota
             return cached;
         }
 
-        const url = modelUrl(id);
-        const loading = LoadAssetContainerAsync(url, scene);
+        const loading = loadStoppedContainer(id, scene);
         cache[id] = loading;
         requested++;
         onProgress(loaded, requested);
@@ -33,4 +33,14 @@ export function createUnitLoader(scene: Scene, onProgress: (loaded: number, tota
     }
 
     return loadUnitModel;
+}
+
+async function loadStoppedContainer(id: ModelId, scene: Scene) {
+    const url = modelUrl(id);
+    const container = await LoadAssetContainerAsync(url, scene);
+    for (const group of container.animationGroups) {
+        group.stop();
+    }
+
+    return container;
 }

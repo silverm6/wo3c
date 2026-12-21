@@ -1,15 +1,17 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Sfx } from '../../../audio/sfx';
 import { ENEMY_DEATH_SOUNDS, SQUAD_DEATH_SOUNDS } from '../../../audio/death_sounds';
 import { WEAPON_SOUNDS } from '../../../audio/weapon_sounds';
-import type { LightningArcs } from '../../../render/lightning_arcs';
-import type { DamageNumbers, DamageNumberStyle } from '../../../render/damage_numbers';
-import type { BurstStyle, Particles } from '../../../render/particles';
-import { headingOf, type UnitViews } from '../../../render/unit_views';
+import { createLightningArcs } from '../../../render/lightning_arcs';
+import { createDamageNumbers, type DamageNumberStyle } from '../../../render/damage_numbers';
+import { createParticles, type BurstStyle } from '../../../render/particles';
 import { FLY_HEIGHT, SQUAD_Z } from '../../../rulebook/rules';
-import type { ModelContainers } from './battle_stage';
+import type { BattleFrame, WarmUpSpot } from './battle_visual';
+import { CAMERA_PITCH } from './battlefield';
+import { ORB_COLORS, ORB_Y } from './orbs';
 import { REINFORCEMENT_COLORS, reinforcementPanelX } from './reinforcement_views';
-import { ORB_COLORS, ORB_Y } from './markers';
+import type { Units } from './units';
 import {
     definitionOf,
     type Reinforcement,
@@ -25,19 +27,12 @@ interface PickupGlow {
 }
 
 interface EventEffectsOptions {
-    particles: Particles;
-    damageNumbers: DamageNumbers;
-    lightningArcs: LightningArcs;
-    unitViews: UnitViews<Unit>;
-    modelContainers: ModelContainers;
+    units: Units;
     sfx: Sfx;
     shake: (amount: number, limit: number) => void;
-    squadX: () => number;
 }
 
-export function createEventEffects(options: EventEffectsOptions) {
-    const squadHeading = headingOf(0, 1);
-    const enemyHeading = headingOf(0, -1);
+export function createEventEffects(root: TransformNode, { units, sfx, shake }: EventEffectsOptions) {
     const enemyFlash = Color3.White();
     const squadFlash = new Color3(1, 0.25, 0.2);
 
@@ -92,7 +87,11 @@ export function createEventEffects(options: EventEffectsOptions) {
     const shakeLimitSquadDeath = 0.6;
     const shakeLimitBossDeath = 1;
 
-    const { particles, damageNumbers, lightningArcs, unitViews, modelContainers, sfx, shake, squadX } = options;
+    const warmUpColor = Color3.White();
+
+    const particles = createParticles(root, CAMERA_PITCH);
+    const damageNumbers = createDamageNumbers(root, CAMERA_PITCH);
+    const lightningArcs = createLightningArcs(root);
     const pickups: PickupGlow[] = [];
 
     function onEvent(event: SimEvent) {
@@ -108,10 +107,10 @@ export function createEventEffects(options: EventEffectsOptions) {
                 sfx.play(event.orb.kind === 'chest' ? 'chest' : 'xpPickup');
                 break;
             case 'leveled':
-                onLevelUp();
+                onLevelUp(event.squadX);
                 break;
             case 'passedReinforcement':
-                onPassedReinforcement(event.reinforcement, event.side, event.troopsAdded);
+                onPassedReinforcement(event.reinforcement, event.side, event.troopsAdded, event.squadX);
                 break;
             case 'defeated':
                 sfx.play('defeat');
@@ -126,24 +125,12 @@ export function createEventEffects(options: EventEffectsOptions) {
                 onBlast(event.x, event.z, event.radius);
                 break;
             case 'spawned':
-                onSpawn(event.unit);
+                units.spawn(event.unit);
                 break;
             case 'attacked':
-                unitViews.playAttack(event.attacker, event.target.x, event.target.z, event.swingTime);
+                units.playAttack(event.attacker, event.target.x, event.target.z, event.swingTime);
                 break;
         }
-    }
-
-    function onSpawn(unit: Unit) {
-        const isSquad = unit.kind === 'squad';
-        const { model, modelScale } = definitionOf(unit);
-        const container = modelContainers[model]!;
-        unitViews.addUnit(unit, container, {
-            scale: modelScale,
-            flyHeight: unit.stats.flying ? FLY_HEIGHT : 0,
-            heading: isSquad ? squadHeading : enemyHeading,
-            lockHeading: isSquad,
-        });
     }
 
     function onFired(unit: Unit) {
@@ -159,13 +146,13 @@ export function createEventEffects(options: EventEffectsOptions) {
         const y = (flying ? FLY_HEIGHT : 0) + numberBaseY + radius * numberYPerRadius;
 
         if (target.kind === 'squad') {
-            unitViews.flash(target, squadFlash);
+            units.flash(target, squadFlash);
             damageNumbers.add(target.x, y, target.z, amount, squadHitNumber);
             sfx.play(impact);
             return;
         }
 
-        unitViews.flash(target, enemyFlash);
+        units.flash(target, enemyFlash);
         damageNumbers.add(target.x, y, target.z, amount, crit ? critHitNumber : enemyHitNumber);
         sfx.play(crit ? 'crit' : impact);
         if (crit) {
@@ -175,7 +162,7 @@ export function createEventEffects(options: EventEffectsOptions) {
     }
 
     function onDeath(unit: Unit) {
-        unitViews.playDeath(unit);
+        units.playDeath(unit);
 
         const { radius, flying } = unit.stats;
         const y = (flying ? FLY_HEIGHT : 0) + radius;
@@ -225,38 +212,40 @@ export function createEventEffects(options: EventEffectsOptions) {
         particles.burst(style, blastColor, x, ringY, z);
     }
 
-    function onLevelUp() {
-        const x = squadX();
-        particles.burst(levelUpRing, levelUpColor, x, ringY, SQUAD_Z);
-        particles.burst(levelUpFountain, levelUpColor, x, 0.5, SQUAD_Z);
+    function onLevelUp(squadX: number) {
+        particles.burst(levelUpRing, levelUpColor, squadX, ringY, SQUAD_Z);
+        particles.burst(levelUpFountain, levelUpColor, squadX, 0.5, SQUAD_Z);
         sfx.play('levelUp');
     }
 
-    function onPassedReinforcement(reinforcement: Reinforcement, side: ReinforcementSide, troopsAdded: number) {
+    function onPassedReinforcement(
+        reinforcement: Reinforcement,
+        side: ReinforcementSide,
+        troopsAdded: number,
+        squadX: number,
+    ) {
         if (troopsAdded === 0) {
             return;
         }
 
         const color = REINFORCEMENT_COLORS[reinforcement.sides[side].kind];
         const panelX = reinforcementPanelX(side);
-        const ringX = squadX();
 
         particles.burst(reinforcementFountain, color, panelX, 0.8, SQUAD_Z);
-        particles.burst(reinforcementRing, color, ringX, ringY, SQUAD_Z);
+        particles.burst(reinforcementRing, color, squadX, ringY, SQUAD_Z);
         sfx.play('reinforcement');
     }
 
-    function update(secondsSinceLastUpdate: number) {
+    function draw({ game, secondsSinceLastUpdate }: BattleFrame) {
         particles.update(secondsSinceLastUpdate);
-        updatePickupGlows(secondsSinceLastUpdate);
+        drawPickupGlows(secondsSinceLastUpdate, game.squadX);
         particles.flush();
         damageNumbers.update(secondsSinceLastUpdate);
         lightningArcs.update(secondsSinceLastUpdate);
     }
 
     // Collected orbs leave a glow that quickly flies to the squad, speeding up, rising and growing as it goes.
-    function updatePickupGlows(secondsSinceLastUpdate: number) {
-        const squadPositionX = squadX();
+    function drawPickupGlows(secondsSinceLastUpdate: number, squadX: number) {
         for (let index = pickups.length - 1; index >= 0; index--) {
             const pickup = pickups[index]!;
             pickup.age += secondsSinceLastUpdate;
@@ -270,7 +259,7 @@ export function createEventEffects(options: EventEffectsOptions) {
             const pullProgress = progress * progress;
             const size = pickupGlowSize * (orb.kind === 'chest' ? 2 : 1) * (1 + progress);
             particles.drawGlow(
-                orb.x + (squadPositionX - orb.x) * pullProgress,
+                orb.x + (squadX - orb.x) * pullProgress,
                 ORB_Y + progress,
                 orb.z + (SQUAD_Z - orb.z) * pullProgress,
                 size,
@@ -279,5 +268,22 @@ export function createEventEffects(options: EventEffectsOptions) {
         }
     }
 
-    return { onEvent, update };
+    function warmUp({ y, z }: WarmUpSpot) {
+        particles.drawGlow(0, y, z, 1, warmUpColor);
+        particles.flush();
+
+        damageNumbers.add(0, y, z, 1_234_567_890, { size: 1, lifetime: 1, color: warmUpColor });
+        damageNumbers.update(0.5);
+
+        lightningArcs.warmUp(y, z);
+    }
+
+    function clear() {
+        particles.clear();
+        damageNumbers.clear();
+        lightningArcs.clear();
+        pickups.length = 0;
+    }
+
+    return { onEvent, draw, warmUp, clear };
 }

@@ -11,7 +11,7 @@ import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
 import { SQUAD_UNITS } from '../../../rulebook/squad';
 import { preloadedIconImages, unitIcon } from '../icons';
 import type { Reinforcement, ReinforcementOffer, ReinforcementSide } from '../../../sim/entities';
-import type { Game } from '../../../sim/game';
+import type { BattleFrame, WarmUpSpot } from './battle_visual';
 
 interface Panel {
     side: ReinforcementSide;
@@ -41,7 +41,7 @@ export function createReinforcementViews(root: TransformNode) {
     const panels = [createPanel(root, 0), createPanel(root, 1)];
     let shownReinforcement: Reinforcement | undefined;
 
-    function draw(game: Game, interpolation: number) {
+    function draw({ game, interpolation }: BattleFrame) {
         const reinforcement = game.reinforcements[0];
         if (reinforcement === undefined) {
             clear();
@@ -63,7 +63,7 @@ export function createReinforcementViews(root: TransformNode) {
         }
     }
 
-    function warmUp(z: number) {
+    function warmUp({ z }: WarmUpSpot) {
         for (const panel of panels) {
             drawReinforcementTexture(panel.texture, { kind: 'recruit', unit: 'footmen', amount: 2 });
             placePanel(panel, z, 1);
@@ -77,7 +77,7 @@ export function createReinforcementViews(root: TransformNode) {
         }
     }
 
-    return { draw, warmUp };
+    return { draw, warmUp, clear };
 }
 
 function placePanel(panel: Panel, z: number, opacity: number) {

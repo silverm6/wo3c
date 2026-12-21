@@ -29,8 +29,6 @@ interface Particle {
     color: Color3;
 }
 
-export type Particles = ReturnType<typeof createParticles>;
-
 export function createParticles(root: TransformNode, tilt: number) {
     const gravity = 9;
     const dragPerSecond = 2.5;

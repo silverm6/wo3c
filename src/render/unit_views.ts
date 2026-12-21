@@ -185,12 +185,12 @@ export function createUnitViews<T extends MovingEntity>(
         }
     }
 
-    function dispose() {
+    function clear() {
         views.clear();
         corpses.length = 0;
     }
 
-    return { addUnit, playAttack, flash, playDeath, update, dispose };
+    return { addUnit, playAttack, flash, playDeath, update, clear };
 }
 
 // Models face -X after glTF import, so the heading is measured from -X.

@@ -149,7 +149,7 @@ export function createGame({ seed, startingSquad = STARTING_SQUAD, onEvent = () 
         }
 
         if (progression.level > levelBefore) {
-            onEvent({ kind: 'leveled', level: progression.level });
+            onEvent({ kind: 'leveled', level: progression.level, squadX: squad.x });
         }
     }
 

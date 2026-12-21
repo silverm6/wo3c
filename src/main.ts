@@ -2,7 +2,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { registerBuiltInLoaders } from '@babylonjs/loaders/dynamic';
 import { mountLoadingScreen } from './components/loading_screen';
 import { createBattleScreen } from './screens/battle/battle_screen';
-import { createBattleStage } from './screens/battle/scene/battle_stage';
+import { createBattleView } from './screens/battle/scene/battle_view';
 import { createUnitLoader } from './render/unit_loader';
 import { createUnitCrowd } from './render/unit_crowd';
 import { createEngine, waitForGpu } from './engine/create_engine';
@@ -42,7 +42,7 @@ async function start() {
     };
 
     const menuArmiesLoading = loadMenuArmies(loadUnit);
-    const battleStage = await createBattleStage(screenContext, loading.setPhase);
+    const battleView = await createBattleView(screenContext, loading.setPhase);
     const menuArmies = await menuArmiesLoading;
 
     let screen: Screen = createMenuScreen(screenContext, menuArmies, startBattle);
@@ -54,7 +54,7 @@ async function start() {
 
     function startBattle() {
         screen.dispose();
-        screen = createBattleScreen(screenContext, battleStage, { onRestart: startBattle, onExit: showMenu });
+        screen = createBattleScreen(screenContext, battleView, { onRestart: startBattle, onExit: showMenu });
     }
 
     await scene.whenReadyAsync();

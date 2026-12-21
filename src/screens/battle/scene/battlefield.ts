@@ -16,6 +16,7 @@ import {
     type TileId,
 } from '../../../render/terrain';
 import { FIELD_HALF_WIDTH, SPAWN_Z } from '../../../rulebook/rules';
+import type { BattleFrame } from './battle_visual';
 
 export const CAMERA_PITCH = 0.8;
 
@@ -80,7 +81,12 @@ export async function createBattlefield(root: TransformNode) {
         }
     }
 
-    function update(secondsSinceLastUpdate: number) {
+    function draw({ secondsSinceLastUpdate, daylight }: BattleFrame) {
+        lighting.apply(daylight);
+        placeCamera(secondsSinceLastUpdate);
+    }
+
+    function placeCamera(secondsSinceLastUpdate: number) {
         fitCameraToField();
 
         shakeTrauma = Math.max(0, shakeTrauma - shakeDecay * secondsSinceLastUpdate);
@@ -128,16 +134,26 @@ export async function createBattlefield(root: TransformNode) {
     }
 
     function activate() {
-        shakeTrauma = 0;
         scene.clearColor = Color4.FromColor3(skyColor);
         scene.activeCamera = camera;
     }
 
-    generate(0);
-    activate();
-    update(0);
+    function start(seed: number) {
+        generate(seed);
+        activate();
+    }
 
-    return { groundHeightAt: terrain.surfaceHeightAt, generate, shake, update, setDaylight: lighting.apply, activate };
+    function warmUp() {
+        placeCamera(0);
+    }
+
+    function clear() {
+        shakeTrauma = 0;
+    }
+
+    start(0);
+
+    return { groundHeightAt: terrain.surfaceHeightAt, start, shake, draw, warmUp, clear };
 }
 
 function cornerAt(x: number, z: number, seed: number): TerrainCorner {

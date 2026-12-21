@@ -78,7 +78,7 @@ export function createReinforcements(rng: Rng, progression: Progression, squad: 
             squad.enlist(offer.unit, troopsAdded);
         }
 
-        emit({ kind: 'passedReinforcement', reinforcement, side, troopsAdded });
+        emit({ kind: 'passedReinforcement', reinforcement, side, troopsAdded, squadX: squad.x });
     }
 
     function troopsOffered(offer: ReinforcementOffer) {
