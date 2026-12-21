@@ -16,8 +16,12 @@ import { createAudioSettings } from './audio/audio_settings';
 import { createSfx } from './audio/sfx';
 import { createAudioOutput } from './audio/audio_output';
 import { createMusic } from './audio/music';
+import { createUpdateCheck } from './util/update_check';
 
 async function start() {
+    const updateCheck = createUpdateCheck();
+    updateCheck.start();
+
     registerBuiltInLoaders();
     const canvas = document.getElementById('game') as HTMLCanvasElement;
     const engine = createEngine(canvas);
@@ -50,9 +54,11 @@ async function start() {
     function showMenu() {
         screen.dispose();
         screen = createMenuScreen(screenContext, menuArmies, startBattle);
+        updateCheck.start();
     }
 
     function startBattle() {
+        updateCheck.cancel();
         screen.dispose();
         screen = createBattleScreen(screenContext, battleView, { onRestart: startBattle, onExit: showMenu });
     }
